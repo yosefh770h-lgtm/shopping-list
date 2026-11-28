@@ -2002,8 +2002,6 @@ html.r2m body.r2 .tabs.bot52 .tab svg{width:22px!important;height:22px!important
 html.r2m body.r2 .tabs.bot52 .tab.on{color:var(--hfg);font-weight:700}
 html.r2m body.r2 .tabs.bot52 .tab.on svg{color:var(--pink)}
 html.r2m body.r2 .tabs.bot52 .tab.on::before{display:none}
-html.r2m body.r2 .tabs.bot52 .tab[data-t="list"]{order:1}html.r2m body.r2 .tabs.bot52 .tab[data-t="prices"]{order:2}
-html.r2m body.r2 .tabs.bot52 .tab[data-t="home"]{order:3}html.r2m body.r2 .tabs.bot52 .tab[data-t="hist"]{order:4}
 html.r2m body.r2 .tabs.bot52 .tbadge{position:absolute;top:0;inset-inline-end:22%}
 html.r2m body.r2 #botFab{bottom:calc(var(--bb52,64px) + 16px)}
 html.r2m body.r2 .brand .ylogo{height:50px}
