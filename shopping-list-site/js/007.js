@@ -188,7 +188,11 @@ async function checkSaleAlerts(){
   }catch(e){console.warn('sale alerts',e);}
 }
 
-function showNudge(txt){const n=document.querySelector('#botNudge');document.querySelector('#botNudgeTxt').textContent=txt;n.hidden=false;clearTimeout(n._t);n._t=setTimeout(()=>{n.hidden=true;},25000);}
+/* במחשב יאמי מוצגת כעמודה קבועה בלשונית הרשימה — אז הבועה הצפה הייתה נופלת בדיוק על החלון שלה (במקום שבו פעם היה הכפתור).
+   לכן כשיאמי פתוחה כעמודה, ההודעה נכתבת בתוך יאמי ולא קופצת מעליה. */
+function yamiDocked(){const b=document.querySelector('#botSheet');return !!(b&&b.classList.contains('r2dock')&&b.getClientRects().length&&getComputedStyle(b).display!=='none');}
+function showNudge(txt,chatTxt){if(yamiDocked()){botSay(chatTxt||String(txt).replace(/\s*(?:לחצו כאן|Tap here|Tap and)[^]*$/,''));return;}
+  const n=document.querySelector('#botNudge');document.querySelector('#botNudgeTxt').textContent=txt;n.hidden=false;clearTimeout(n._t);n._t=setTimeout(()=>{n.hidden=true;},25000);}
 document.querySelector('#botNudge').addEventListener('click',e=>{document.querySelector('#botNudge').hidden=true;if(e.target.closest('#botNudgeX'))return;openBot();});
 function offeredToday(k){state.lastOffers=state.lastOffers||{};return state.lastOffers[k]===dayKey(new Date());}
 function markOffered(k){state.lastOffers=state.lastOffers||{};state.lastOffers[k]=dayKey(new Date());save(true);}

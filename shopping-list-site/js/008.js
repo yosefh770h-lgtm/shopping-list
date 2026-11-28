@@ -291,7 +291,7 @@ $8('#miFavs').onclick=()=>{$8('#hMenu').classList.remove('open');state.hideFavs=
 function applyUi(){const hide=!!uiCfg.botHidden;$8('#botFab').hidden=hide;if(hide){$8('#botNudge').hidden=true;$8('#botSheet').classList.remove('open');}applyChatHome();if(!chatHomeAllowed()&&tab==='chats')setTab('list');if(tab==='chats')renderChats();}
 const _v8ApplyConfig=applyConfig;
 applyConfig=function(key,v){_v8ApplyConfig(key,v);if(key==='ui'){uiCfg=v||{};applyUi();}if(key==='me'){meCfg=v||{};applyMeCfg();}};
-const _v8ShowNudge=showNudge;showNudge=function(t){if(uiCfg.botHidden)return;_v8ShowNudge(t);};
+const _v8ShowNudge=showNudge;showNudge=function(t,c){if(uiCfg.botHidden)return;_v8ShowNudge(t,c);};
 /* בפתיחה הראשונה — קודם ההיכרות, בלי הצעות אחרות באותו רגע */
 let skipOffersOnce=false;
 const _v8V7Offers=v7Offers;v7Offers=function(){if(skipOffersOnce)return;_v8V7Offers();};
@@ -378,7 +378,7 @@ function checkShopDay(){
   if(dow===6?hr<19:hr<12)return;
   if(state.history.some(h=>dayKey(h.ts)===dayKey(d)))return;
   const what=T('היום '+orderDayName(dow)+' — בדרך כלל את/ה קונה'+(u.store?' ב'+u.store:'')+(u.note?' ('+u.note+')':'')+'.','Today is your usual shopping day'+(u.store?' at '+u.store:'')+'.');
-  if(notify('shopday:'+dayKey(d),'order',T('עוד לא נרשמה קנייה היום 🛒','No purchase recorded today 🛒'),what+' '+T('רוצה שאכין רשימה?','Want me to prepare a list?'),'list'))showNudge('🛒 '+what+' '+T('לחצו כאן ואעזור להכין את הרשימה 👩‍🍳','Tap and I will help 👩‍🍳'));
+  if(notify('shopday:'+dayKey(d),'order',T('עוד לא נרשמה קנייה היום 🛒','No purchase recorded today 🛒'),what+' '+T('רוצה שאכין רשימה?','Want me to prepare a list?'),'list'))showNudge('🛒 '+what+' '+T('לחצו כאן ואעזור להכין את הרשימה 👩‍🍳','Tap and I will help 👩‍🍳'),'🛒 '+what+' '+T('רוצה שאכין רשימה? 👩‍🍳','Want me to prepare a list? 👩‍🍳'));
 }
 setInterval(()=>{if(document.visibilityState==='visible')checkShopDay();},30*60000);
 
