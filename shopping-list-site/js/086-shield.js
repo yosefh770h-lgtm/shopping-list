@@ -11,12 +11,17 @@ const ago=d=>{const m=Math.floor((Date.now()-new Date(d).getTime())/60000);retur
 const KIND={flood:['🛡️','הצפה נחסמה','יותר מדי חיבורים בבת אחת מכתובת אחת'],ddos:['🚨','התקפת עומס (DDoS)','קפיצה חדה בחיבורים מהרבה כתובות — ההגנה הוחמרה ל-15 דקות'],
   probe:['🚨','ניסיון פריצה','חיפש קבצים רגישים או כלי ניהול שאין אצלנו (למשל ‎/.env, wp-login)'],direct:['⚡','פנייה ישירה לשרת','פנה ל-server.yamshopping.com ולא דרך האתר — נחסם'],
   ssh:['🔑','ניחוש סיסמה לשרת','ניסיונות כניסה כושלים ל-SSH'],db_rate:['🗄️','הצפת בקשות למסד','יותר מדי בקשות כתיבה בדקה ל-Supabase'],
-  load:['🔥','עומס גבוה על השרת',''],down:['🔴','האתר לא ענה',''],up:['🟢','האתר חזר',''],unblock:['✅','שוחרר ע״י מנהל',''],reblock:['🔒','נחסם שוב ע״י מנהל','']};
+  load:['🔥','עומס גבוה על השרת',''],down:['🔴','האתר לא ענה',''],up:['🟢','האתר חזר',''],unblock:['✅','שוחרר ע״י מנהל',''],reblock:['🔒','נחסם שוב ע״י מנהל',''],perm:['⛔','נחסם לתמיד אוטומטית','חזר שוב ושוב — עבר לבד לרשימת "מי חסמתי"']};
 const ALERTS=[['flood','הצפה שנחסמה'],['ddos','התקפת עומס'],['probe','ניסיון פריצה'],['down','האתר לא עונה / חזר'],['load','עומס גבוה'],['db_rate','חסימה במסד'],['direct','פנייה ישירה לשרת'],['ssh','ניחוש סיסמה ל-SSH']];
 const ALERT_DEF={flood:1,ddos:1,probe:1,down:1,up:1,load:1,db_rate:1};
-const DEF={rate:40,burst:200,conns:300,block_min:10,shared_mult:10,probe_hours:24,direct_min:60,ssh_max:10,db_user_per_min:600,db_ip_per_min:600,db_block_min:10};
+const DEF={rate:40,burst:200,conns:300,block_min:10,shared_mult:10,probe_hours:24,direct_min:60,ssh_max:10,repeat_perm:3,db_user_per_min:600,db_ip_per_min:600,db_block_min:10};
 const validIp=x=>/^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/.test(x)||/^[0-9a-f:]{3,39}(\/\d{1,3})?$/i.test(x);
 const flag=cc=>/^[A-Z]{2}$/.test(cc||'')?String.fromCodePoint(...[...cc].map(c=>0x1F1E6+c.charCodeAt(0)-65))+' ':'';
+/* האם הכתובת נמצאת בתוך כתובת/טווח (1.2.3.0/24). IPv6 — רק התאמה מדויקת */
+const v4n=ip=>{const p=String(ip).split('.');return p.length===4&&p.every(x=>/^\d{1,3}$/.test(x)&&+x<256)?p.reduce((a,x)=>a*256+(+x),0):null;};
+const inNet=(ip,cidr)=>{const [base,len]=String(cidr||'').split('/');if(!len)return ip===base;const a=v4n(ip),b=v4n(base),l=+len;if(a===null||b===null||!(l>=0&&l<=32))return ip===cidr;
+  const sz=2**(32-l);return Math.floor(a/sz)===Math.floor(b/sz);};
+const findIn=(arr,ip)=>(arr||[]).find(x=>x&&inNet(ip,x.ip));
 const geoTxt=g=>{g=g||{};const p=[g.city,g.country].filter(Boolean).join(', ');return (p?flag(g.country_code)+p:'')+(g.org?' · '+g.org:'')+(g.hosting?' · ☁️ שרת/VPN':'');};
 async function getCfg(key){const {data}=await sb.from('site_config').select('value').eq('key',key).maybeSingle();return (data&&data.value)||{};}
 async function saveCfg(key,patch,msg){const cur=await getCfg(key);const v=Object.assign({},cur,patch);
@@ -38,8 +43,8 @@ if(!document.getElementById('shCss')){const st=document.createElement('style');s
   '#shMain .shchart{width:100%;height:120px;display:block}#shMain .shchart .a{fill:var(--hdr,#2e7d5b);opacity:.75}#shMain .shchart .d{fill:#d64545}'+
   '#shMain .shlegend{font-size:12px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}#shMain .shlegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:4px;vertical-align:middle}'+
   '#shMain .shchip{display:inline-block;border-radius:999px;padding:1px 8px;margin:1px 2px;font-size:12px;background:var(--line,#eee);white-space:nowrap}'+
-  '#shMain .shlist span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;margin:3px}'+
-  '#shMain .shlist button{border:0;background:none;cursor:pointer;font-size:14px;color:var(--muted)}'+
+  '#shMain .shchip.shbad{background:#fbe3e3;color:#8a1c1c;font-weight:600}#shMain .shchip.shok{background:#d8f0e3;color:#0b5a3c;font-weight:600}'+
+  '#shMain [role=tab] .shchip{background:rgba(255,255,255,.25);color:inherit}#shMain details summary{cursor:pointer;color:var(--muted)}'+
   '#shMain .shgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 16px}#shMain .shgrid label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}'+
   '#shMain .shgrid input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}#shMain .shgrid label span{flex:1}#shMain .shgrid input[type=number]{max-width:90px}#shMain td .btn{padding:4px 8px;font-size:12px;margin:1px}'+
   '@media (max-width:640px){#shMain .tw{overflow:visible}#shMain table,#shMain tbody,#shMain tr,#shMain td{display:block;width:auto}#shMain thead{display:none}'+
@@ -93,16 +98,22 @@ window.boView('shield',async function(){const m=$s('#boMain');if(!m)return;
     tile(num(cnt('db_rate')),'חסימות במסד',dbOn?'ב-24 שעות':'⏸️ ההגבלה במסד כבויה')+'</div>'+
     '<div class="row" style="gap:6px;margin:8px 0 2px;flex-wrap:wrap">'+[1,6,24].map(x=>'<button class="btn'+(x===hours?'':' sec')+'" data-shh="'+x+'">'+(x===1?'שעה':x===24?'יממה':x+' שעות')+'</button>').join('')+'</div>'+
     '<div id="shChart">'+chart(load,hours)+'</div></div>';
+  h+='<!--shLists-->';
   if(!alive)h+='<div class="card"><h2>⚙️ התקנה בשרת (פעם אחת)</h2><p>חומת ההגנה רצה בשרת באורקל. כדי להפעיל אותה, פותחים טרמינל לשרת (כמו בהתקנה של האוסף) ומדביקים:</p>'+
     '<pre>sudo bash /opt/yamshopping/repo/collector/bin/shield-install.sh</pre><p class="muted">הקוד מגיע לשרת לבד תוך שעה מהמיזוג. ההתקנה לא נוגעת ב-Caddyfile ולא ב-SSH. אחרי דקה המסך הזה יתחיל להתמלא. הסרה: אותה פקודה עם <span dir="ltr">--remove</span>. כיבוי מיידי: הכפתור למטה.</p></div>';
   /* --- יומן --- */
-  const blockedNow=new Set([...((c.blocked||[]).map(b=>b.ip))]);const allowed=new Set((c.allow||[]).map(a=>a.ip));
-  const actions=e=>{if(!e.ip)return '';let b='';const live=['flood','probe','direct','ssh'].includes(e.kind)&&Date.now()-new Date(e.at).getTime()<((e.detail&&e.detail.min)||10)*60e3;
+  const attackers=new Set(events.filter(e=>['ssh','probe','direct','perm'].includes(e.kind)).map(e=>e.ip));
+  const actions=e=>{if(!e.ip)return '';const perm=findIn(c.blocked,e.ip),ok=findIn(c.allow,e.ip),g=(e.detail&&e.detail.geo)||{};
+    if(perm)return '<span class="shchip shbad" title="'+esc(perm.note||'')+'">🚫 חסום לתמיד'+(perm.ip!==e.ip?' (טווח '+esc(perm.ip)+')':'')+'</span>';
+    if(ok)return '<span class="shchip shok">🤝 מותר תמיד</span>';
+    let b='';const live=['flood','probe','direct','ssh'].includes(e.kind)&&Date.now()-new Date(e.at).getTime()<((e.detail&&e.detail.min)||10)*60e3;
     if(live)b+='<button class="btn sec" data-shun="'+esc(e.ip)+'">✅ שחרור</button>';
     if(e.kind==='db_rate')b+='<button class="btn sec" data-shdb="'+esc(e.ip)+'">✅ שחרור במסד</button>';
     if(e.kind==='unblock'&&Date.now()-new Date(e.at).getTime()<864e5)b+='<button class="btn" data-shre="'+esc(e.ip)+'" title="ביטול השחרור: חסימה לשעה, גם לאתר וגם ל-SSH">🔒 לחסום שוב</button>';
-    if(!allowed.has(e.ip))b+='<button class="btn sec" data-shallow="'+esc(e.ip)+'" title="למשל שרת הסינון של נטפרי">🤝 תמיד מותר</button>';
-    if(!blockedNow.has(e.ip))b+='<button class="btn" data-shblock="'+esc(e.ip)+'">🚫 חסימה קבועה</button>';return b;};
+    b+='<button class="btn" data-shblock="'+esc(e.ip)+'" data-shev="'+esc(e.id)+'">🚫 חסימה קבועה</button>';
+    if(g.hosting&&v4n(e.ip)!==null)b+='<button class="btn" data-shblock="'+esc(e.ip.replace(/\.\d+$/,'.0/24'))+'" data-shev="'+esc(e.id)+'" title="כל 256 הכתובות של אותה חברת שרתים — מתאים כשתוקף מחליף כתובות קרובות">🚫 כל הטווח</button>';
+    /* "תמיד מותר" רק כשזה הגיוני (הצפה / מסד מכתובת של אנשים, למשל נטפרי) — לא למי שניסה לפרוץ ולא לחברות שרתים, כך שאי אפשר להתיר תוקף בטעות */
+    if(['flood','db_rate'].includes(e.kind)&&!g.hosting&&!attackers.has(e.ip))b+='<button class="btn sec" data-shallow="'+esc(e.ip)+'" title="למשל שרת הסינון של נטפרי">🤝 תמיד מותר</button>';return b;};
   const desc=e=>{const d=e.detail||{};const k=KIND[e.kind]||['🛡️',e.kind,''];let t=k[2];
     if(e.kind==='probe'||e.kind==='direct')t=(d.path?'<span dir="ltr">'+esc(d.path)+'</span>':'')+(d.min?' · נחסם '+(d.min>=60?Math.round(d.min/60)+' שע׳':d.min+' דק׳'):d.shared?' · כתובת משותפת — רק הבקשה נחסמה':'');
     else if(e.kind==='flood')t='נחסם ל-'+(d.min||10)+' דקות';
@@ -111,25 +122,41 @@ window.boView('shield',async function(){const m=$s('#boMain');if(!m)return;
     else if(e.kind==='ssh')t=num(e.n)+' כישלונות · חסום ל-SSH '+(d.min||60)+' דק׳';
     else if(e.kind==='load'||e.kind==='down')t=esc(d.why||'');
     if(d.ua)t+='<br><small class="muted" dir="ltr">'+esc(String(d.ua).slice(0,90))+'</small>';return t;};
-  const KF=[['','הכל'],['flood','🛡️ הצפות'],['ddos','🚨 DDoS'],['probe','🚨 פריצה'],['direct','⚡ ישירות'],['ssh','🔑 SSH'],['db_rate','🗄️ מסד'],['load','🔥 עומס / נפילה'],['unblock','✅ שחרורים']];
+  const KF=[['','הכל'],['flood','🛡️ הצפות'],['ddos','🚨 DDoS'],['probe','🚨 פריצה'],['direct','⚡ ישירות'],['ssh','🔑 SSH'],['db_rate','🗄️ מסד'],['load','🔥 עומס / נפילה'],['unblock','✅ שחרורים'],['perm','⛔ חסימות קבועות']];
   h+='<div class="card"><h2>📜 מה קרה (7 ימים)</h2><div class="row" style="gap:8px;flex-wrap:wrap"><input id="shQ" placeholder="סינון לפי כתובת" dir="ltr" style="max-width:200px"><select id="shK">'+KF.map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select></div>'+
     '<div class="tw" tabindex="0" role="region" aria-label="יומן אבטחה"><table><thead><tr><th>מתי</th><th>מה</th><th>כתובת</th><th>פרטים</th><th></th></tr></thead><tbody id="shTb"></tbody></table></div></div>';
   /* --- חסימות במסד --- */
   h+='<div class="card"><h2>🗄️ חסומים עכשיו במסד (Supabase)</h2>'+(dblocks.length?'<div class="tw"><table><thead><tr><th>מי</th><th>עד</th><th>בקשות</th><th></th></tr></thead><tbody>'+
     dblocks.map(b=>'<tr><td dir="ltr" style="text-align:right">'+esc(b.k.startsWith('u:')?'חשבון '+b.k.slice(2,10)+'…':b.ip)+(b.k.startsWith('u:')&&b.ip?'<br><small class="muted">'+esc(b.ip)+'</small>':'')+'</td><td>'+when(b.until)+'</td><td>'+num(b.n)+'</td><td><button class="btn sec" data-shrb="'+esc(b.k)+'">✅ שחרור</button></td></tr>').join('')+
     '</tbody></table></div>':'<p class="muted">אין. ✅</p>')+'<p class="muted" style="font-size:13px">מי שעובר '+num(c.db_user_per_min)+' בקשות כתיבה בדקה (משתמש מחובר — לפי החשבון, אורח — לפי הכתובת) נחסם ל-'+num(c.db_block_min)+' דקות. מנהלים ומפתח השרת לא נחסמים.</p></div>';
-  /* --- רשימות --- */
-  const list=(arr,attr,empty)=>(arr&&arr.length)?'<div class="shlist">'+arr.map(x=>'<span dir="ltr"><b>'+esc(x.ip)+'</b>'+(x.note?' <small class="muted" dir="rtl">'+esc(x.note)+'</small>':'')+'<button '+attr+'="'+esc(x.ip)+'" aria-label="הסרה של '+esc(x.ip)+'">✕</button></span>').join('')+'</div>':'<p class="muted" style="margin:4px 0">'+empty+'</p>';
-  h+='<div class="card"><h2>📋 רשימות</h2><h3 style="margin:6px 0 2px">🚫 חסומים לתמיד (כל האתר)</h3>'+list(c.blocked,'data-shbx','אין.')+
-    '<h3 style="margin:10px 0 2px">🤝 מותרים תמיד (לא מוגבלים)</h3><p class="muted" style="margin:0;font-size:13px">למשל שרת הסינון של נטפרי, אם רואים שהוא נחסם. אפשר גם טווח (1.2.3.0/24). גם הכתובות ב-🔐 אבטחה ← "לא מוגבלות" נחשבות.</p>'+list(c.allow,'data-shax','אין. (כתובות שיותר מ-3 חשבונות נכנסים מהן מזוהות לבד כמשותפות)')+
-    '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><input id="shIp" dir="ltr" placeholder="1.2.3.4" aria-label="כתובת" style="max-width:200px"><input id="shNote" placeholder="הערה (לא חובה)" aria-label="הערה" style="max-width:200px"><button class="btn" id="shAddB">🚫 לחסום</button><button class="btn sec" id="shAddA">🤝 להתיר</button></div></div>';
+  /* --- 📋 מי חסמתי / מי מותר תמיד: טבלה עם ספק, מדינה, מתי, סיבה וביטול --- */
+  const geoOf=x=>{if(x.geo&&Object.keys(x.geo).length)return x.geo;const e=events.find(e=>e.ip&&inNet(e.ip,x.ip)&&e.detail&&e.detail.geo);return e?e.detail.geo:null;};
+  const hits=x=>events.filter(e=>e.ip&&inNet(e.ip,x.ip)&&['flood','probe','direct','ssh','db_rate'].includes(e.kind)).length;
+  const who=x=>x.by==='auto'?'🤖 אוטומטי':x.by==='claude'?'🛠️ לבקשתך':'👤 ידני';
+  const mgmt=(arr,kind)=>{arr=(arr||[]).slice().sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
+    if(!arr.length)return '<p class="muted" style="margin:4px 0">'+(kind==='blocked'?'עוד לא נחסמה אף כתובת לתמיד.':'אין כתובות מותרות ✅ (כתובות שיותר מ-3 חשבונות נכנסים מהן, כמו נטפרי, מזוהות לבד כמשותפות)')+'</p>';
+    return '<div class="tw" tabindex="0" role="region" aria-label="'+(kind==='blocked'?'מי חסמתי':'מי מותר תמיד')+'"><table><thead><tr><th>כתובת</th><th>ספק / מדינה</th><th>מתי</th><th>סיבה</th>'+(kind==='blocked'?'<th>נעצרו (7 ימים)</th>':'')+'<th></th></tr></thead><tbody>'+
+      arr.map(x=>{const g=geoOf(x),n=hits(x),len=String(x.ip).includes('/')?+String(x.ip).split('/')[1]:0;
+        return '<tr><td data-l="כתובת"><bdi dir="ltr"><b>'+esc(x.ip)+'</b></bdi>'+(len&&len<=32&&v4n(String(x.ip).split('/')[0])!==null?' <span class="shchip">טווח · '+(2**(32-len)).toLocaleString('he-IL')+' כתובות</span>':'')+'</td>'+
+          '<td data-l="ספק">'+(g?esc(geoTxt(g)):'<span class="muted">לא ידוע</span>')+'</td>'+
+          '<td data-l="מתי" style="white-space:nowrap">'+(x.at?when(x.at)+'<br>':'')+'<small class="muted">'+(x.at?ago(x.at)+' · ':'')+who(x)+'</small></td>'+
+          '<td data-l="סיבה">'+(x.note?esc(x.note):'<span class="muted">—</span>')+'</td>'+
+          (kind==='blocked'?'<td data-l="נעצרו">'+(n?'<b>'+num(n)+'</b> ניסיונות':'<span class="muted">0</span>')+'</td>':'')+
+          '<td data-l=""><button class="btn sec" data-sh'+(kind==='blocked'?'bx':'ax')+'="'+esc(x.ip)+'">'+(kind==='blocked'?'↩️ ביטול החסימה':'✕ הסרה מהמותרים')+'</button></td></tr>';}).join('')+'</tbody></table></div>';};
+  let tab='blocked';try{if(sessionStorage.getItem('shTab')==='allow')tab='allow';}catch(e){}
+  const tabBtn=(k,l,n)=>'<button type="button" role="tab" class="btn'+(tab===k?'':' sec')+'" data-shtab="'+k+'" aria-selected="'+(tab===k)+'">'+l+' <span class="shchip">'+n+'</span></button>';
+  h=h.replace('<!--shLists-->',()=>'<div class="card" id="shLists"><h2>📋 מי חסמתי ומי מותר תמיד</h2>'+
+    '<div class="row" role="tablist" style="gap:6px;flex-wrap:wrap;margin-bottom:6px">'+tabBtn('blocked','🚫 מי חסמתי',(c.blocked||[]).length)+tabBtn('allow','🤝 מי מותר תמיד',(c.allow||[]).length)+'</div>'+
+    '<div data-shpane="blocked"'+(tab==='blocked'?'':' hidden')+'><p class="muted" style="margin:4px 0;font-size:13px">חסומים לגמרי בשרת: האתר, SSH וכל השאר. מי שנחסם '+num(c.repeat_perm)+' פעמים בשבוע על ניחוש סיסמה או ניסיון פריצה נכנס לכאן לבד.</p>'+mgmt(c.blocked,'blocked')+'</div>'+
+    '<div data-shpane="allow"'+(tab==='allow'?'':' hidden')+'><p class="muted" style="margin:4px 0;font-size:13px">לא נחסמים אף פעם. רק לכתובות שמכירים, למשל שרת הסינון של נטפרי. גם הכתובות ב-🔐 אבטחה ← "לא מוגבלות" נחשבות.</p>'+mgmt(c.allow,'allow')+'</div>'+
+    '<details style="margin-top:8px"><summary>➕ הוספה ידנית</summary><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><input id="shIp" dir="ltr" placeholder="1.2.3.4 או 1.2.3.0/24" aria-label="כתובת" style="max-width:200px"><input id="shNote" placeholder="סיבה (מומלץ)" aria-label="סיבה" style="max-width:220px"><button class="btn" id="shAddB">🚫 לחסום לתמיד</button><button class="btn sec" id="shAddA">🤝 להתיר תמיד</button></div></details></div>');
   /* --- הגדרות --- */
   const inp=(k,l,min,max)=>'<label>'+l+'<input type="number" id="sh_'+k+'" min="'+min+'" max="'+max+'" value="'+esc(c[k])+'"></label>';
   h+='<div class="card"><h2>⚙️ הגדרות</h2><div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
     '<button class="btn'+(serverOn?' sec':'')+'" id="shOn">'+(serverOn?'⏸️ לכבות את חומת ההגנה בשרת':'▶️ להפעיל את חומת ההגנה בשרת')+'</button>'+
     '<button class="btn'+(dbOn?' sec':'')+'" id="shDb">'+(dbOn?'⏸️ לכבות את ההגבלה במסד':'▶️ להפעיל את ההגבלה במסד')+'</button></div>'+
     '<div class="shgrid">'+inp('rate','חיבורים חדשים בשנייה לכתובת',5,10000)+inp('burst','בבת אחת',20,100000)+inp('conns','חיבורים פתוחים לכתובת',20,100000)+inp('block_min','דקות חסימה על הצפה',1,1440)+
-    inp('shared_mult','כתובת משותפת (נטפרי) — פי',1,100)+inp('probe_hours','שעות חסימה על ניסיון פריצה',0,720)+inp('direct_min','דקות חסימה על פנייה ישירה',0,1440)+inp('ssh_max','ניחושי SSH עד חסימה (0=כבוי)',0,1000)+
+    inp('shared_mult','כתובת משותפת (נטפרי) — פי',1,100)+inp('probe_hours','שעות חסימה על ניסיון פריצה',0,720)+inp('direct_min','דקות חסימה על פנייה ישירה',0,1440)+inp('ssh_max','ניחושי SSH עד חסימה (0=כבוי)',0,1000)+inp('repeat_perm','חוזר X פעמים בשבוע → חסימה קבועה (0=כבוי)',0,100)+
     inp('db_user_per_min','כתיבות בדקה במסד (משתמש)',0,100000)+inp('db_ip_per_min','כתיבות בדקה במסד (אורח לפי IP)',0,100000)+inp('db_block_min','דקות חסימה במסד',1,1440)+'</div>'+
     '<h3 style="margin:12px 0 4px">🔔 התראה מיידית לטלפון על</h3><div class="shgrid">'+ALERTS.map(([k,l])=>'<label><span>'+l+'</span><input type="checkbox" data-shal="'+k+'"'+(al[k]?' checked':'')+'></label>').join('')+'</div>'+
     '<p class="muted" style="font-size:13px">אותו סוג מאותה כתובת — לכל היותר פעם בחצי שעה, וכל סוג לכל היותר פעם ב-3 דקות (עם "ועוד X"), כדי שהטלפון לא יוצף. כל ההתראות נעצרות גם מ-🔐 אבטחה ← התראות למנהל.</p>'+
@@ -154,11 +181,17 @@ window.boView('shield',async function(){const m=$s('#boMain');if(!m)return;
     const left=Math.ceil((new Date(e.at).getTime()+((e.detail&&e.detail.min)||10)*60e3-Date.now())/60e3);return Math.max(m,left);},0);
   /* "חסום שוב" — השרת קורא את זה תוך חצי דקה וחוסם לאתר ול-SSH (רשומות מעל רבע שעה נמחקות, כמו בשחרור) */
   const reblocks=(cur,ip,min)=>(Array.isArray(cur.reblock)?cur.reblock:[]).filter(x=>Date.now()-new Date(x.at).getTime()<15*60e3).concat([{ip,min:Math.max(1,Math.min(1440,min|0)),at:new Date().toISOString()}]);
-  const addTo=async(key,ip,note)=>{ip=String(ip||'').trim();if(!validIp(ip)){flash('⚠️ כתובת לא תקינה');return;}const cur=await getCfg('shield');const arr=Array.isArray(cur[key])?cur[key]:[];
+  const addTo=async(key,ip,note,ev)=>{ip=String(ip||'').trim();if(!validIp(ip)){flash('⚠️ כתובת לא תקינה');return;}const cur=await getCfg('shield');const arr=Array.isArray(cur[key])?cur[key]:[];
     if(arr.some(x=>x.ip===ip)){flash('כבר ברשימה');return;}
-    if(key==='blocked'&&!(await uiConfirm('לחסום את '+ip+' מכל האתר?')))return;
-    if(key==='allow'&&!(await uiConfirm('להתיר תמיד את '+ip+'? היא תשוחרר מכל חסימה ולא תיחסם יותר. (אפשר לבטל מיד אחרי)')))return;
-    const other=key==='blocked'?'allow':'blocked';const patch={[key]:arr.concat([{ip,note:String(note||'').slice(0,80),at:new Date().toISOString()}]).slice(-500)};
+    if(key==='blocked'&&findIn(arr,ip)){flash('כבר חסומה (בתוך טווח שחסום)');return;}
+    const g=(ev&&ev.detail&&ev.detail.geo)||((events.find(e=>e.ip===ip&&e.detail&&e.detail.geo)||{}).detail||{}).geo||null;
+    if(!note&&ev){const k=KIND[ev.kind];note=(k?k[1]:ev.kind)+(ip.includes('/')?' — כל הטווח':'');}
+    if(key==='blocked'&&!(await uiConfirm('לחסום לתמיד את '+ip+(g&&g.org?' ('+g.org+')':'')+'?\nהחסימה היא לכל השרת: האתר, SSH וכל השאר.')))return;
+    if(key==='allow'){const bad=[...attackers].some(a=>inNet(a,ip))||(g&&g.hosting);
+      if(!(await uiConfirm((bad?'⚠️ שים לב: '+ip+' שייכת לחברת שרתים או ניסתה לפרוץ — בדרך כלל אסור להתיר כתובת כזו!\n\n':'')+'להתיר תמיד את '+ip+'?\nהיא תשוחרר מכל חסימה ולא תיחסם יותר — גם אם תנסה לנחש סיסמאות.')))return;
+      if(bad&&!(await uiConfirm('בטוח? להתיר כתובת שניסתה לפרוץ?')))return;}
+    const other=key==='blocked'?'allow':'blocked';const item={ip,note:String(note||'').slice(0,120),at:new Date().toISOString(),by:'admin'};if(g)item.geo=g;
+    const patch={[key]:arr.concat([item]).slice(-500)};
     if(Array.isArray(cur[other]))patch[other]=cur[other].filter(x=>x.ip!==ip);
     if(key==='allow')patch.unblock=(Array.isArray(cur.unblock)?cur.unblock:[]).filter(u=>Date.now()-new Date(u.at).getTime()<15*60e3).concat([{ip,at:new Date().toISOString()}]);
     if(!(await saveCfg('shield',patch,key==='blocked'?'🚫 נחסם — בשרת תוך חצי דקה':'🤝 נוסף למותרים — משתחרר תוך חצי דקה')))return;
@@ -167,7 +200,11 @@ window.boView('shield',async function(){const m=$s('#boMain');if(!m)return;
     undoBar('🤝 '+ip+' נוסף למותרים',async()=>{const now=await getCfg('shield');const p={allow:(now.allow||[]).filter(x=>x.ip!==ip)};
       if(was&&!(now.blocked||[]).some(x=>x.ip===ip))p.blocked=(now.blocked||[]).concat([was]);if(min)p.reblock=reblocks(now,ip,min);
       if(await saveCfg('shield',p,'↩️ בוטל — '+ip+(was||min?' חסומה שוב':' לא ברשימת המותרים')))again();});};
-  const delFrom=async(key,ip)=>{const cur=await getCfg('shield');if(await saveCfg('shield',{[key]:(cur[key]||[]).filter(x=>x.ip!==ip)},'✔️ הוסר'))again();};
+  const delFrom=async(key,ip)=>{if(!(await uiConfirm(key==='blocked'?'לבטל את החסימה הקבועה של '+ip+'? (אפשר לבטל מיד אחרי)':'להסיר את '+ip+' מהמותרים? מעכשיו היא תיחסם כמו כולם אם תציף או תנסה לפרוץ.')))return;
+    const cur=await getCfg('shield');const was=(cur[key]||[]).find(x=>x.ip===ip);if(!was)return again();
+    if(!(await saveCfg('shield',{[key]:(cur[key]||[]).filter(x=>x.ip!==ip)},key==='blocked'?'↩️ החסימה בוטלה — בשרת תוך חצי דקה':'✔️ הוסר מהמותרים')))return;again();
+    undoBar((key==='blocked'?'↩️ '+ip+' כבר לא חסומה':'✔️ '+ip+' הוסרה מהמותרים'),async()=>{const now=await getCfg('shield');if((now[key]||[]).some(x=>x.ip===ip))return;
+      if(await saveCfg('shield',{[key]:(now[key]||[]).concat([was])},'↩️ הוחזר — '+ip))again();});};
   m.querySelector('#shMain').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.shun){if(!(await uiConfirm('לשחרר את '+d.shun+' מהחסימה בשרת? (אפשר לבטל מיד אחרי)')))return;const min=liveMin(d.shun),ip=d.shun;const cur=await getCfg('shield');const u=(Array.isArray(cur.unblock)?cur.unblock:[]).filter(x=>Date.now()-new Date(x.at).getTime()<15*60e3).concat([{ip:d.shun,at:new Date().toISOString()}]);
       if(await saveCfg('shield',{unblock:u},'✅ ישוחרר בשרת תוך חצי דקה')){b.disabled=true;
@@ -175,8 +212,11 @@ window.boView('shield',async function(){const m=$s('#boMain');if(!m)return;
     else if(d.shre){if(!(await uiConfirm('לחסום שוב את '+d.shre+' לשעה (אתר ו-SSH)?')))return;if(await saveCfg('shield',{reblock:reblocks(await getCfg('shield'),d.shre,60)},'🔒 ייחסם שוב בשרת תוך חצי דקה'))again();}
     else if(d.shdb){if(!(await uiConfirm('לשחרר את '+d.shdb+' מהחסימה במסד?')))return;const {error}=await sb.from('rate_blocks').delete().eq('ip',d.shdb);if(error)flash('⚠️ '+error.message);else{flash('✅ שוחרר');again();}}
     else if(d.shrb){if(!(await uiConfirm('לשחרר מהחסימה במסד?')))return;const {error}=await sb.from('rate_blocks').delete().eq('k',d.shrb);if(error)flash('⚠️ '+error.message);else{flash('✅ שוחרר');again();}}
-    else if(d.shallow)addTo('allow',d.shallow,'');
-    else if(d.shblock)addTo('blocked',d.shblock,'');
+    else if(d.shallow)addTo('allow',d.shallow,'',events.find(x=>x.ip===d.shallow));
+    else if(d.shblock)addTo('blocked',d.shblock,'',events.find(x=>String(x.id)===d.shev));
+    else if(d.shtab){try{sessionStorage.setItem('shTab',d.shtab);}catch(err){}
+      m.querySelectorAll('[data-shtab]').forEach(x=>{const on=x.dataset.shtab===d.shtab;x.className='btn'+(on?'':' sec');x.setAttribute('aria-selected',on);});
+      m.querySelectorAll('[data-shpane]').forEach(x=>x.hidden=x.dataset.shpane!==d.shtab);}
     else if(d.shbx)delFrom('blocked',d.shbx);
     else if(d.shax)delFrom('allow',d.shax);});
   $s('#shAddB').onclick=()=>addTo('blocked',$s('#shIp').value,$s('#shNote').value);

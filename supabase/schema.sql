@@ -9416,6 +9416,24 @@ $$;
 revoke all on function public.shield_cleanup() from public, anon, authenticated;
 grant execute on function public.shield_cleanup() to service_role;
 
+-- חוזרים שוב ושוב (ניחוש סיסמאות SSH / ניסיון פריצה): השומר בשרת מוסיף אותם לבד ל"חסומים לתמיד".
+-- עדכון אטומי ברשימה (בלי לדרוס שינויים מהבק אופיס), ולא מוסיף כתובת שכבר ברשימה או שנמצאת במותרים.
+create or replace function public.shield_autoblock(p_ip text, p_note text, p_geo jsonb default null) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_ip is null or p_ip !~ '^[0-9a-fA-F:.]{3,39}(/[0-9]{1,3})?$' then return false; end if;
+  update public.site_config set value = jsonb_set(coalesce(value, '{}'::jsonb), '{blocked}',
+      coalesce(value->'blocked', '[]'::jsonb) || jsonb_build_array(jsonb_build_object('ip', p_ip, 'note', left(coalesce(p_note, ''), 120),
+        'at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'by', 'auto', 'geo', coalesce(p_geo, '{}'::jsonb)))),
+      updated_at = now()
+   where key = 'shield'
+     and not exists (select 1 from jsonb_array_elements(coalesce(value->'blocked', '[]'::jsonb)) b where b->>'ip' = p_ip)
+     and not exists (select 1 from jsonb_array_elements(coalesce(value->'allow', '[]'::jsonb)) a where a->>'ip' = p_ip);
+  return found;
+end $$;
+revoke all on function public.shield_autoblock(text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.shield_autoblock(text, text, jsonb) to service_role;
+
 -- מפעילים את הבדיקה לפני כל בקשה. לכיבוי מיידי בלי SQL: בק אופיס ← 🛡️ ← "הגבלה במסד" (db_off).
 -- לביטול מלא: alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
 do $$ begin
