@@ -1395,3 +1395,31 @@ def test_seo_pages(built, monkeypatch):
     assert "רמי לוי" not in c.get("/mechir/chalav/בני-ברק").text
     # דף לגוגל לא נספר במכסה של ה-API
     assert not api._daily or all(not v for v in api._daily.values())
+
+
+def test_bad_file_does_not_stop_chain(tmp_path, monkeypatch):
+    """קובץ קטוע / XML שבור (דור אלון, חצי חינם 11/2026) נרשם כשגיאה, ושאר הקבצים של הרשת ממשיכים."""
+    from yam import scrape, sources
+    monkeypatch.setattr(sources, "list_files", lambda http, chain, kind, day: [("PriceFull1-bad.xml", "u1"), ("PriceFull1-ok.xml", "u2")])
+    monkeypatch.setattr(sources.Http, "get", lambda self, url, **kw: type("R", (), {"content": b"<x/>"})())
+    seen = []
+
+    def on_file(kind, name, path):
+        if "bad" in name:
+            raise EOFError("Compressed file ended before the end-of-stream marker was reached")
+        seen.append(name)
+
+    n, errors = scrape.download("DOR_ALON", "pricefull", str(tmp_path), str(tmp_path), on_file, threads=1)
+    assert n == 1 and seen == ["PriceFull1-ok.xml"]
+    assert len(errors) == 1 and "EOFError" in errors[0]
+
+
+def test_gentle_http_pauses_between_requests(monkeypatch):
+    from yam import sources
+    waits = []
+    monkeypatch.setattr(sources.time, "sleep", waits.append)
+    h = sources.Http(pause=1.5)
+    h._wait()
+    h._wait()
+    assert waits and waits[-1] > 1.0
+    assert "SUPER_PHARM" in __import__("yam.chains", fromlist=["GENTLE"]).GENTLE

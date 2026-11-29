@@ -30,7 +30,8 @@ def download(chain, kind, dump_dir, status_dir, on_file, threads=3, limit=None, 
     """
     if kind not in sources.PREFIX:
         raise ValueError(kind)
-    http = sources.Http()
+    threads = max(1, int(threads or 1))
+    http = sources.Http(pause=GENTLE_PAUSE if threads == 1 else 0)
     started = time.time()
     try:
         files = sources.list_files(http, chain, kind, day)
@@ -59,7 +60,6 @@ def download(chain, kind, dump_dir, status_dir, on_file, threads=3, limit=None, 
             return name, None, str(e)
 
     n, errors = 0, []
-    threads = max(1, int(threads or 1))
     with ThreadPoolExecutor(max_workers=threads) as pool:
         # מורידים במקביל בקבוצות קטנות, ומפענחים אחד-אחד (המאגר המקומי לא בטוח לשימוש מכמה תהליכונים)
         for i in range(0, len(files), threads):
@@ -72,13 +72,13 @@ def download(chain, kind, dump_dir, status_dir, on_file, threads=3, limit=None, 
                 try:
                     on_file(kind, os.path.basename(path), path)
                     n += 1
+                except Exception as e:  # noqa: BLE001 - קובץ אחד פגום (קטוע / XML שבור) לא מפיל את כל הרשת
+                    errors.append(f"{name}: {type(e).__name__}: {e}"[:300])
                 finally:
                     try:
                         os.remove(path)
                     except OSError:
                         pass
-            if threads == 1 and i + 1 < len(files):
-                time.sleep(GENTLE_PAUSE)
     return n, errors
 
 
