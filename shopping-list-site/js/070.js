@@ -260,19 +260,21 @@ window.boReady(()=>{
       '<div class="row2 pp53t">'+Object.keys(TABS).map(k=>'<button class="btn'+(tab===k?'':' sec')+'" data-ppt="'+k+'">'+TABS[k][0]+' <b data-ppn="'+k+'"></b></button>').join('')+'</div>'+
       '<input type="search" id="ppQ" placeholder="🔍 חיפוש לפי שם מוצר, ברקוד או מי שצילם" style="width:100%;box-sizing:border-box;margin:8px 0"><div id="ppList"><p class="muted">טוען...</p></div></div>';
     Object.keys(TABS).forEach(async k=>{try{const {count}=await sb.from('product_photos').select('id',{count:'exact',head:true}).in('status',TABS[k][1]);const el=m.querySelector('[data-ppn="'+k+'"]');if(el&&count)el.textContent='('+count+')';}catch(e){}});
+    /* מסך שהתחלף בזמן הטעינה (לחיצה מהירה על לשונית אחרת או מסך אחר) — לא מציירים על המסך החדש */
+    const tok=String(Date.now()+Math.random());m.dataset.pp53=tok;const gone=()=>m.dataset.pp53!==tok||!m.querySelector('#ppList');
     const {data,error}=await sb.from('product_photos').select('id,barcode,name,image,status,created_at,by_id,credit,reviewed_at,reviewed_by').in('status',TABS[tab][1]).order(tab==='pending'?'created_at':'reviewed_at',{ascending:false,nullsFirst:false}).limit(120);
-    const box=m.querySelector('#ppList');
+    if(gone())return;const box=m.querySelector('#ppList');
     if(error){box.innerHTML='<p class="muted">⚠️ '+esc(error.message)+' — צריך להריץ את קוד ה-SQL המעודכן (⚙️ הגדרה ראשונית)</p>';return;}
     const rows=data||[];const ids=[...new Set(rows.flatMap(r=>[r.by_id,r.reviewed_by]).filter(Boolean))];const nm={};
-    if(ids.length){try{const {data:ps}=await sb.from('profiles').select('id,name').in('id',ids);(ps||[]).forEach(p=>{nm[p.id]=p.name||'';});}catch(e){}}
+    if(ids.length){try{const {data:ps}=await sb.from('profiles').select('id,name').in('id',ids);(ps||[]).forEach(p=>{nm[p.id]=p.name||'';});}catch(e){}if(gone())return;}
     const who=id=>id?(nm[id]||'משתמש/ת'):'משתמש/ת שנמחק/ה';
     const card=r=>'<div class="pp53c" data-ppid="'+esc(r.id)+'" data-ppq="'+esc((r.name+' '+r.barcode+' '+who(r.by_id)+' '+(r.credit||'')).toLowerCase())+'">'+
       (okImg(r.image)?'<button class="pp53i" data-ppbig="'+esc(r.id)+'" aria-label="לראות את התמונה בגדול"><img src="'+esc(r.image)+'" alt="" loading="lazy"></button>':'')+
-      '<b>'+esc(r.name||'')+'</b><small dir="ltr">'+esc(r.barcode)+'</small>'+
+      '<b>'+esc(r.name||'מוצר בלי שם')+'</b><small dir="ltr">'+esc(r.barcode)+'</small>'+
       '<small>📷 צילם/ה: '+esc(who(r.by_id))+' · '+esc(day(r.created_at))+'</small>'+
       '<small>'+(r.credit?'🏷️ קרדיט: '+esc(r.credit):'בלי קרדיט')+'</small>'+
       (r.status!=='pending'?'<small>'+ST[r.status]+(r.reviewed_at?' · '+esc(day(r.reviewed_at)):'')+(r.reviewed_by?' · ע״י '+esc(who(r.reviewed_by)):'')+'</small>':'')+
-      '<div class="row2">'+(r.status==='pending'?'<button class="btn" data-ppset="approved|'+esc(r.id)+'">✅ אישור</button><button class="btn sec" data-ppset="rejected|'+esc(r.id)+'">❌ דחייה</button>'
+      '<div class="row2 pp53b">'+(r.status==='pending'?'<button class="btn" data-ppset="approved|'+esc(r.id)+'">✅ אישור</button><button class="btn sec" data-ppset="rejected|'+esc(r.id)+'">❌ דחייה</button>'
         :r.status==='approved'?'<button class="btn sec" data-ppset="pending|'+esc(r.id)+'">↩️ ביטול האישור</button><button class="btn sec" data-ppset="rejected|'+esc(r.id)+'">🗑️ הסרה</button>'
         :'<button class="btn" data-ppset="approved|'+esc(r.id)+'">✅ לאשר בכל זאת</button><button class="btn sec" data-ppset="pending|'+esc(r.id)+'">↩️ חזרה לממתינות</button>')+'</div></div>';
     box.innerHTML=rows.length?'<div class="pp53">'+rows.map(card).join('')+'</div>'
@@ -326,7 +328,7 @@ const st=document.createElement('style');st.textContent=
   '#v8SheetBody .pkgrid button.pkp,#pk53 button.pkp{background:var(--inputbg,var(--chat))!important;color:var(--text)!important;width:auto!important;margin:0!important;font-weight:400!important;box-shadow:none!important}'+
   '#v8SheetBody .pkgrid button.pkp.on,#pk53 button.pkp.on{background:var(--chipbg)!important}'+
   '.pp53{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.pp53c{border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:3px}'+
-  '.pp53c img{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:8px}.pp53c small{color:var(--muted);font-size:12px}.pp53c[hidden]{display:none}'+
+  '.pp53c img{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:8px}.pp53c small{color:var(--muted);font-size:12px}.pp53c[hidden]{display:none}.pp53c .pp53b{flex-wrap:wrap;margin-top:auto;padding-top:6px}.pp53c .pp53b .btn{flex:1 1 100%;margin:0;padding:7px 8px;font-size:14px;white-space:nowrap}'+
   '.pp53i{all:unset;cursor:zoom-in;display:block;border-radius:8px}.pp53i:focus-visible{outline:2px solid var(--hdr2)}.pp53t b{font-weight:400}'+
   '.pp53z{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}'+
   '.pp53zb{position:relative;background:var(--panel,#fff);color:var(--text);border-radius:16px;padding:14px;max-width:min(560px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:4px;text-align:center}'+
