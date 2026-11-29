@@ -245,20 +245,46 @@ window.boReady(()=>{
 (function(){const nav=document.querySelector('#boNav');if(!nav||nav.querySelector('[data-s="pphotos"]'))return;
   const b=document.createElement('button');b.dataset.s='pphotos';b.textContent='📷 תמונות מוצרים';
   const after=nav.querySelector('[data-s="products"]');if(after)after.after(b);else nav.appendChild(b);
-  let tab='pending';
+  /* ⏳ ממתינות · ✅ מאושרות · 🗂️ נדחו / הוחלפו. בכל תמונה: מי צילם ומתי, מי אישר/דחה ומתי, לחיצה על התמונה = תמונה גדולה, וביטול */
+  const TABS={pending:['⏳ ממתינות',['pending']],approved:['✅ מאושרות',['approved']],history:['🗂️ נדחו / הוחלפו',['rejected','replaced']]};
+  const ST={pending:'⏳ ממתינה',approved:'✅ מאושרת',rejected:'❌ נדחתה',replaced:'🔁 הוחלפה בתמונה חדשה יותר'};
+  const day=t=>t?new Date(t).toLocaleString('he-IL',{day:'numeric',month:'numeric',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+  const okImg=u=>/^data:image\/jpeg;base64,/.test(String(u||''));
+  function ppBig(r,who){const w=document.createElement('div');w.className='pp53z';w.setAttribute('role','dialog');w.setAttribute('aria-label','התמונה בגודל מלא');
+    w.innerHTML='<div class="pp53zb"><button class="pp53zx" aria-label="סגירה">✕</button><img src="'+esc(r.image)+'" alt="'+esc(r.name||'')+'"><b>'+esc(r.name||'')+'</b><small dir="ltr">'+esc(r.barcode)+'</small><small>📷 '+esc(who||'')+' · '+esc(day(r.created_at))+'</small></div>';
+    const close=()=>{w.remove();document.removeEventListener('keydown',key,true);};const key=e=>{if(e.key==='Escape'){e.stopPropagation();e.preventDefault();close();}};
+    w.onclick=e=>{if(e.target===w||e.target.closest('.pp53zx'))close();};document.addEventListener('keydown',key,true);document.body.appendChild(w);w.querySelector('.pp53zx').focus();}
   window.boView&&window.boView('pphotos',async function(){const m=document.querySelector('#boMain');
-    m.innerHTML='<div class="card"><h2>📷 תמונות מוצרים</h2><p class="muted">משתמשים מצלמים מוצרים לפי ברקוד (בחלון בחירת המוצר). תמונה מאושרת מוצגת לכולם, ומחליפה את התמונה הקודמת של אותו ברקוד. מאשרים רק צילום של המוצר עצמו. על כל תמונה שמאשרים, המצלם מקבל '+repPts('pts_photo')+' נקודות מוניטין 🏅 והתראה.</p>'+
-      '<div class="row2"><button class="btn'+(tab==='pending'?'':' sec')+'" data-ppt="pending">⏳ ממתינות</button><button class="btn'+(tab==='approved'?'':' sec')+'" data-ppt="approved">✅ מאושרות</button></div><div id="ppList"><p class="muted">טוען...</p></div></div>';
-    const {data,error}=await sb.from('product_photos').select('id,barcode,name,image,status,created_at,by_id,credit').eq('status',tab).order('created_at',{ascending:false}).limit(60);
+    const tab=TABS[window.__ppTab]?window.__ppTab:'pending';window.__ppTab=tab;
+    m.innerHTML='<div class="card"><h2>📷 תמונות מוצרים</h2><p class="muted">משתמשים מצלמים מוצרים לפי ברקוד (בחלון בחירת המוצר). תמונה מאושרת מוצגת לכולם, ומחליפה את התמונה הקודמת של אותו ברקוד. מאשרים רק צילום של המוצר עצמו. על כל תמונה שמאשרים, המצלם מקבל '+repPts('pts_photo')+' נקודות מוניטין 🏅 והתראה. כשמישהו שולח תמונה חדשה, המנהלים מקבלים התראה. לחיצה על תמונה פותחת אותה בגדול.</p>'+
+      '<div class="row2 pp53t">'+Object.keys(TABS).map(k=>'<button class="btn'+(tab===k?'':' sec')+'" data-ppt="'+k+'">'+TABS[k][0]+' <b data-ppn="'+k+'"></b></button>').join('')+'</div>'+
+      '<input type="search" id="ppQ" placeholder="🔍 חיפוש לפי שם מוצר, ברקוד או מי שצילם" style="width:100%;box-sizing:border-box;margin:8px 0"><div id="ppList"><p class="muted">טוען...</p></div></div>';
+    Object.keys(TABS).forEach(async k=>{try{const {count}=await sb.from('product_photos').select('id',{count:'exact',head:true}).in('status',TABS[k][1]);const el=m.querySelector('[data-ppn="'+k+'"]');if(el&&count)el.textContent='('+count+')';}catch(e){}});
+    const {data,error}=await sb.from('product_photos').select('id,barcode,name,image,status,created_at,by_id,credit,reviewed_at,reviewed_by').in('status',TABS[tab][1]).order(tab==='pending'?'created_at':'reviewed_at',{ascending:false,nullsFirst:false}).limit(120);
     const box=m.querySelector('#ppList');
     if(error){box.innerHTML='<p class="muted">⚠️ '+esc(error.message)+' — צריך להריץ את קוד ה-SQL המעודכן (⚙️ הגדרה ראשונית)</p>';return;}
-    box.innerHTML=(data||[]).length?'<div class="pp53">'+data.map(r=>'<div class="pp53c"><img src="'+esc(r.image)+'" alt=""><b>'+esc(r.name||'')+'</b><small dir="ltr">'+esc(r.barcode)+'</small><small>'+(r.credit?'📷 קרדיט: '+esc(r.credit):'בלי קרדיט')+'</small><small>'+esc(new Date(r.created_at).toLocaleDateString('he-IL'))+'</small>'+
-      '<div class="row2">'+(r.status!=='approved'?'<button class="btn" data-ppok="'+esc(r.id)+'">✅ אישור</button>':'')+'<button class="btn sec" data-ppno="'+esc(r.id)+'">'+(r.status==='approved'?'🗑️ הסרה':'❌ דחייה')+'</button></div></div>').join('')+'</div>'
-      :'<p class="muted">'+(tab==='pending'?'אין תמונות שממתינות לאישור 🎉':'עוד אין תמונות מאושרות.')+'</p>';
-    m.onclick=async e=>{const t=e.target.closest('[data-ppt]');if(t){tab=t.dataset.ppt;window.boShow('pphotos');return;}
-      const a=e.target.closest('[data-ppok],[data-ppno]');if(!a)return;const yes=!!a.dataset.ppok;
-      const {error:er}=await sb.from('product_photos').update({status:yes?'approved':'rejected'}).eq('id',a.dataset.ppok||a.dataset.ppno);
-      if(er){flash('⚠️ '+er.message);return;}flash(yes?'✅ התמונה אושרה ומוצגת לכולם · המצלם קיבל '+repPts('pts_photo')+' מוניטין 🏅':'❌ התמונה הוסרה');window.boShow('pphotos');};});
+    const rows=data||[];const ids=[...new Set(rows.flatMap(r=>[r.by_id,r.reviewed_by]).filter(Boolean))];const nm={};
+    if(ids.length){try{const {data:ps}=await sb.from('profiles').select('id,name').in('id',ids);(ps||[]).forEach(p=>{nm[p.id]=p.name||'';});}catch(e){}}
+    const who=id=>id?(nm[id]||'משתמש/ת'):'משתמש/ת שנמחק/ה';
+    const card=r=>'<div class="pp53c" data-ppid="'+esc(r.id)+'" data-ppq="'+esc((r.name+' '+r.barcode+' '+who(r.by_id)+' '+(r.credit||'')).toLowerCase())+'">'+
+      (okImg(r.image)?'<button class="pp53i" data-ppbig="'+esc(r.id)+'" aria-label="לראות את התמונה בגדול"><img src="'+esc(r.image)+'" alt="" loading="lazy"></button>':'')+
+      '<b>'+esc(r.name||'')+'</b><small dir="ltr">'+esc(r.barcode)+'</small>'+
+      '<small>📷 צילם/ה: '+esc(who(r.by_id))+' · '+esc(day(r.created_at))+'</small>'+
+      '<small>'+(r.credit?'🏷️ קרדיט: '+esc(r.credit):'בלי קרדיט')+'</small>'+
+      (r.status!=='pending'?'<small>'+ST[r.status]+(r.reviewed_at?' · '+esc(day(r.reviewed_at)):'')+(r.reviewed_by?' · ע״י '+esc(who(r.reviewed_by)):'')+'</small>':'')+
+      '<div class="row2">'+(r.status==='pending'?'<button class="btn" data-ppset="approved|'+esc(r.id)+'">✅ אישור</button><button class="btn sec" data-ppset="rejected|'+esc(r.id)+'">❌ דחייה</button>'
+        :r.status==='approved'?'<button class="btn sec" data-ppset="pending|'+esc(r.id)+'">↩️ ביטול האישור</button><button class="btn sec" data-ppset="rejected|'+esc(r.id)+'">🗑️ הסרה</button>'
+        :'<button class="btn" data-ppset="approved|'+esc(r.id)+'">✅ לאשר בכל זאת</button><button class="btn sec" data-ppset="pending|'+esc(r.id)+'">↩️ חזרה לממתינות</button>')+'</div></div>';
+    box.innerHTML=rows.length?'<div class="pp53">'+rows.map(card).join('')+'</div>'
+      :'<p class="muted">'+(tab==='pending'?'אין תמונות שממתינות לאישור 🎉':tab==='approved'?'עוד אין תמונות מאושרות.':'אין תמונות שנדחו או הוחלפו.')+'</p>';
+    const q=m.querySelector('#ppQ');q.oninput=()=>{const v=q.value.trim().toLowerCase();box.querySelectorAll('.pp53c').forEach(c=>{c.hidden=!!v&&!c.dataset.ppq.includes(v);});};
+    m.onclick=async e=>{const t=e.target.closest('[data-ppt]');if(t){window.__ppTab=t.dataset.ppt;window.boShow('pphotos');return;}
+      const z=e.target.closest('[data-ppbig]');if(z){const r=rows.find(x=>x.id===z.dataset.ppbig);if(r)ppBig(r,who(r.by_id));return;}
+      const a=e.target.closest('[data-ppset]');if(!a)return;const [st,id]=a.dataset.ppset.split('|');const r=rows.find(x=>x.id===id);
+      if(st==='approved'&&r&&r.status!=='pending'&&!(await uiConfirm('לאשר את התמונה הזו? היא תחליף את התמונה המאושרת הנוכחית של הברקוד הזה (אם יש).')))return;
+      a.disabled=true;const {error:er}=await sb.from('product_photos').update({status:st}).eq('id',id);
+      if(er){a.disabled=false;flash('⚠️ '+er.message);return;}
+      flash(st==='approved'?'✅ התמונה אושרה ומוצגת לכולם'+(r&&r.status==='pending'?' · המצלם קיבל '+repPts('pts_photo')+' מוניטין 🏅':''):st==='pending'?'↩️ התמונה חזרה לממתינות (לא מוצגת לכולם)':'❌ התמונה הוסרה');window.boShow('pphotos');};});
 })();
 });
 /* ℹ️ אודות ← 📜 קרדיטים ומקורות: מאיפה מגיעים המידע והתמונות, עם הרישיונות */
@@ -300,7 +326,12 @@ const st=document.createElement('style');st.textContent=
   '#v8SheetBody .pkgrid button.pkp,#pk53 button.pkp{background:var(--inputbg,var(--chat))!important;color:var(--text)!important;width:auto!important;margin:0!important;font-weight:400!important;box-shadow:none!important}'+
   '#v8SheetBody .pkgrid button.pkp.on,#pk53 button.pkp.on{background:var(--chipbg)!important}'+
   '.pp53{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.pp53c{border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:3px}'+
-  '.pp53c img{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:8px}.pp53c small{color:var(--muted);font-size:12px}'+
+  '.pp53c img{width:100%;height:150px;object-fit:contain;background:#fff;border-radius:8px}.pp53c small{color:var(--muted);font-size:12px}.pp53c[hidden]{display:none}'+
+  '.pp53i{all:unset;cursor:zoom-in;display:block;border-radius:8px}.pp53i:focus-visible{outline:2px solid var(--hdr2)}.pp53t b{font-weight:400}'+
+  '.pp53z{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}'+
+  '.pp53zb{position:relative;background:var(--panel,#fff);color:var(--text);border-radius:16px;padding:14px;max-width:min(560px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:4px;text-align:center}'+
+  '.pp53zb img{width:100%;max-height:70vh;object-fit:contain;background:#fff;border-radius:10px}.pp53zb small{color:var(--muted)}'+
+  '.pp53zx{position:absolute;top:6px;inset-inline-end:6px;border:0;background:var(--chipbg);color:var(--text);border-radius:50%;width:34px;height:34px;font-size:16px;cursor:pointer}'+
   '.pkth{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;flex-shrink:0;border-radius:10px;overflow:hidden;background:#fff;vertical-align:middle}'+
   '.pkth .pkart{border-radius:10px}.pkth .pkart .pkic{width:26px;height:26px;box-shadow:none}.pkth .pkart .pkic svg{width:17px;height:17px}.pkth .pkart .pkic span{font-size:18px!important}'+
   '.pkth .pkart .pksz{font-size:8px;bottom:1px;inset-inline:1px;border-radius:4px;line-height:1.3}'+

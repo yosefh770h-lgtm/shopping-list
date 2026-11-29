@@ -3023,6 +3023,39 @@ await test('🛡️ חומת הגנה: "מי חסמתי" עם ספק וסיבה,
   await ctx.close();
 });
 
+await test('📷 תמונות מוצרים בבק אופיס: מי צילם, מי אישר ומתי, תמונה בגדול, ביטול; ממתינות בתור עם התמונה', async () => {
+  for (const vp of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+    const { ctx, page, errors } = await newPage({ viewport: vp });
+    await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 240; c.height = 320; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 320);
+      x.fillStyle = '#1565c0'; x.fillRect(50, 40, 140, 240); x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.fillText('חלב', 85, 170); window.__img = c.toDataURL('image/jpeg', .8); });
+    const img = await page.evaluate(() => window.__img), now = Date.now(), iso = (h) => new Date(now - h * 36e5).toISOString();
+    const D = { profiles: [{ id: 'u1', name: 'משה כהן' }, { id: 'me', name: 'מנהל' }],
+      product_photos: [{ id: 'p1aaaaaaaa', barcode: '7290004131074', name: 'חלב 3% תנובה', image: img, status: 'approved', created_at: iso(30), by_id: 'u1', credit: 'צילום: משה', reviewed_at: iso(2), reviewed_by: 'me' },
+        { id: 'p2bbbbbbbb', barcode: '7290000066318', name: 'קפה נמס', image: img, status: 'approved', created_at: iso(50), by_id: 'u1', credit: '', reviewed_at: iso(26), reviewed_by: 'me' }] };
+    await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; window.__ppTab = 'approved'; openBO('pphotos'); }, D);
+    await page.waitForTimeout(700);
+    const t = await page.evaluate(() => document.querySelector('#boMain').innerText);
+    assert(/צילם\/ה: משה כהן/.test(t) && /קרדיט: צילום: משה/.test(t) && /✅ מאושרת/.test(t) && /ע״י מנהל/.test(t) && /ביטול האישור/.test(t) && /נדחו \/ הוחלפו/.test(t), 'מאושרות: ' + t.slice(0, 600));
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '1-מאושרות-מחשב' : '3-מאושרות-טלפון') + '.png' });
+    await page.click('#boMain [data-ppbig="p1aaaaaaaa"]'); await page.waitForTimeout(200);
+    const z = await page.evaluate(() => { const w = document.querySelector('.pp53z img'); return w ? w.getBoundingClientRect().width : 0; });
+    assert(z > 200, 'התמונה לא נפתחה בגדול: ' + z);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '2-תמונה-בגדול-מחשב' : '4-תמונה-בגדול-טלפון') + '.png' });
+    await page.keyboard.press('Escape'); assert(!(await page.$('.pp53z')), 'Esc לא סגר');
+    await page.fill('#ppQ', 'קפה'); const vis = await page.evaluate(() => [...document.querySelectorAll('#boMain .pp53c')].filter((c) => !c.hidden).length);
+    assert(vis === 1, 'חיפוש: ' + vis);
+    // בתור "ממתין לאישור": תמונה חדשה עם התמונה עצמה, ואפשר לאשר
+    D['rpc:staff_pending_items'] = [{ kind: 'photo', ref: 'p3cccccccc', title: '📷 במבה — תמונה חדשה', detail: 'ברקוד 7290000066000', who: 'משה כהן', created_at: iso(0.1), pending: true }];
+    D.product_photos = [{ id: 'p3cccccccc', image: img }];
+    await page.evaluate((D) => { sb = __stub(D); openBO('pending'); }, D); await page.waitForTimeout(700);
+    const pd = await page.evaluate(() => ({ t: document.querySelector('#boMain').innerText, img: !!document.querySelector('#pg-photo img'), btn: !!document.querySelector('#pg-photo [data-pd="photo|p3cccccccc|1"]') }));
+    assert(/תמונת מוצר/.test(pd.t) && pd.img && pd.btn, 'ממתין לאישור: ' + JSON.stringify(pd).slice(0, 400));
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '5-ממתין-לאישור-מחשב' : '6-ממתין-לאישור-טלפון') + '.png' });
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();

@@ -1884,6 +1884,25 @@ select tst.ok((select by_id from public.product_photos where barcode = '72900000
 delete from public.product_photos where barcode = '7290000066318';
 update public.product_photos set status = 'approved';
 select tst.ok((select status from public.product_photos where barcode = '7290004131074') = 'pending', '📷 a user cannot approve their own photo');
+-- 📷 staff get told about a new photo: push to admins + the extension (staff_events / staff_pending / staff_decide), admins only
+reset role; insert into public.push_subs(endpoint, user_id, p256dh, auth_key) values ('https://fcm.googleapis.com/fcm/send/pphoto-owner', '00000000-0000-0000-0000-000000000001', 'k', 'a');
+delete from public.push_queue where tag like 'pphoto:%';
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.product_photos(barcode, name, image) values ('7290000066318', 'קפה', 'data:image/jpeg;base64,CCCC');
+reset role;
+select tst.ok((select count(*) from public.push_queue q where q.user_id = '00000000-0000-0000-0000-000000000001' and q.kind = 'staff'
+  and q.url = '/#admin-pphotos&item=photo:' || (select id from public.product_photos where image like '%CCCC') and q.body like '%קפה%2 תמונות%') = 1, '📷 a new photo sends the owner a push that opens it');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.ok((select count(*) from public.staff_events(null) e where e.kind = 'photo' and e.pending and e.who <> '') = 2
+  and (public.staff_pending()->>'photo')::int = 2, '📷 admin sees waiting photos in the extension');
+select tst.as_user('00000000-0000-0000-0000-000000000002');
+select tst.ok((select count(*) from public.staff_events(null) e where e.kind = 'photo') = 0 and (public.staff_pending()->>'photo')::int = 0, '📷 moderator does not get photos (cannot approve them)');
+select tst.err($$select public.staff_decide('photo', (select id::text from public.product_photos where image like '%CCCC'), true)$$, '📷 moderator cannot approve a photo from the extension');
+select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.ok(public.staff_decide('photo', (select id::text from public.product_photos where image like '%CCCC'), false) = 'ok', '📷 admin rejects a photo from the extension');
+select tst.ok((select status from public.product_photos where image like '%CCCC') = 'rejected', '📷 the rejected photo is marked rejected');
+reset role; delete from public.product_photos where image like '%CCCC'; delete from public.push_subs where endpoint like '%pphoto-owner';
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
 select tst.as_user('00000000-0000-0000-0000-00000000000b');
 select tst.ok((select count(*) from public.product_photos) = 0, '📷 another user does not see a pending photo');
 set role anon; select tst.as_user('');
