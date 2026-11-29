@@ -3002,6 +3002,27 @@ await test('📏 מחירים: שם מוצר ארוך ליד תגית מבצע �
   assert(w[0] >= 80 && w[1] >= 200, 'רוחב שם המוצר: ' + w.map(Math.round).join(' / '));
 });
 
+await test('🛡️ חומת הגנה: "מי חסמתי" עם ספק וסיבה, טווח חסום מכסה כתובות בתוכו, ואין "תמיד מותר" לתוקפים', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1366, height: 900 } });
+  const t = (m) => new Date(Date.now() - m * 60e3).toISOString();
+  const AD = { country_code: 'AD', country: 'Andorra', org: 'BestDC Limited', hosting: true };
+  const D = { security_events: [{ id: 1, src: 'server', kind: 'ssh', ip: '193.47.62.148', n: 10, detail: { min: 60, geo: AD }, at: t(5) },
+    { id: 2, src: 'server', kind: 'ssh', ip: '2.57.122.164', n: 12, detail: { min: 60, geo: { org: 'X', hosting: true } }, at: t(6) },
+    { id: 3, src: 'server', kind: 'flood', ip: '212.150.10.20', n: 0, detail: { min: 10, geo: { org: 'Bezeq' } }, at: t(7) }],
+  shield_load: [], rate_blocks: [], 'site_config:one': { value: { blocked: [{ ip: '193.47.62.0/24', note: 'BestDC SSH', at: t(1), geo: AD }], allow: [] } } };
+  await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openBO('shield'); }, D);
+  await page.waitForTimeout(2000);
+  const r = await page.evaluate(() => ({ list: (document.querySelector('#shLists [data-shpane=blocked]') || {}).textContent || '',
+    rows: [...document.querySelectorAll('#shTb tr')].map((tr) => ({ ip: tr.cells[2].textContent, acts: tr.cells[4].textContent })) }));
+  assert(r.list.includes('193.47.62.0/24') && r.list.includes('BestDC') && r.list.includes('256') && r.list.includes('ביטול החסימה'), 'הרשימה: ' + r.list.slice(0, 200));
+  const row = (ip) => r.rows.find((x) => x.ip.includes(ip)) || { acts: '' };
+  assert(row('193.47.62.148').acts.includes('חסום לתמיד') && !row('193.47.62.148').acts.includes('תמיד מותר'), 'כתובת בטווח חסום: ' + row('193.47.62.148').acts);
+  assert(!row('2.57.122.164').acts.includes('תמיד מותר') && row('2.57.122.164').acts.includes('כל הטווח'), 'תוקף SSH: ' + row('2.57.122.164').acts);
+  assert(row('212.150.10.20').acts.includes('תמיד מותר'), 'הצפה מכתובת רגילה (נטפרי) — אפשר להתיר');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();

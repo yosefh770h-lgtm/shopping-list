@@ -1178,7 +1178,7 @@ def test_shield_reads_api_events_and_blocks(tmp_path, monkeypatch):
     sh.api_file = str(tmp_path / "shield-api.jsonl")
     sh.cfg = S.settings({})
     sh.own, sh.bots, sh.ip_allow, sh.known = {"84.13.86.86"}, ["66.249.64.0/27"], ["9.9.9.0/24"], ([], ["2.2.2.2"])
-    sh.events, sh.api_counts, sh.geo = [], __import__("collections").Counter(), None
+    sh.events, sh.api_counts, sh.geo, sh.supa = [], __import__("collections").Counter(), None, None
     lines = [{"kind": "probe", "ip": "45.83.64.5", "path": "/.env"}, {"kind": "direct", "ip": "45.83.64.6", "path": "/compare"},
              {"kind": "direct", "ip": "2.2.2.2", "path": "/chains"}, {"kind": "probe", "ip": "84.13.86.86", "path": "/.git"},
              {"kind": "probe", "ip": "9.9.9.9", "path": "/.env"}, {"kind": "probe", "ip": "66.249.64.3", "path": "/x.php"}, "not json"]
@@ -1197,17 +1197,45 @@ def test_shield_undo_release_reblocks_in_order(monkeypatch):
     ops = []
     monkeypatch.setattr(S, "remove", lambda ip: ops.append(("remove", ip)))
     monkeypatch.setattr(S, "add_timed", lambda name, ip, mins: ops.append((name, ip, mins)) or True)
+    import time
+    iso = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago))
     sh = S.Shield.__new__(S.Shield)
-    sh.cfg = S.settings({"unblock": [{"ip": "193.47.62.149", "at": "2026-11-27T06:08:54Z"}],
-                         "reblock": [{"ip": "193.47.62.149", "at": "2026-11-27T06:09:30Z", "min": 60},
-                                     {"ip": "9.9.9.9", "at": "2026-11-27T06:09:40Z"}]})
+    sh.cfg = S.settings({"unblock": [{"ip": "193.47.62.149", "at": iso(120)}, {"ip": "5.5.5.5", "at": iso(3600)}],
+                         "reblock": [{"ip": "193.47.62.149", "at": iso(60), "min": 60},
+                                     {"ip": "9.9.9.9", "at": iso(50)}, {"ip": "45.83.64.9", "at": iso(40)},
+                                     {"ip": "6.6.6.6", "at": iso(7200)}],
+                         "blocked": [{"ip": "45.83.64.0/24"}]})
     sh.own, sh.bots, sh.ip_allow, sh.known = set(), [], ["9.9.9.0/24"], ([], [])
     sh.events, sh.flood_seen, sh.done_unblock, sh.geo = [], {}, set(), None
     sh.do_unblocks()
     assert ops == [("remove", "193.47.62.149"), ("flood", "193.47.62.149", 60), ("ssh", "193.47.62.149", 60)]
     assert [(e["kind"], e["ip"]) for e in sh.events] == [("unblock", "193.47.62.149"), ("reblock", "193.47.62.149")]
     sh.do_unblocks()
-    assert len(ops) == 3
+    assert len(ops) == 3  # ישנים (מעל רבע שעה) לא מבוצעים שוב, וכתובת שחסומה לתמיד לא נחסמת "זמנית"
+
+
+def test_shield_permanent_block_covers_ssh_and_escalates(monkeypatch):
+    """חסום לתמיד = כל הפורטים (גם SSH). מי שנחסם 3 פעמים בשבוע על SSH עובר לבד לחסומים לתמיד."""
+    from yam import shield as S
+    r = S.rules(S.settings({}))
+    assert "input ip saddr @manual4 counter name dropped drop" in r and "web ip saddr @manual4" not in r
+    calls = []
+
+    class FakeSupa:
+        def req(self, method, path, body=None, prefer=""):
+            calls.append((method, path, body))
+            return [{"id": 1}, {"id": 2}] if method == "GET" else True
+    sh = S.Shield.__new__(S.Shield)
+    sh.cfg, sh.supa, sh.events, sh.geo = S.settings({"blocked": [{"ip": "193.47.62.0/24"}]}), FakeSupa(), [], None
+    sh.escalate("ssh", "193.47.62.148")  # כבר בתוך טווח חסום — לא פונים בכלל
+    assert calls == []
+    sh.escalate("ssh", "104.244.79.113", {"org": "FranTech"})
+    assert calls[-1][1] == "rpc/shield_autoblock" and calls[-1][2]["p_ip"] == "104.244.79.113" and "3 פעמים" in calls[-1][2]["p_note"]
+    assert "104.244.79.113" in sh.cfg["blocked"] and sh.events[-1]["kind"] == "perm"
+    sh.cfg["repeat_perm"] = 0
+    n = len(calls)
+    sh.escalate("ssh", "2.57.122.164")
+    assert len(calls) == n  # כבוי
 
 
 def test_api_history(built, monkeypatch):
