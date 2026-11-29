@@ -11,11 +11,14 @@
   הסף לכל כתובת יורד, וכתובות עם הרבה חיבורים פתוחים נחסמות ל-30 דקות.
 • ניסיון פריצה (/.env, wp-login וכו') או פנייה ישירה לשרת המחירים — ה-API רושם, והשומר חוסם את הכתובת (24 שעות / שעה).
 • ניחוש סיסמאות ב-SSH: 10 כישלונות ב-10 דקות — חסימה לשעה (רק לפורט של SSH).
+• "חסומים לתמיד" מהבק אופיס נחסמים בכל הפורטים (אתר, SSH וכל השאר). מי שנחסם על SSH או על ניסיון פריצה
+  REPEAT_N פעמים בשבוע — עובר לבד ל"חסומים לתמיד" (אפשר לבטל בבק אופיס; 0 = כבוי).
 • מדווח לבק אופיס ← 🛡️ בוטים ואבטחה: כל חסימה (security_events, עם התראה מיידית לטלפון) ומדידה כל דקה (shield_load).
 • ההגדרות מהבק אופיס (site_config 'shield') נקראות כל 20 שניות. כיבוי מיידי: שם, או הקובץ /etc/yamshopping/shield.off.
 
 הרצה: python -m yam.shield run   (כ-root, systemd: collector/bin/shield-install.sh)
 """
+import calendar
 import collections
 import http.client
 import ipaddress
@@ -54,7 +57,9 @@ DEFAULTS = {
     "ddos_factor": 8,      # ...ופי כך מהרגיל
     "ddos_conns": 40,      # במצב התקפה: חוסמים כתובת עם יותר חיבורים פתוחים מזה
     "load_factor": 2.5,    # עומס: ממוצע עומס לכל מעבד מעל זה 3 דקות ברציפות
+    "repeat_perm": 3,      # חסימה מס' כך על SSH / ניסיון פריצה בתוך שבוע → חסימה קבועה (0 = כבוי)
 }
+FRESH_S = 15 * 60  # שחרור / "חסום שוב" מהבק אופיס תקף רבע שעה. ישנים יותר לא מבוצעים שוב (גם לא אחרי הפעלה מחדש של השומר)
 
 
 def log(*a):
@@ -86,7 +91,7 @@ def settings(raw):
     c["on"] = raw.get("on") is not False
     for k, lo, hi in (("rate", 5, 10000), ("burst", 20, 100000), ("conns", 20, 100000), ("block_min", 1, 1440),
                       ("shared_mult", 1, 100), ("probe_hours", 0, 720), ("direct_min", 0, 1440), ("ssh_max", 0, 1000),
-                      ("ssh_min", 1, 1440), ("ddos_min_new", 100, 10 ** 7), ("ddos_factor", 2, 1000), ("ddos_conns", 5, 10000)):
+                      ("ssh_min", 1, 1440), ("repeat_perm", 0, 100), ("ddos_min_new", 100, 10 ** 7), ("ddos_factor", 2, 1000), ("ddos_conns", 5, 10000)):
         c[k] = num(raw.get(k), DEFAULTS[k], lo, hi)
     try:
         c["load_factor"] = max(0.5, min(50.0, float(raw.get("load_factor", DEFAULTS["load_factor"]))))
@@ -125,6 +130,21 @@ def blockable(x, allow_nets):
     if any(a.version == n.version and (n.overlaps(a)) for a in allow_nets):
         return None
     return n
+
+
+def covered(ip, nets):
+    """הכתובת נמצאת בתוך אחת מהרשתות?"""
+    a = net(ip)
+    return bool(a) and any(a.version == n.version and a.subnet_of(n) for n in nets)
+
+
+def fresh(at, now):
+    """רשומה מהבק אופיס מרבע השעה האחרונה (זמן ISO)."""
+    try:
+        t = calendar.timegm(time.strptime(str(at)[:19], "%Y-%m-%dT%H:%M:%S"))
+    except (TypeError, ValueError):
+        return False
+    return now - t < FRESH_S
 
 
 def split(nets):
@@ -247,13 +267,13 @@ def rules(c, attack=False, ssh_port=22):
     return f"""
 flush chain inet {TABLE} input
 flush chain inet {TABLE} web
+add rule inet {TABLE} input ip saddr @manual4 counter name dropped drop
+add rule inet {TABLE} input ip6 saddr @manual6 counter name dropped drop
 add rule inet {TABLE} input tcp dport {ssh_port} ip saddr @ssh4 ip saddr != @allow4 counter name sshdrop drop
 add rule inet {TABLE} input tcp dport {ssh_port} ip6 saddr @ssh6 ip6 saddr != @allow6 counter name sshdrop drop
 add rule inet {TABLE} input meta l4proto {{ tcp, udp }} th dport {{ 80, 443 }} jump web
 add rule inet {TABLE} web ip saddr @allow4 return
 add rule inet {TABLE} web ip6 saddr @allow6 return
-add rule inet {TABLE} web ip saddr @manual4 counter name dropped drop
-add rule inet {TABLE} web ip6 saddr @manual6 counter name dropped drop
 add rule inet {TABLE} web ip saddr @auto4 counter name dropped drop
 add rule inet {TABLE} web ip6 saddr @auto6 counter name dropped drop
 add rule inet {TABLE} web ip saddr @flood4 counter name dropped drop
@@ -475,6 +495,37 @@ class Shield:
         items += self.bots + self.ip_allow + self.cfg["allow"] + self.known[0]
         return [n for n in (net(x) for x in items) if n]
 
+    def manual_nets(self):
+        return [n for n in (net(x) for x in self.cfg["blocked"]) if n]
+
+    def escalate(self, kind, ip, g=None):
+        """חוזר שוב ושוב → חסימה קבועה (נרשם ב"חסומים לתמיד" בבק אופיס, שם אפשר לבטל)."""
+        k = self.cfg["repeat_perm"]
+        if not k or not self.supa or covered(ip, self.manual_nets()):
+            return
+        try:
+            since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 7 * 86400))
+            q = urllib.parse.urlencode({"select": "id", "kind": f"eq.{kind}", "ip": f"eq.{ip}", "at": f"gte.{since}", "limit": str(k)})
+            prev = len(self.supa.req("GET", "security_events?" + q, prefer="") or [])
+            if prev + 1 < k:  # האירוע הנוכחי עוד לא נשלח
+                return
+            why = {"ssh": "ניחוש סיסמאות SSH", "probe": "ניסיונות פריצה"}.get(kind, kind)
+            if self.supa.req("POST", "rpc/shield_autoblock", {"p_ip": ip, "p_note": f"אוטומטי: {why} — {prev + 1} פעמים בשבוע", "p_geo": g or {}}, prefer=""):
+                self.cfg["blocked"].append(ip)
+                self.event("perm", ip, prev + 1, {"why": kind})
+                log("⛔ חסימה קבועה אוטומטית:", ip, kind, prev + 1)
+        except Exception as e:  # noqa: BLE001
+            log("⚠️ חסימה קבועה:", e)
+
+    def geo_of(self, ip):
+        if self.geo is None:
+            return {}
+        try:
+            g = self.geo.lookup(ip)
+            return {k: g[k] for k in ("country_code", "country", "city", "org", "hosting") if k in g}
+        except Exception:  # noqa: BLE001
+            return {}
+
     def sync_sets(self):
         allow = self.allow_nets()
         a4, a6 = split(allow)
@@ -512,7 +563,7 @@ class Shield:
         allow = None
         for what, u in todo:
             ip, at = str(u.get("ip", "")), str(u.get("at", ""))
-            if not net(ip) or (what, ip, at) in self.done_unblock:
+            if not net(ip) or (what, ip, at) in self.done_unblock or not fresh(at, now):
                 continue
             self.done_unblock.add((what, ip, at))
             if what == "u":
@@ -525,6 +576,8 @@ class Shield:
             if not blockable(ip, allow):
                 log("⚠️ לא נחסם שוב (כתובת מותרת או פנימית):", ip)
                 continue
+            if covered(ip, self.manual_nets()):
+                continue  # כבר חסומה לתמיד — אין צורך בחסימה זמנית (וזה רק מייצר רעש ביומן)
             mins = num(u.get("min"), 60, 1, 1440)
             add_timed("flood", ip, mins)
             add_timed("ssh", ip, mins)
@@ -534,11 +587,7 @@ class Shield:
     def event(self, kind, ip="", n=0, detail=None, t=None):
         d = dict(detail or {})
         if ip and self.geo is not None:
-            try:
-                g = self.geo.lookup(ip)
-                d["geo"] = {k: g[k] for k in ("country_code", "country", "city", "org", "hosting") if k in g}
-            except Exception:  # noqa: BLE001
-                pass
+            d["geo"] = self.geo_of(ip)
         self.events.append({"src": "server", "kind": kind, "ip": ip[:64], "n": int(n),
                             "detail": d, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t or time.time()))})
         del self.events[:-500]
@@ -554,8 +603,11 @@ class Shield:
 
     def scan_floods(self):
         now = time.time()
+        manual = self.manual_nets()
         for v in (4, 6):
             for ip, left in set_elements(f"flood{v}"):
+                if covered(ip, manual):
+                    continue
                 if ip not in self.flood_seen or now - self.flood_seen[ip] > self.cfg["block_min"] * 60:
                     self.flood_seen[ip] = now
                     self.event("flood", ip, 0, {"min": self.cfg["block_min"], "left": left})
@@ -593,6 +645,8 @@ class Shield:
             self.event(kind, ip, 1, {"path": str(e.get("path", ""))[:120], "ua": str(e.get("ua", ""))[:160],
                                      "min": mins if done else 0, "shared": is_shared})
             log(f"🚨 {kind}:", ip, e.get("path", ""), "→ נחסם" if done else "")
+            if done and kind == "probe":
+                self.escalate("probe", ip, self.geo_of(ip))
 
     def check_ssh(self):
         if not self.cfg["ssh_max"]:
@@ -609,8 +663,9 @@ class Shield:
         allow = self.allow_nets()
         banned = {ip for ip, _ in set_elements("ssh4") + set_elements("ssh6")}
         for ip, k in tot.items():
-            if k >= self.cfg["ssh_max"] and ip not in banned and blockable(ip, allow):
+            if k >= self.cfg["ssh_max"] and ip not in banned and blockable(ip, allow) and not covered(ip, self.manual_nets()):
                 if add_timed("ssh", ip, self.cfg["ssh_min"]):
+                    self.escalate("ssh", ip, self.geo_of(ip))
                     self.event("ssh", ip, k, {"min": self.cfg["ssh_min"]})
                     log("🔑 SSH נחסם:", ip, k)
         return sum(fails.values())

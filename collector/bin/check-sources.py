@@ -9,6 +9,7 @@ import re
 import socket
 import ssl
 import time
+import urllib.error
 import urllib.request
 
 socket.setdefaulttimeout(40)
@@ -37,6 +38,10 @@ def superpharm():
     for base in ("https://prices.super-pharm.co.il/", "http://prices.super-pharm.co.il/"):
         try:
             st, body, sec, final = get(base + "?Category-equals=PriceFull&page=1")
+        except urllib.error.HTTPError as e:
+            # 492 וכד' — מראים מי ענה ומה כתוב בדף, כדי לדעת אם זו חסימה של כתובת השרת
+            print(f"   {base}: ✗ HTTP {e.code} · שרת: {e.headers.get('Server', '?')} · {e.read(400)!r}")
+            continue
         except Exception as e:
             print(f"   {base}: ✗ {type(e).__name__}: {str(e)[:150]}")
             continue
