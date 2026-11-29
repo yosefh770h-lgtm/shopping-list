@@ -65,14 +65,22 @@ class Http:
     """requests.Session עם ניסיונות חוזרים. יש פורטלים עם תעודת אבטחה שבורה — אז, ורק לקבצים
     הציבוריים האלה, מנסים שוב בלי בדיקת תעודה."""
 
-    def __init__(self):
+    def __init__(self, pause=0.0):
         self.s = requests.Session()
         self.s.headers["User-Agent"] = UA
         self.insecure = False
+        self.pause = pause  # רשת "עדינה": לפחות כך וכך שניות בין בקשה לבקשה (גם בדפי הרשימה, לא רק בהורדות)
+        self._last = 0.0
+
+    def _wait(self):
+        if self.pause:
+            time.sleep(max(0.0, self._last + self.pause - time.monotonic()))
+            self._last = time.monotonic()
 
     def req(self, method, url, tries=3, **kw):
         last = None
         for i in range(tries):
+            self._wait()
             try:
                 r = self.s.request(method, url, timeout=TIMEOUT, verify=not self.insecure, **kw)
                 if r.status_code >= 500:

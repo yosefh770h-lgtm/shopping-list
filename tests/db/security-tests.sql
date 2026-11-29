@@ -594,6 +594,8 @@ select tst.err($$select * from public.admin_alerts_sent$$, '21 users cannot read
 select tst.err($$insert into public.admin_alerts_sent(kind) values ('login_fail')$$, '21 users cannot write admin_alerts_sent (to mute alerts)');
 reset role; select tst.as_user('');
 delete from public.auth_events; delete from public.client_errors; delete from public.admin_alerts_sent; delete from public.push_queue where tag like 'alert:%';
+-- the weekly summary goes out on Sunday 9:00 (Israel); mark it as sent so the counts below don't depend on when CI runs
+insert into public.admin_alerts_sent(kind, sent_at, n) values ('weekly_summary', now(), 0);
 insert into public.push_subs(endpoint, user_id, p256dh, auth_key) values
   ('https://fcm.googleapis.com/fcm/send/owner21', '00000000-0000-0000-0000-000000000001', 'k', 'a'),
   ('https://fcm.googleapis.com/fcm/send/alice21', '00000000-0000-0000-0000-00000000000a', 'k', 'a') on conflict do nothing;
@@ -650,6 +652,7 @@ select tst.ok(public.admin_alerts_check() = 0, '21 spread alert for the same err
 select tst.ok(public.admin_alerts_check() = 0, '21 nothing new -> nothing sent');
 -- thresholds from site_config 'security'
 delete from public.admin_alerts_sent;
+insert into public.admin_alerts_sent(kind, sent_at, n) values ('weekly_summary', now(), 0);
 update public.site_config set value = value || '{"alerts_off":true}' where key = 'security';
 select tst.ok(public.admin_alerts_check() = 0, '21 alerts_off=true silences everything');
 update public.site_config set value = value - 'alerts_off' || '{"alert_login_fail":0,"alert_signup_blocked":0,"alert_stuffing_ips":0,"alert_spray_emails":0,"alert_errors":1000,"alert_error_devices":0}' where key = 'security';

@@ -1909,7 +1909,7 @@ await test('👁️ בק אופיס שולט מה המשתמשים רואים: �
     const back = document.querySelector('#paneStores').classList.contains('on');
     return { tabs, onPrices, tabOn, onClothing, back, fab: !!document.querySelector('#a11yFab'), a11y: !!document.querySelector('.hbtn#a11yBtn') };
   });
-  assert(mg.tabs === 'list,hist,home,prices' && mg.onPrices && mg.tabOn && mg.onClothing && mg.back && mg.fab && !mg.a11y, 'לשונית מחירים וחנויות: ' + JSON.stringify(mg));
+  assert(mg.tabs === 'list,prices,home,hist' && mg.onPrices && mg.tabOn && mg.onClothing && mg.back && mg.fab && !mg.a11y, 'לשונית מחירים וחנויות: ' + JSON.stringify(mg));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
