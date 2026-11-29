@@ -119,7 +119,7 @@ if(typeof pushCardHtml==='function'&&typeof PUSH_KINDS!=='undefined'){const _p41
 /* ---------- 4. 🛎️ התראות לצוות בתוך האתר — בלי תוסף, גם בטאבלט ובטלפון ---------- */
 let bell41=null,feed41=[],poll41=null,since41=null;
 const seen41=()=>{try{return +localStorage.getItem('yam_sb41_seen')||0;}catch(e){return 0;}};
-const KIND41={visit:'👋',signup:'🎉',recipe:'📝',bot:'🤖',chain:'🏪',branch:'📍',price:'💰',post:'📣',torah:'📜',review:'⭐',flag:'⚠️',chat:'💬',bizreq:'🏪',message:'📨',feedback:'💌',user:'🙋',error:'🐞'};
+const KIND41={visit:'👋',signup:'🎉',recipe:'📝',bot:'🤖',chain:'🏪',branch:'📍',price:'💰',post:'📣',torah:'📜',review:'⭐',flag:'⚠️',chat:'💬',bizreq:'🏪',message:'📨',feedback:'💌',user:'🙋',error:'🐞',photo:'📷'};
 function bellDraw41(){if(!bell41)return;const s=seen41();const n=feed41.filter(x=>+new Date(x.at)>s).length;const c=bell41.querySelector('b');c.hidden=!n;c.textContent=n>99?'99+':n;}
 function bellPanel41(){const old=$41('#sbp41');if(old){old.remove();return;}const s=seen41();
   const p=document.createElement('div');p.id='sbp41';p.setAttribute('role','dialog');p.setAttribute('aria-label','התראות צוות');

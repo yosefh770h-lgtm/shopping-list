@@ -23,6 +23,7 @@ export const KINDS = {
   bizreq:   { icon: 'building', label: 'בקשת הצטרפות עסק', section: 'bizreq',   adminOnly: true },
   abuse:    { icon: 'ban', label: 'שפה לא נקייה',     section: 'abuse',    adminOnly: true },
   error:    { icon: 'bug', label: 'תקלה באתר',        section: 'errors',   adminOnly: true },
+  photo:    { icon: 'camera', label: 'תמונת מוצר חדשה', section: 'pphotos',  adminOnly: true },
   scrape:   { icon: 'eye', label: 'מישהו מעתיק את המחירים', section: 'prices', adminOnly: true },
   visit:    { icon: 'login', label: 'משתמש קיים חזר לאתר', section: 'guests' },
   signup:   { icon: 'user', label: 'משתמש חדש הצטרף עכשיו', section: 'guests' },
@@ -194,7 +195,7 @@ export function timeAgo(iso) {
 // ---------- אישור / דחייה ישר מהתוסף (הפעולה עצמה נעשית בשרת: staff_decide) ----------
 const OK = { icon: 'check', label: 'אישור' }, NO = { icon: 'x', label: 'דחייה' }, DONE = { icon: 'check', label: 'טופל' };
 export const ACTIONS = {
-  recipe: [OK, NO], bot: [OK, NO], review: [OK, NO], chain: [OK, NO], branch: [OK, NO], price: [OK, NO], post: [OK, NO], torah: [OK, NO], tip: [OK, NO],
+  recipe: [OK, NO], bot: [OK, NO], review: [OK, NO], chain: [OK, NO], branch: [OK, NO], price: [OK, NO], post: [OK, NO], torah: [OK, NO], tip: [OK, NO], photo: [OK, NO],
   flag: [{ icon: 'check', label: 'המחיר נכון' }, { icon: 'trash', label: 'המחיר לא נכון' }],
   suggest: [{ icon: 'check', label: 'ראיתי' }, { icon: 'hide', label: 'הסתרה' }],
   feedback: [{ icon: 'check', label: 'נקרא' }, { icon: 'trash', label: 'מחיקה' }],

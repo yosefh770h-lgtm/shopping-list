@@ -1889,7 +1889,8 @@ begin
     'abuse',    case when adm then (select count(*) from public.abuse_reports where not handled) else 0 end,
     'message',  case when adm then (select count(*) from public.store_messages where not is_read) else 0 end,
     'feedback', case when adm then (select count(*) from public.feedback where not is_read) else 0 end,
-    'error',    case when adm then (select count(*) from public.client_errors where created_at > now() - interval '30 days') else 0 end);
+    'error',    case when adm then (select count(*) from public.client_errors where created_at > now() - interval '30 days') else 0 end,
+    'photo',    case when adm then (select count(*) from public.product_photos where status = 'pending') else 0 end);
 end $$;
 
 -- =====================================================================
@@ -6640,7 +6641,7 @@ returns text language plpgsql security definer set search_path = public as $$
 declare adm boolean := public.is_admin(); n int := 0;
 begin
   if not public.is_staff() then raise exception 'forbidden' using errcode = '42501'; end if;
-  if p_kind in ('feedback','chat','message','abuse','error') and not adm then raise exception 'forbidden' using errcode = '42501'; end if;
+  if p_kind in ('feedback','chat','message','abuse','error','photo') and not adm then raise exception 'forbidden' using errcode = '42501'; end if;
   case p_kind
     when 'recipe' then update public.recipes set status = case when p_ok then 'approved' else 'rejected' end where id::text = p_ref;
     when 'bot'    then update public.bot_knowledge set status = case when p_ok then 'approved' else 'rejected' end where id::text = p_ref;
@@ -6652,6 +6653,7 @@ begin
     when 'torah'  then if p_ok then update public.divrei_torah set status = 'approved' where id::text = p_ref; else delete from public.divrei_torah where id::text = p_ref; end if;
     when 'flag'   then if p_ok then delete from public.price_flags where price_id::text = p_ref; update public.prices set wrong = 0 where id::text = p_ref;
                        else delete from public.prices where id::text = p_ref; end if;
+    when 'photo'  then update public.product_photos set status = case when p_ok then 'approved' else 'rejected' end where id::text = p_ref and status = 'pending';
     when 'tip'    then if p_ok then update public.saving_tips set status = 'approved' where id::text = p_ref; else delete from public.saving_tips where id::text = p_ref; end if;
     -- הצעה בלוח: ✔ = ראיתי (עוברת ל"בבדיקה") · ✖ = מוסתרת מהלוח
     when 'suggest' then if p_ok then update public.suggestions set status = 'review' where id::text = p_ref and status = 'new'; else update public.suggestions set hidden = true where id::text = p_ref; end if;
@@ -6763,6 +6765,11 @@ begin
     select 'error', x.id::text, left(x.msg, 120), x.src || case when x.ver <> '' then ' · גרסה ' || x.ver else '' end || case when x.ua <> '' then ' · ' || left(x.ua, 60) else '' end,
            coalesce((select pr.name from public.profiles pr where pr.id = x.user_id), 'אורח/ת'), x.created_at, true
       from public.client_errors x where adm and x.created_at > s
+    union all
+    -- 📷 תמונת מוצר שמשתמש צילם וממתינה לאישור — רק למנהלים (רק הם יכולים לאשר תמונות)
+    select 'photo', f.id::text, '📷 ' || coalesce(nullif(f.name, ''), 'מוצר') || ' — תמונה חדשה', 'ברקוד ' || f.barcode || case when f.credit <> '' then ' · קרדיט: ' || f.credit else '' end,
+           coalesce((select pr.name from public.profiles pr where pr.id = f.by_id), ''), f.created_at, f.status = 'pending'
+      from public.product_photos f where adm and f.created_at > s and f.by_id is distinct from me
   ) e(kind, ref, title, detail, who, created_at, pending)
   order by e.created_at desc
   limit 300;
@@ -9565,3 +9572,27 @@ revoke insert, update, delete on public.feedback_replies from anon, authenticate
 -- מוחק דיווחי CSP ישנים על הסקריפט שנטפרי מזריק (netfree.link). מעכשיו הם לא נרשמים בכלל (באתר וב-log_client_error)
 delete from public.client_errors where msg ~* 'CSP[^:]*: script-src.*netfree\.[a-z]+';
 delete from public.client_errors where msg ~* 'CSP[^:]*: script-src[a-z-]* inline$' and src !~* '\.m?js([?#:]|$)';
+
+-- ================= 📷 התראה לצוות על תמונת מוצר חדשה (נובמבר 2026) =================
+-- משתמש צילם מוצר ← כל מנהל מקבל התראה לטלפון/למחשב (ולתוסף, דרך staff_events) עם קישור ישר לתמונה בבק אופיס.
+-- מי ששולח הרבה תמונות ברצף: התראה אחת לשעה לכל מצלם (עם כמה ממתינות ממנו), לא התראה על כל תמונה.
+create or replace function public.product_photos_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare a uuid; n int; who text;
+begin
+  if new.status <> 'pending' then return new; end if;
+  select count(*) into n from public.product_photos p where p.by_id is not distinct from new.by_id and p.status = 'pending';
+  who := coalesce(nullif((select pr.name from public.profiles pr where pr.id = new.by_id), ''), 'משתמש/ת');
+  for a in select public.admin_ids() loop
+    if a is distinct from new.by_id then
+      perform public.push_enqueue(a, 'staff', '📷 תמונת מוצר חדשה לאישור',
+        who || ' צילם/ה: ' || coalesce(nullif(new.name, ''), 'ברקוד ' || new.barcode) || case when n > 1 then ' · ' || n || ' תמונות ממתינות ממנו/ה' else '' end,
+        '/#admin-pphotos&item=photo:' || new.id, 'pphoto:' || coalesce(new.by_id::text, '') || ':' || to_char(now() at time zone 'Asia/Jerusalem', 'YYYYMMDDHH24'));
+    end if;
+  end loop;
+  return new;
+exception when others then raise notice 'product_photos_notify: %', sqlerrm; return new;
+end $$;
+revoke all on function public.product_photos_notify() from public, anon, authenticated;
+drop trigger if exists product_photos_notify on public.product_photos;
+create trigger product_photos_notify after insert on public.product_photos for each row execute function public.product_photos_notify();

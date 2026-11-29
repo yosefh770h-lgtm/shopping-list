@@ -1315,17 +1315,19 @@ VIEWS.clothing=async function(){
 
 /* ---------- ✅ ממתין לאישור — הכל במקום אחד ---------- */
 if(!MOD_TABS.includes('pending'))MOD_TABS.push('pending');
-const PK={bot:'🤖 לימוד לבוט',review:'⭐ חוות דעת על האתר',chain:'🏪 חנות חדשה',branch:'📍 סניף חדש',price:'💰 מחיר',post:'📣 מבצע של חנות',flag:'⚠️ מחיר שסומן "לא נכון"',feedback:'💌 הערה',chat:'💬 הודעה בצ׳אט',message:'📨 פנייה לחנות',bizreq:'🏢 בקשת הצטרפות של עסק',abuse:'🚫 שפה לא נקייה',tip:'💰 טיפ לחיסכון',suggest:'💡 הצעה חדשה בלוח (✔ = ראיתי · ✖ = הסתרה)',torah:'📜 דבר תורה',recipe:'🍲 מתכון',error:'🐞 תקלה באתר',scrape:'🕵️ מישהו מעתיק מחירים'};
+const PK={bot:'🤖 לימוד לבוט',review:'⭐ חוות דעת על האתר',chain:'🏪 חנות חדשה',branch:'📍 סניף חדש',price:'💰 מחיר',post:'📣 מבצע של חנות',flag:'⚠️ מחיר שסומן "לא נכון"',feedback:'💌 הערה',chat:'💬 הודעה בצ׳אט',message:'📨 פנייה לחנות',bizreq:'🏢 בקשת הצטרפות של עסק',abuse:'🚫 שפה לא נקייה',tip:'💰 טיפ לחיסכון',suggest:'💡 הצעה חדשה בלוח (✔ = ראיתי · ✖ = הסתרה)',torah:'📜 דבר תורה',recipe:'🍲 מתכון',error:'🐞 תקלה באתר',scrape:'🕵️ מישהו מעתיק מחירים',photo:'📷 תמונת מוצר'};
 /* לאן כל סוג נפתח בבק אופיס (לחיצה על פריט = קפיצה ישר אליו) */
-const PSEC={bot:'bot',review:'reviews',chain:'chains',branch:'chains',price:'prices',post:'posts',flag:'prices',feedback:'feedback',chat:'support',message:'messages',bizreq:'bizreq',abuse:'abuse',tip:'community',suggest:'community',error:'errors',scrape:'scrapers'};
+const PSEC={bot:'bot',review:'reviews',chain:'chains',branch:'chains',price:'prices',post:'posts',flag:'prices',feedback:'feedback',chat:'support',message:'messages',bizreq:'bizreq',abuse:'abuse',tip:'community',suggest:'community',error:'errors',scrape:'scrapers',photo:'pphotos'};
 /* סוגים שאפשר לאשר/לדחות בשרת (staff_decide). השאר — פותחים ומטפלים במקום */
-const DECIDE_KINDS=['bot','review','chain','branch','price','post','flag','feedback','chat','message','abuse','tip','suggest','torah','recipe','error'];
+const DECIDE_KINDS=['bot','review','chain','branch','price','post','flag','feedback','chat','message','abuse','tip','suggest','torah','recipe','error','photo'];
 const READ_ONLY_KINDS=['chat','message','abuse'];
 const PCR23={bot:'kb',review:'reviews',price:'prices',flag:'prices',post:'posts',chain:'chains',branch:'branches'};
 async function pendingData(){
   const [p,cs,cr,cv]=await Promise.all([sb.rpc('staff_pending_items'),sb.from('clothing_shops').select('id,name,city,created_at').eq('status','pending').limit(200),sb.from('store_recs').select('id,kind,shop,body,section,created_at').eq('status','pending').limit(300),sb.from('cloth_votes').select('id,target,reason,by_name,created_at').eq('vote',-1).eq('handled',false).limit(300)]);
   const seen=await pendSeen();
   const items=(p.data||[]).filter(x=>(isAdmin()||!['feedback','chat','message','abuse'].includes(x.kind))&&!seen[x.kind+':'+x.ref]);
+  /* 📷 תמונות מוצרים: מביאים גם את התמונה עצמה, כדי לראות אותה לפני שמאשרים */
+  const ph=items.filter(x=>x.kind==='photo');if(ph.length){try{const {data}=await sb.from('product_photos').select('id,image').in('id',ph.map(x=>x.ref));const im={};(data||[]).forEach(y=>{im[y.id]=y.image;});ph.forEach(x=>{x.img=im[x.ref]||'';});}catch(e){}}
   const cloth=[].concat((cs.data||[]).map(x=>({c:'shop',id:x.id,title:'👗 חנות ביגוד: '+x.name,detail:x.city,crk:'shops',at:x.created_at})),
     (cr.data||[]).map(x=>({c:x.kind==='category'?'cat':'rec',id:x.id,title:(x.kind==='category'?'🗂️ בקשה לקטגוריה: ':x.kind==='item'?'💡 מוצר לחתונה: ':'⭐ המלצה: ')+(x.kind==='store'?x.shop:x.body),detail:x.kind==='store'?x.body:'',crk:'clothing',at:x.created_at})),
     (cv.data||[]).map(x=>({c:'report',id:x.id,title:'❌ דיווח "לא נכון" על '+(x.target==='shop'?'חנות ביגוד':'המלצה'),detail:x.reason,who:x.by_name,at:x.created_at})));
@@ -1347,7 +1349,7 @@ const _v18OpenBO=window.openBO;window.openBO=async function(){const args=argumen
 function boJump(sec,ref,hint,prep){if(!allowed(sec)){flash('אין הרשאה למסך הזה');return;}
   if(prep)prep();show(sec);const t0=Date.now();hint=String(hint||'').replace(/\s+/g,' ').trim().slice(0,40);
   const find=()=>{const m=$('#boMain');if(!m||cur!==sec)return null;
-    if(ref&&String(ref).length>=8){const r=String(ref);for(const el of m.querySelectorAll('*'))for(const a of el.attributes)if(a.name.startsWith('data-')&&a.value===r)return el.closest('.item,tr,.c44,article,li,.card')||el;}
+    if(ref&&String(ref).length>=8){const r=String(ref);for(const el of m.querySelectorAll('*'))for(const a of el.attributes)if(a.name.startsWith('data-')&&a.value===r)return el.closest('.item,tr,.c44,.pp53c,article,li,.card')||el;}
     if(hint.length>=3){let best=null;m.querySelectorAll('.item,tr,.c44,article,li,details').forEach(el=>{if(el.textContent.replace(/\s+/g,' ').includes(hint)&&(!best||best.contains(el)))best=el;});return best;}
     return null;};
   const tick=()=>{if(cur!==sec)return;const el=find();
@@ -1361,7 +1363,7 @@ function boJump(sec,ref,hint,prep){if(!allowed(sec)){flash('אין הרשאה ל
 /* כל פריט ממתין בתבנית אחת: [מסך, מזהה, טקסט לחיפוש, הכנה לפני הפתיחה] */
 function pendTarget(x){if(x.c){return ['clothing',x.id,x.title,()=>{VIEWS.clothing.tab='pending';}];}
   const sec=PSEC[x.kind];if(!sec)return null;
-  return [sec,x.kind==='scrape'?'':x.ref,x.kind==='scrape'?String(x.ref||'').split(' ').pop():x.kind==='error'?x.title:(x.detail||x.title),x.kind==='tip'?()=>{window.__bo44tab='tips';}:null];}
+  return [sec,x.kind==='scrape'?'':x.ref,x.kind==='scrape'?String(x.ref||'').split(' ').pop():x.kind==='error'?x.title:(x.detail||x.title),x.kind==='tip'?()=>{window.__bo44tab='tips';}:x.kind==='photo'?()=>{window.__ppTab='pending';}:null];}
 function pendGoAttr(x){const t=pendTarget(x);return t?' data-pjump="'+esc(JSON.stringify([x.c?'c':x.kind,x.c?x.id:x.ref]))+'"':'';}
 function pendRow(x,inner,btns){const t=pendTarget(x);
   return '<div class="item">'+(t?'<button class="pdgo"'+pendGoAttr(x)+'>'+inner+'<span class="pdsee">👁️ לפתוח ולראות ←</span></button>':inner)+'<div class="row" style="margin-top:6px">'+btns+'</div></div>';}
@@ -1374,7 +1376,7 @@ VIEWS.pending=async function(){
     (n?'<div class="pdsum">'+kinds.map(k=>'<button data-pgrp="'+esc(k)+'">'+esc(label(k))+' · <b>'+groups[k].length+'</b></button>').join('')+(d.cloth.length?'<button data-pgrp="cloth">👗 ביגוד וחתונה · <b>'+d.cloth.length+'</b></button>':'')+'</div>':'<p style="font-size:18px;margin-top:10px">🎉 הכל מטופל!</p>')+'</div>';
   kinds.forEach(k=>{const dec=DECIDE_KINDS.includes(k),ro=READ_ONLY_KINDS.includes(k)||k==='error';
     h+='<div class="card" id="pg-'+esc(k)+'"><h2>'+esc(label(k))+' ('+groups[k].length+')</h2>'+groups[k].map(x=>pendRow(x,
-      '<b>'+esc(x.title||'')+'</b>'+(x.detail?'<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(String(x.detail).slice(0,400))+'</div>':'')+'<div class="muted">'+(PCR23[k]?crSlot(PCR23[k],x.ref,{f:x.who||''}):esc(x.who||''))+' · '+esc(fmt(x.created_at))+'</div>',
+      (x.img&&/^data:image\/jpeg;base64,/.test(x.img)?'<img src="'+esc(x.img)+'" alt="" style="width:96px;height:96px;object-fit:contain;background:#fff;border-radius:10px;float:inline-start;margin-inline-end:10px">':'')+'<b>'+esc(x.title||'')+'</b>'+(x.detail?'<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(String(x.detail).slice(0,400))+'</div>':'')+'<div class="muted">'+(PCR23[k]?crSlot(PCR23[k],x.ref,{f:x.who||''}):esc(x.who||''))+' · '+esc(fmt(x.created_at))+'</div>',
       !dec?(isAdmin()?'<button class="btn sm" data-pseen="'+esc(k+':'+x.ref)+'">✔ קראתי</button>':''):ro?'<button class="btn sm" data-pd="'+esc(k)+'|'+esc(x.ref)+'|1">✔ טופל</button>':'<button class="btn sm" data-pd="'+esc(k)+'|'+esc(x.ref)+'|1">✔ אישור</button><button class="btn sm bad" data-pd="'+esc(k)+'|'+esc(x.ref)+'|0">✖ דחייה</button>')).join('')+'</div>';});
   if(d.cloth.length)h+='<div class="card" id="pg-cloth"><h2>👗 ביגוד וחתונה ('+d.cloth.length+')</h2>'+d.cloth.map(x=>pendRow(x,
     '<b>'+esc(x.title)+'</b>'+(x.detail?'<div>'+esc(x.detail)+'</div>':'')+'<div class="muted">'+(x.crk?crSlot(x.crk,x.id):esc(x.who||''))+' · '+esc(fmt(x.at))+'</div>',
