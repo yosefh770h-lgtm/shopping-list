@@ -48,7 +48,9 @@
 
   function after(){
     if(!authUser){unsub();return;}
-    sub();
+    /* ⚡ זמן אמת רק למי שכבר יש לו שיחה עם הצוות. לכל השאר מספיקה הבדיקה הקלה כל 30 שניות —
+       כך אלפי משתמשים מחוברים לא תופסים אלפי חיבורים פתוחים ב-Supabase (יש להם מכסה) */
+    if(Array.isArray(chatMsgs)&&chatMsgs.length)sub();
     const fresh=unreadMsgs().filter(m=>!popped.includes(m.id));
     if(!fresh.length)return;
     popped=popped.concat(fresh.map(m=>m.id));savePopped();

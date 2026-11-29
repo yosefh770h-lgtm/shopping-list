@@ -119,7 +119,7 @@ function myKash45(){const a=meData().kosher;return Array.isArray(a)?a.filter(x=>
 function kashOk45(arr){const mine=myKash45();if(!mine.length||!arr.length)return null;return arr.some(h=>mine.some(m=>norm(m)===norm(h)));}
 const _v45Cfg=applyConfig;applyConfig=function(key,v){const r=_v45Cfg.apply(this,arguments);if(key==='kashrut')applyKash45(v);if(key==='shabbatPrep')shbCfg45=v&&typeof v==='object'?v:{};return r;};
 function catRefresh45(){const o=$45('#catOverlay.open');if(o&&typeof renderCats==='function'){const s=$45('#inCatSearch');renderCats(s?s.value:'');}}
-if(sb)sb.from('site_config').select('key,value').in('key',['kashrut','shabbatPrep']).then(({data})=>{(data||[]).forEach(r=>{if(r.key==='kashrut')applyKash45(r.value);if(r.key==='shabbatPrep')shbCfg45=r.value&&typeof r.value==='object'?r.value:{};});catRefresh45();},()=>{});
+if(sb)cfgPick(['kashrut','shabbatPrep']).then(data=>{data.forEach(r=>{if(r.key==='kashrut')applyKash45(r.value);if(r.key==='shabbatPrep')shbCfg45=r.value&&typeof r.value==='object'?r.value:{};});catRefresh45();},()=>{});
 function openKash45(){const mine=new Set(myKash45());const list=kashList45();const extra=[...mine].filter(m=>!list.some(x=>norm(x)===norm(m)));
   const box=(h,on)=>'<label><input type="checkbox" data-k45="'+esc(h)+'"'+(on?' checked':'')+'> '+esc(h)+'</label>';
   const b=openSheet('🥇 '+T('ההכשרים שלנו','Our hechsherim'),

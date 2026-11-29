@@ -28,7 +28,7 @@ function applyTexts161(v){v=v&&typeof v==='object'?v:{};
 }
 const _v161ApplyConfig=applyConfig;
 applyConfig=function(key,v){if(key==='texts'){applyTexts161(v);return;}return _v161ApplyConfig.apply(this,arguments);};
-if(sb)sb.from('site_config').select('value').eq('key','texts').maybeSingle().then(({data})=>{if(data&&data.value)applyTexts161(data.value);},()=>{});
+if(sb)cfgPick(['texts']).then(d=>{if(d[0]&&d[0].value)applyTexts161(d[0].value);},()=>{});
 /* החלפת מילים/משפטים בכל האתר (לא בבק אופיס ולא במה שמשתמשים כותבים) */
 let replacing161=false;
 function replaceTexts161(root){if(!textRules161.length||!root||replacing161)return;replacing161=true;

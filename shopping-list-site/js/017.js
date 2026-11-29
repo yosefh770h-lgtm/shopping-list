@@ -33,7 +33,7 @@ function applyCatCfg15(v){
 if(typeof shareText==='function'){const _shTx=shareText;shareText=function(){return plainEmo(_shTx.apply(this,arguments));};}
 const _v15ApplyConfig=applyConfig;
 applyConfig=function(key,v){if(key==='categories'){applyCatCfg15(v);return;}if(key==='icons'){applyIcons(v);return;}if(key==='secondary')return;return _v15ApplyConfig.apply(this,arguments);};
-if(sb)sb.from('site_config').select('value').eq('key','categories').maybeSingle().then(({data})=>{if(data&&data.value)applyCatCfg15(data.value);},()=>{});
+if(sb)cfgPick(['categories']).then(d=>{if(d[0]&&d[0].value)applyCatCfg15(d[0].value);},()=>{});
 
 /* ---------- הקלדה והקלטה — רק בלשונית הרשימה (בבית יש חיפוש רגיל) ---------- */
 const _v15SetTab=setTab;
