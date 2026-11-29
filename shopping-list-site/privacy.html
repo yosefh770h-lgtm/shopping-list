@@ -78,7 +78,7 @@ svg.ic{width:1.1em;height:1.1em;vertical-align:-.18em;fill:none;stroke:currentCo
 <h2>מאגרים פתוחים</h2>
 <p>כדי להציג מידע נוסף, הדפדפן שלכם פונה ישירות למאגרים פתוחים — בלי שום פרט אישי, רק הבקשה עצמה: <b>Open Food Facts</b> (מספר הברקוד שסרקתם — לשם המוצר, תמונה ואלרגנים) ו<b>ספריא</b> (פסוקי פרשת השבוע). רשימת היישובים בישראל לקוחה מהמאגר הממשלתי הפתוח data.gov.il ונשמרת באתר עצמו.</p>
 <h2>שיתוף עם אחרים</h2>
-<p>אנחנו <b>לא מוכרים</b> ולא משכירים מידע אישי. מידע נמסר רק לספקי השירות שמפעילים את האתר (Supabase, ואם הופעל — Anthropic), או אם החוק מחייב.</p>
+<p>אנחנו <b>לא מוכרים</b> ולא משכירים מידע אישי. מידע נמסר רק לספקי השירות שמפעילים את האתר (Supabase, שרת האתר אצל Oracle, ואם הופעלו — Anthropic ושכבת ההגנה מעומסים של Cloudflare, שדרכה עוברות הבקשות לאתר), או אם החוק מחייב.</p>
 
 <h2>מחיקת החשבון והמידע</h2>
 <p>אפשר למחוק את החשבון בכל רגע מתוך האפליקציה: תפריט <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg> ← <b>"מחיקת החשבון שלי"</b>. המחיקה מסירה את השם, האימייל, הרשימות, ההיסטוריה, השיחות עם יאמי והמעקבים. דיווחי מחירים ותוכן ציבורי אחר שפרסמתם נשארים לטובת כולם — אבל בלי השם שלכם.</p>
@@ -110,6 +110,7 @@ svg.ic{width:1.1em;height:1.1em;vertical-align:-.18em;fill:none;stroke:currentCo
 <p>Registered users with a verified email get at most one email a week about what is new, sent through Resend. We record when it was sent, opened (image loading), clicked or liked, and bounces. Every email has a one-click unsubscribe link; you can also turn it off in the menu → 📧 Weekly email.</p>
 <h2>Where it is stored</h2>
 <p>Data is stored with Supabase over encrypted connections, with access rules so each user sees only what they are allowed to. Personal preferences stay on your device.</p>
+<p>The site runs on our server at Oracle. If load protection is turned on, requests to the site pass through Cloudflare, which sees your IP address only to deliver the page and block attacks.</p>
 <p><b>On-device storage and offline use:</b> so the site and app open fast and work without a connection, a copy of your data (lists, history, my home, reminders, your Yami chats and settings) is also kept in your browser's storage on your device, and sent to your account when you are online. Yami chats are saved to your account so they appear on all your devices — only you can see them; they are not shared with family lists and site staff cannot see them. Signing out removes your personal data from the device, so on a shared computer please sign out when you are done.</p>
 <h2>AI</h2>
 <p>If the site admin enabled AI, questions you send to the assistant "Yami" (with your active list, to help you) are processed by the AI provider the admin chose — Google (Gemini) or Anthropic (Claude) — to answer you. On Google's free tier, Google may use prompts to improve its services, so avoid sharing sensitive personal details.</p>

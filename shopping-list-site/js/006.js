@@ -1022,6 +1022,17 @@ async function cachedLoad(key,ttl,fetchFn,apply){
   dcSet(k,d);
 }
 const HOUR_MS=3600000;
+/* ⚡ כל ההגדרות הציבוריות (site_config) בבקשה אחת לכל פתיחה. קודם כל קובץ ביקש מפתח משלו — 5 בקשות ל-Supabase בכל כניסה, ובעומס של אלפי כניסות זה מה שמכביד.
+   בחצי הדקה הראשונה של הפתיחה כולם מקבלים את אותה תשובה. אחר כך (למשל מנהל אחרי עריכה בבק אופיס) — תמיד מהשרת. */
+let cfgAllP=null;
+function cfgAll(){
+  if(!sb)return Promise.resolve([]);
+  if(cfgAllP&&performance.now()<30000)return cfgAllP;
+  const p=cfgAllP=sb.from('site_config').select('key,value').then(({data,error})=>{if(error)throw error;return data||[];});
+  p.catch(()=>{if(cfgAllP===p)cfgAllP=null;});
+  return p;
+}
+function cfgPick(keys){return cfgAll().then(d=>d.filter(r=>keys.includes(r.key)));}
 
 /* ================= נתונים ציבוריים: מתכונים, ידע, הגדרות, רשתות ================= */
 let botCfg={},chainsCache=[],branchesCache=[],srvCfg=null;
@@ -1035,7 +1046,7 @@ async function loadPublicData(){
   /* הכול במקביל (קודם אחד אחרי השני) */
   await Promise.all([
     /* הגדרות: קטנות וקובעות מתגים — תמיד מהשרת, אבל השמור מוצג מיד */
-    cachedLoad('cfg',0,async()=>{const {data,error}=await sb.from('site_config').select('key,value');return error?null:(data||[]);},d=>d.forEach(r=>applyConfig(r.key,r.value))),
+    cachedLoad('cfg',0,async()=>{try{return await cfgAll();}catch(e){return null;}},d=>d.forEach(r=>applyConfig(r.key,r.value))),
     cachedLoad('kb',6*HOUR_MS,async()=>{const {data,error}=await sb.from('bot_knowledge').select('question,answer').eq('status','approved').limit(2000);return error?null:(data||[]);},d=>{globalKnowledge=d.map(k=>({q:k.question,a:k.answer}));}),
     loadChains()
   ]);
@@ -1060,7 +1071,7 @@ function applyConfig(key,v){
 }
 /* "איפה הכי זול" מוצג לפי המתג בבק אופיס (collector) — טוענים אותו מיד, גם בלי כניסה לחשבון (נכנסו בלי חשבון, או באפליקציה לפני שנכנסו).
    קודם נטען רק אחרי כניסה, אז מי שלא מחובר לא ראה את "איפה הכי זול" גם כשהמתג דלוק לכולם */
-if(sb)sb.from('site_config').select('value').eq('key','collector').maybeSingle().then(({data})=>{if(data&&data.value&&!srvCfg)applyConfig('collector',data.value);},()=>{});
+if(sb)cfgPick(['collector']).then(d=>{if(d[0]&&d[0].value&&!srvCfg)applyConfig('collector',d[0].value);},()=>{});
 
 /* ================= מחירים, רשתות וסניפים ================= */
 const STORE_TYPES={supermarket:['🛒','סופרמרקטים','Supermarkets'],grocery:['🏪','מכולות','Groceries'],produce:['🥕','ירקנים','Produce'],butcher:['🥩','אטליזים ודגים','Butchers & fish'],bakery:['🥖','מאפיות','Bakeries'],pharm:['💊','פארם וטואלטיקה','Pharmacies'],home:['🧽','כלי בית וניקיון','Home goods'],online:['🌐','אונליין','Online'],nuts:['🥜','חנויות פיצוחים','Nut shops'],pizza:['🍕','פיצריות','Pizzerias'],shawarma:['🥙','שווארמיות','Shawarma'],falafel:['🧆','פלאפל','Falafel'],sweets:['🍬','ממתקים','Sweets'],other:['🏬','אחר','Other']};
