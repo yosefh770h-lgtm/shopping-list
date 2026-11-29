@@ -3035,6 +3035,8 @@ await test('📷 תמונות מוצרים בבק אופיס: מי צילם, מ�
     await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; window.__ppTab = 'approved'; openBO('pphotos'); }, D);
     await page.waitForTimeout(700);
     const t = await page.evaluate(() => document.querySelector('#boMain').innerText);
+    const ov = await page.evaluate(() => [...document.querySelectorAll('#boMain .pp53c')].some((c) => [...c.querySelectorAll('.btn')].some((b) => { const r = b.getBoundingClientRect(), k = c.getBoundingClientRect(); return r.left < k.left - 1 || r.right > k.right + 1; })));
+    assert(!ov, 'כפתור יוצא מגבולות הכרטיס');
     assert(/צילם\/ה: משה כהן/.test(t) && /קרדיט: צילום: משה/.test(t) && /✅ מאושרת/.test(t) && /ע״י מנהל/.test(t) && /ביטול האישור/.test(t) && /נדחו \/ הוחלפו/.test(t), 'מאושרות: ' + t.slice(0, 600));
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '1-מאושרות-מחשב' : '3-מאושרות-טלפון') + '.png' });
     await page.click('#boMain [data-ppbig="p1aaaaaaaa"]'); await page.waitForTimeout(200);
@@ -3051,6 +3053,8 @@ await test('📷 תמונות מוצרים בבק אופיס: מי צילם, מ�
     const pd = await page.evaluate(() => ({ t: document.querySelector('#boMain').innerText, img: !!document.querySelector('#pg-photo img'), btn: !!document.querySelector('#pg-photo [data-pd="photo|p3cccccccc|1"]') }));
     assert(/תמונת מוצר/.test(pd.t) && pd.img && pd.btn, 'ממתין לאישור: ' + JSON.stringify(pd).slice(0, 400));
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '5-ממתין-לאישור-מחשב' : '6-ממתין-לאישור-טלפון') + '.png' });
+    // מעבר מהיר למסך אחר בזמן שהתמונות נטענות — בלי "Cannot set properties of null"
+    await page.evaluate(() => { window.__ppTab = 'approved'; openBO('pphotos'); openBO('dash'); }); await page.waitForTimeout(600);
     assert(!errors.length, errors.join(' | '));
     await ctx.close();
   }
