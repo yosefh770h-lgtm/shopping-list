@@ -2846,3 +2846,8 @@ body.dark .wg93pk{color:#cfe0f5}
 .wg93d{display:block;color:var(--muted);font-size:12.5px}
 .wg93v{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .wg93v .mini.on{background:#1e3a5f;color:#fff;border-color:#1e3a5f}
+/* 📤 לשתף כמה תעלה הקנייה (js/007.js srvShareText) */
+#srvRes button.srvShare{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:12px 0 4px;min-height:46px;border-radius:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;
+  background:#1e3a5f!important;color:#fff!important;border:0!important}
+body.dark #srvRes button.srvShare{background:#34598a!important}
+#srvRes button.srvShare:focus-visible{outline:3px solid #ffd166;outline-offset:2px}

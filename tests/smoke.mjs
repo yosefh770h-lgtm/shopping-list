@@ -1701,6 +1701,9 @@ await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נ�
   await page.locator('#srvCmp .srvSt summary').first().click(); await page.waitForTimeout(300);
   const t = await page.locator('#srvCmp .srvSt').first().innerText();
   assert(/1\.5 ק״ג/.test(t) && /3 יח׳ ≈ 360 גרם/.test(t) && /כמה יצא בקופה/.test(t), 'שורת המשקל לא מוצגת: ' + t);
+  const share = await page.evaluate(() => document.querySelector('#srvRes')._share());
+  assert(/כמה תעלה הקנייה/.test(share) && /🥇 רשת א/.test(share) && /🥈 רשת ב/.test(share) && /עגבניות 1\.5 ק״ג/.test(share) && /מלפפון 3 יח׳ ≈ 360 גרם \(משוער\)/.test(share) && /המחיר הקובע הוא בקופה/.test(share), 'טקסט השיתוף: ' + share);
+  assert(await page.locator('#srvRes [data-srvshare]').isVisible(), 'אין כפתור שיתוף של הסכום');
   assert(/7\.00.*לק״ג בקופה · .*3/.test(t), 'מה שאנשים שילמו בפועל לא מוצג: ' + t);
   // המחשבון
   await page.evaluate(() => openWeighCalc({ name: 'מלפפון', n: 4, u: 'u' }));

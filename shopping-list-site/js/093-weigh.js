@@ -54,6 +54,7 @@ const kgParam=kg=>'*'+(Math.round(Math.max(0.05,Math.min(50,kg))*1000)/1000)+'k'
 window.weighParam=function(i){const w=toKg(i.n,i.q);if(!w)return null;info[norm(i.n.replace(/[|*#\n]/g,' ').trim())]=w;return kgParam(w.kg);};
 /* "בני ברק, בני ברק" ← פעם אחת */
 const placeTxt=s=>[...new Set([s.name,s.address,s.city].filter(Boolean))].join(', ');
+window.weighAmountText=l=>amountTxt(l);
 function amountTxt(l){const w=info[norm(l.q)]||{};
   if(w.units)return w.units+' '+T('יח׳','pcs')+' ≈ '+fmtKg(l.kg)+' <span class="wg93est" title="'+T('משקל משוער ליחידה','Estimated unit weight')+'">('+T('משוער','est.')+')</span>';
   return fmtKg(l.kg)+(w.dflt?' <span class="wg93est">('+T('לפי 1 ק״ג — אפשר לשנות כמות','per 1 kg — change the amount')+')</span>':'');}
