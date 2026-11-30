@@ -210,6 +210,23 @@ def test_api_compare_and_cors(built):
     assert "access-control-allow-origin" not in bad.headers
 
 
+def test_compare_by_weight(built):
+    """מוצר במשקל: "עגבניות*1.5k" = 1.5 ק"ג ← המחיר לק"ג כפול המשקל, לא מחיר של "יחידה"."""
+    _, api = built
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app)
+    body = c.get("/compare", params={"items": "עגבניות*1.5k|במבה*2", "city": "בני ברק"}).json()
+    assert body["items"][0] == {"q": "עגבניות", "qty": 1, "kg": 1.5}
+    shu = next(s for s in body["stores"] if s["chain"] == "SHUFERSAL")
+    tom = shu["lines"][0]
+    assert tom["found"] and tom["weighted"] and tom["per_kg"] == 6.9 and tom["kg"] == 1.5 and tom["cost"] == 10.35
+    assert shu["lines"][1]["cost"] == 11.8 and "kg" not in shu["lines"][1]
+    one = c.get("/prices", params={"store": "7290027600007:202", "items": "עגבניות*0.5k"}).json()["items"][0]
+    assert one["kg"] == 0.5 and one["matches"][0]["cost"] == 3.45
+    assert api.per_kg(3.5, 1, "100 גרם", 1) == 35 and api.per_kg(10, 500, "גרם", 0) == 20 and api.per_kg(7.1, 1, "ליטר", 0) is None
+    assert api.kg_cost(10, 1.2, 20, 0, None)[3] == 3  # 1.2 ק"ג מאריזות של חצי ק"ג ← 3 אריזות
+
+
 def test_api_stores_prices_cities(built):
     _, api = built
     from fastapi.testclient import TestClient

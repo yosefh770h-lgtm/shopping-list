@@ -366,7 +366,10 @@ async function priceApi(path,params){const u=new URL(PRICE_API+path,location.ori
   if(!r.ok)throw new Error((j&&(j.error||j.detail))||T('השרת לא זמין כרגע','The price server is unavailable'));return j;}
 /* 🖼️ תמונה קטנה של המוצר בהשוואות (נטען בבלוק בחירת המוצר המדויק למטה). בלי תמונה — כרטיס בצבע הקטגוריה */
 function thumb53(code,name,typed,cls){return typeof window.pkThumb53==='function'?window.pkThumb53(code,name,typed,cls):'';}
-function srvItemsParam(items){const by={};(items||[]).forEach(i=>{const k=norm(i.n);if(!k||by[k])return;const qp=qtyParts(i.q);by[k]=i.n.replace(/[|*\n]/g,' ').trim()+(qp&&!qp.u&&qp.n>1?'*'+qp.n:'');});return Object.values(by).slice(0,60).join('|');}
+/* הרשימה לשרת: "חלב|במבה*3". מוצר מדויק שנבחר (js/070.js) נשלח עם הברקוד ("חלב#729..."),
+   ופירות, ירקות ובשר לפי משקל ("עגבניות*1.5k", js/093-weigh.js) */
+function srvItemsParam(items){const by={};(items||[]).forEach(i=>{const k=norm(i.n);if(!k||by[k])return;const qp=qtyParts(i.q);const c=window.pkChosen53&&pkChosen53(i);const w=window.weighParam&&weighParam(i);
+  by[k]=i.n.replace(/[|*#\n]/g,' ').trim()+(c?'#'+String(c.bc).replace(/\D/g,''):'')+(w||(qp&&!qp.u&&qp.n>1?'*'+qp.n:''));});return Object.values(by).slice(0,60).join('|');}
 /* אתר הזמנות של רשת (שופרסל ONLINE...) — הכתובת בקובץ היא המחסן, ללקוח חשוב שזה משלוח */
 function srvAddr(s){return s.online?T('הזמנה באתר — משלוח עד הבית','Order online — home delivery'):[s.address,s.city].filter(Boolean).join(', ');}
 function srvBasketMount(box,itemsArg){
@@ -389,10 +392,10 @@ function srvBasketMount(box,itemsArg){
     res.innerHTML=(fair?fair18Html(fair,T('החנויות','stores'),nm,cur,d.items.map((w,i)=>fair.common.includes(String(i))?'':w.q).filter(q=>!(d.missing||[]).includes(q))):'')+st.map((s,i)=>{const save=Math.round((s.regular-s.total)*100)/100;
       return '<details class="srvSt"><summary class="rkrow"><span class="rkn">'+(MED[i]||(i+1))+'</span><span><b>'+(s.online?'🌐 ':'')+esc(s.chain_name)+(s.brand?' · '+esc(s.brand):'')+'</b> '+esc(s.name||'')+'<small> · '+esc(srvAddr(s))+(s.km!=null&&!s.online?' · '+s.km+T(' ק"מ',' km'):'')+'</small></span>'+
         '<span class="amt">'+(save>0?'<s class="was18">'+fmtPrice(s.regular,cur)+'</s> ':'')+fmtPrice(s.total,cur)+'</span><small>'+(d.items.length===1?(s.lines[0]&&s.lines[0].found?thumb53(s.lines[0].code,s.lines[0].name,s.lines[0].q,'xs')+esc(s.lines[0].name)+(s.lines[0].deal?' · 🔥 '+esc(s.lines[0].deal.text||''):''):T('אין בחנות','not in this store')):T('יש מחיר ל-'+s.found+' מתוך '+d.items.length+' מוצרים',s.found+' of '+d.items.length+' items'))+(save>0?' · 🔥 '+T('חוסכים ','save ')+fmtPrice(save,cur):'')+'</small></summary>'+
-        s.lines.map(l=>'<div class="merow">'+(l.found&&thumb53(l.code)?thumb53(l.code,l.name,l.q):'<span>'+(l.found?'▫️':'🤷')+'</span>')+'<span class="grow">'+esc(l.q)+(l.qty>1?' ×'+l.qty:'')+(l.found?'<small>'+esc(l.name)+(l.deal?' · 🔥 '+esc(l.deal.text||T('מבצע','deal')):'')+'</small>':'<small>'+T('אין בחנות','not in this store')+'</small>')+'</span><b>'+(l.found?(l.deal&&l.cost<l.regular?'<s class="was18">'+fmtPrice(l.regular,cur)+'</s> ':'')+fmtPrice(l.cost,cur):'—')+'</b></div>').join('')+'</details>';}).join('')+
+        s.lines.map(l=>'<div class="merow">'+(l.found&&thumb53(l.code)?thumb53(l.code,l.name,l.q):'<span>'+(l.found?'▫️':'🤷')+'</span>')+'<span class="grow">'+esc(l.q)+(l.qty>1?' ×'+l.qty:'')+(l.found?'<small>'+esc(l.name)+(l.deal?' · 🔥 '+esc(l.deal.text||T('מבצע','deal')):'')+'</small>'+(window.weighLine?weighLine(l,s):''):'<small>'+T('אין בחנות','not in this store')+'</small>')+'</span><b>'+(l.found?(l.deal&&l.cost<l.regular?'<s class="was18">'+fmtPrice(l.regular,cur)+'</s> ':'')+fmtPrice(l.cost,cur):'—')+'</b></div>').join('')+'</details>';}).join('')+
       (d.missing&&d.missing.length?'<p class="muted-note">🤷 '+T('לא נמצאו: ','Not found: ')+d.missing.map(esc).join(', ')+'</p>':'');};
   const run=async p=>{res.innerHTML='<p class="muted-note">'+T('מחשבת... 🧮','Calculating... 🧮')+'</p>';
-    try{draw(await priceApi('/compare',Object.assign({items:param,limit:40,exclude:hid.join(',')},p)));}catch(e){res.innerHTML='<p class="muted-note">⚠️ '+esc(e.message||'')+'</p>';}};
+    try{draw(await priceApi('/compare',Object.assign({items:param,limit:40,exclude:hid.join(',')},p)));if(window.weighAfter)weighAfter(res);}catch(e){res.innerHTML='<p class="muted-note">⚠️ '+esc(e.message||'')+'</p>';}};
   wrap.querySelector('#srvGo').onclick=()=>{const c=cityIn.value.trim();if(c)run({city:c});};
   cityIn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();wrap.querySelector('#srvGo').click();}};
   let tmr=0;cityIn.oninput=()=>{clearTimeout(tmr);const q=cityIn.value.trim();if(q.length<2)return;tmr=setTimeout(async()=>{try{const cs=await priceApi('/cities',{q});wrap.querySelector('#srvCities').innerHTML=cs.map(c=>'<option value="'+esc(c.city)+'">'+c.stores+' '+T('סניפים','branches')+'</option>').join('');}catch(e){}},250);};

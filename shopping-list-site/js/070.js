@@ -211,9 +211,6 @@ async function pkAuto(name){if(!pkOn())return;const it=curList().items.find(i=>i
 const _pkSend=sendCurrent;
 sendCurrent=function(){const l=curList(),before=new Set(l.items.map(i=>i.id));
   try{return _pkSend.apply(this,arguments);}finally{setTimeout(()=>{if(curList()!==l)return;const a=l.items.filter(i=>!before.has(i.id)&&!i.done);if(a.length===1)pkAuto(a[0].n);},400);}};
-/* בהשוואה בין הסניפים: מוצר שנבחר נשלח עם הברקוד שלו */
-srvItemsParam=function(items){const by={};(items||[]).forEach(i=>{const k=norm(i.n);if(!k||by[k])return;const qp=qtyParts(i.q);const c=pkChosen(i);
-  by[k]=i.n.replace(/[|*#\n]/g,' ').trim()+(c?'#'+String(c.bc).replace(/\D/g,''):'')+(qp&&!qp.u&&qp.n>1?'*'+qp.n:'');});return Object.values(by).slice(0,60).join('|');};
 /* ברשימה: המוצר שנבחר מופיע מתחת לשם (עם תמונה כשיש). לחיצה — שינוי או ביטול */
 const pkChip=i=>{const c=pkChosen(i);if(!c||i.done)return '';
   return '<button type="button" class="pk53ch" data-pk53="'+esc(i.id)+'" title="'+T('המוצר שמשווים בין החנויות — לחיצה לשינוי','The product compared between stores — tap to change')+'">'+(c.bimg?'<img src="'+esc(c.bimg)+'" alt="" title="'+T('תמונה: Open Food Facts','Photo: Open Food Facts')+'" loading="lazy" referrerpolicy="no-referrer" data-gone="1">':pkArt(c.bn||c.n,c.n).replace('class="pkart"','class="pkart sm"').replace(/<span class="pksz">.*?<\/span>/,''))+esc(c.bn||c.bc)+'</button>';};
