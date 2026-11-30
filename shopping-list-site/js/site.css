@@ -2788,3 +2788,61 @@ details.ways66 .btn,details.ways66 .apkdl53{display:block;width:100%;margin-top:
 .sal26t b{color:#ffd166;font-size:16px}
 .sal26t small{color:#dbe5f3;font-size:13px}
 .sal26a{font-size:22px;flex:none;opacity:.8}
+
+/* ⚖️ פירות, ירקות ובשר במשקל (js/093-weigh.js): כרטיס בלשונית מחירים, מחשבון, "כמה יצא בקופה" */
+#panePrices button.wg93card{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;cursor:pointer;text-align:start;font:inherit;min-height:56px;
+  background:var(--panel)!important;color:var(--text)!important;box-shadow:0 1px 4px rgba(30,58,95,.08)}
+.wg93card:focus-visible{outline:3px solid #2e7d32;outline-offset:2px}
+.wg93ci{font-size:24px;flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#e8f3ea}
+body.dark .wg93ci{background:#1d3a26}
+.wg93ct{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.wg93ct b{font-size:15.5px;color:var(--hdr2)}
+body.dark .wg93ct b{color:#cfe0f5}
+.wg93ct small{color:var(--muted);font-size:13px}
+.wg93ca{font-size:22px;flex:none;color:var(--muted)}
+.wg93f{display:flex;flex-direction:column;gap:2px}
+.wg93lead{margin:0 0 6px;color:var(--text);font-size:14.5px;line-height:1.5}
+.wg93g{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+@media (max-width:380px){.wg93g{grid-template-columns:1fr}}
+.wg93step{display:flex;align-items:center;border:1px solid var(--chipbr);border-radius:10px;overflow:hidden;background:var(--inputbg)}
+.wg93step button{flex:none;width:40px;height:42px;border:0;background:transparent;color:var(--text);font-size:20px;cursor:pointer}
+.wg93step input{flex:1;min-width:0;border:0!important;text-align:center;font-size:16px;font-weight:700;background:transparent;margin:0!important}
+.wg93seg{display:flex;border:1px solid var(--chipbr);border-radius:10px;overflow:hidden;background:var(--inputbg)}
+.wg93seg button{flex:1;min-height:42px;border:0;background:transparent;color:var(--text);font:inherit;font-size:14px;cursor:pointer;padding:0 4px}
+.wg93seg button+button{border-inline-start:1px solid var(--chipbr)}
+.wg93seg button.on{background:#1e3a5f;color:#fff;font-weight:700}
+body.dark .wg93seg button.on{background:#34598a}
+.wg93hint{margin:8px 0 4px;padding:8px 10px;border-radius:10px;background:#eef4fb;color:#1e3a5f;font-size:13.5px;line-height:1.5}
+body.dark .wg93hint{background:#1b2636;color:#cfe0f5}
+.wg93hint:empty{display:none}
+.wg93btn{margin-top:10px;width:100%;min-height:46px;font-size:16px}
+.wg93note{margin:10px 0 0;color:var(--muted);font-size:12.5px;line-height:1.5}
+.wg93cmp{margin-top:8px;font-size:14px;line-height:1.6}
+.wg93cmp:empty{display:none}
+.wg93sum{margin:12px 0 6px;font-size:14px}
+.wg93sum:empty{display:none}
+.wg93st{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.wg93rk{flex:none;width:28px;text-align:center;font-size:18px;line-height:1.4}
+.wg93nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.4}
+.wg93nm small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.wg93tot{flex:none;font-size:17px;color:var(--hdr2)}
+body.dark .wg93tot{color:#cfe0f5}
+.wg93acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.wg93{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:3px}
+.wg93a{font-size:12.5px;color:#1b5e20;background:#e8f3ea;border-radius:8px;padding:1px 7px;line-height:1.6}
+body.dark .wg93a{color:#a8e8b6;background:#1d3a26}
+.wg93est{color:var(--muted);font-weight:400}
+.wg93 .mini.wg93r{font-size:12px;padding:2px 8px;min-height:28px}
+button.wg93chip,#v8SheetBody button.wg93chip{font:inherit;font-size:12px!important;font-weight:600;border:1px solid #c9d8ea!important;background:#f3f7fc!important;color:#1e3a5f!important;border-radius:999px!important;padding:2px 10px!important;cursor:pointer;min-height:28px;width:auto!important;margin:0!important;box-shadow:none!important;white-space:nowrap}
+body.dark button.wg93chip,body.dark #v8SheetBody button.wg93chip{border-color:#34598a!important;background:#1b2636!important;color:#cfe0f5!important}
+.wg93list{display:flex;flex-direction:column;gap:8px}
+.wg93row{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--panel)}
+.wg93row.wg93bad{opacity:.6}
+.wg93top{display:flex;flex-direction:column;line-height:1.35}
+.wg93top small{color:var(--muted);font-size:12.5px}
+.wg93mid{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 2px;font-size:14px}
+.wg93pk{font-weight:700;color:var(--hdr2)}
+body.dark .wg93pk{color:#cfe0f5}
+.wg93d{display:block;color:var(--muted);font-size:12.5px}
+.wg93v{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.wg93v .mini.on{background:#1e3a5f;color:#fff;border-color:#1e3a5f}

@@ -1682,6 +1682,50 @@ await test('🏪 השוואת רשימה בין כל הסניפים בארץ (מ
   await ctx.close();
 });
 
+await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נשלחים לפי משקל, מחשבון, ו"כמה יצא בקופה"', async () => {
+  const asked = [];
+  const priceApi = (r) => {
+    const u = new URL(r.request().url()); asked.push(u.pathname.replace('/api/prices', '') + '?' + decodeURIComponent(u.searchParams.toString()));
+    const kl = (q, kg, per_kg, extra) => Object.assign({ q, qty: 1, kg, found: true, code: '1', name: q + ' במשקל', price: per_kg, per_kg, weighted: true, cost: Math.round(kg * per_kg * 100) / 100, regular: Math.round(kg * per_kg * 100) / 100 }, extra || {});
+    const items = (u.searchParams.get('items') || '').split('|');
+    const st = (chain_name, f) => { const lines = items.map((it) => { const m = it.match(/^(.*)\*([\d.]+)k$/); return m ? kl(m[1], +m[2], 6.9 * f) : { q: it, qty: 1, found: true, code: '2', name: it, price: 5, cost: 5, regular: 5 }; });
+      return { store: chain_name, chain: chain_name, chain_name, name: 'סניף מרכז', city: 'בני ברק', total: lines.reduce((a, l) => a + l.cost, 0), regular: 0, found: lines.length, lines }; };
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ items: items.map((q) => ({ q, qty: 1 })), missing: [], stores: [st('רשת א', 1), st('רשת ב', 1.3)] }) });
+  };
+  const { ctx, page, errors } = await newPage({ priceApi });
+  await page.evaluate(() => { sb = __stub({ 'rpc:weigh_list': [{ id: 'r1', product: 'עגבניות', product_key: 'עגבניה', chain: 'רשת א', branch: 'בני ברק', kg: 1.2, units: 8, paid: 8.4, per_kg: 7, est: 8.28, source: 'manual', match_n: 2, close_n: 1, off_n: 0, my_vote: null, is_mine: false, created_at: new Date().toISOString() }] });
+    authUser = { id: 'me', email: 'x@y.z' }; applyConfig('collector', { public: true }); curList().items = []; addItem('עגבניות', '1.5 ק״ג'); addItem('מלפפון', '3'); addItem('חלב', ''); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); render(); openBasket(); });
+  await page.waitForSelector('#srvCmp .srvSt');
+  const q = asked.find((x) => x.startsWith('/compare')) || '';
+  assert(/עגבניות\*1\.5k/.test(q) && /מלפפון\*0\.36k/.test(q) && /\|חלב/.test(q), 'הבקשה לשרת לא לפי משקל: ' + q);
+  await page.locator('#srvCmp .srvSt summary').first().click(); await page.waitForTimeout(300);
+  const t = await page.locator('#srvCmp .srvSt').first().innerText();
+  assert(/1\.5 ק״ג/.test(t) && /3 יח׳ ≈ 360 גרם/.test(t) && /כמה יצא בקופה/.test(t), 'שורת המשקל לא מוצגת: ' + t);
+  assert(/7\.00.*לק״ג בקופה · .*3/.test(t), 'מה שאנשים שילמו בפועל לא מוצג: ' + t);
+  // המחשבון
+  await page.evaluate(() => openWeighCalc({ name: 'מלפפון', n: 4, u: 'u' }));
+  assert(/4 יח׳ × ~120 גרם ≈ 480 גרם/.test(await page.locator('#wcEst').innerText()), 'אין משקל משוער במחשבון');
+  await page.click('#wcGo'); await page.waitForSelector('.wg93st');
+  const calc = await page.locator('#wcRes').innerText();
+  assert(/רשת א/.test(calc) && /רשת ב/.test(calc) && asked.some((x) => /מלפפון\*0\.48k/.test(x)), 'המחשבון לא חישב: ' + calc);
+  // כמה יצא בקופה
+  await page.locator('.wg93st [data-wgrep]').first().click(); await page.waitForSelector('#wgPaid');
+  await page.fill('#wgPaid', '3.40'); await page.fill('#wgKg', '0.48'); await page.dispatchEvent('#wgPaid', 'input');
+  assert(/7\.08/.test(await page.locator('#wgCmp').innerText()), 'לא חישב מחיר לק״ג ממה ששולם');
+  // בק אופיס: מי פרסם, מי אישר, ומה חשוד
+  await page.evaluate(() => { closeSheet(); const t = new Date().toISOString(); sb = __stub({ 'rpc:admin_weigh_list': [
+    { id: 'w1', product: 'מלפפון', chain: 'רמי לוי', branch: 'בני ברק', kg: 0.5, units: 4, paid: 3, per_kg: 6, est: 2.95, source: 'manual', created_at: t, user_id: 'u1', user_name: 'דוד', user_reports_day: 1, votes: [{ name: 'משה', user_id: 'u2', vote: 'match', fix: null, at: t }] },
+    { id: 'w2', product: 'עגבניות', chain: 'שופרסל', branch: '', kg: 1, units: null, paid: 19, per_kg: 19, est: 6.9, source: 'receipt', created_at: t, user_id: 'u3', user_name: 'יעקב', user_reports_day: 2, votes: [{ name: 'משה', user_id: 'u2', vote: 'off', fix: 6.9, at: t }] }] });
+    authUser = { id: 'own', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openBO('weigh'); });
+  await page.waitForSelector('#boMain [data-wgdel]', { timeout: 5000 });
+  const bo = await page.locator('#boMain').innerText();
+  assert(/דוד/.test(bo) && /משה/.test(bo) && /תואם/.test(bo) && /הפרש \+175% מהאתר/.test(bo) && /רוב אמרו "לא נכון"/.test(bo), 'בבק אופיס לא רואים מי פרסם ומי אישר: ' + bo.slice(0, 300));
+  await page.check('#wgBad'); await page.waitForTimeout(100);
+  assert((await page.locator('#boMain [data-wgdel]').count()) === 1, 'הסינון "רק מה שכדאי לבדוק" לא עובד');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('✅ הכי זול לכל הרשימה: משווים רק מוצרים זהים שיש בכל החנויות', async () => {
   const line = (q, code, cost) => ({ q, qty: 1, found: true, code, name: q, price: cost, cost, regular: cost });
   const miss = (q) => ({ q, qty: 1, found: false });

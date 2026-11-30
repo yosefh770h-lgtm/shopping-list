@@ -336,16 +336,25 @@ def parse_items(raw):
         part = part.strip()
         if not part:
             continue
-        qty = 1
-        m = re.match(r"^(.*?)\s*\*\s*(\d+(?:\.\d+)?)$", part)
-        if m:
-            part, qty = m.group(1).strip(), max(1, min(99, float(m.group(2))))
+        qty, kg = 1, 0
+        m = re.match(r"^(.*?)\s*\*\s*(\d+(?:\.\d+)?)(k?)$", part)
+        if m:  # "במבה*3" = 3 יחידות · "עגבניות*1.5k" = 1.5 ק"ג (מוצר במשקל)
+            part = m.group(1).strip()
+            if m.group(3):
+                kg = round(max(0.05, min(50, float(m.group(2)))), 3)
+            else:
+                qty = max(1, min(99, float(m.group(2))))
         code = ""
         m = re.match(r"^(.*?)\s*#\s*(\d{7,14})$", part)  # מוצר שנבחר מדויק: "חלב תנובה#7290004131074"
         if m:
             part, code = m.group(1).strip() or m.group(2), m.group(2).lstrip("0")
         if part:
-            out.append({"q": part[:80], "qty": qty, "code": code} if code else {"q": part[:80], "qty": qty})
+            w = {"q": part[:80], "qty": qty}
+            if code:
+                w["code"] = code
+            if kg:
+                w["kg"] = kg
+            out.append(w)
     if len(out) > MAX_ITEMS:
         raise HTTPException(400, f"עד {MAX_ITEMS} מוצרים בבקשה")
     return out
@@ -450,6 +459,14 @@ def candidates(c, q, k=8, stores=None):
     return ranked[:k]
 
 
+def weighted_first(c, codes):
+    """מוצרי שקילה לפני ארוזים (כשמבקשים לפי משקל), ובלי לשנות את הסדר בתוך כל קבוצה."""
+    if not codes:
+        return codes
+    w = {r[0] for r in c.execute(f"select distinct code from items where weighted = 1 and code in ({','.join('?' * len(codes))})", codes)}
+    return [x for x in codes if x in w] + [x for x in codes if x not in w]
+
+
 def active_promos(c, stores, codes):
     if not stores or not codes:
         return {}
@@ -483,6 +500,43 @@ def cost(price, qty, promo):
         return regular, regular, None
     deal = {"text": promo["description"], "min_qty": n, "price": dp, "until": (promo.get("ends") or "")[:10]}
     return round(min(total, regular), 2), regular, deal
+
+
+KG_UNIT = re.compile(r"ק\"?ג|קילו|קג|kg", re.I)
+G_UNIT = re.compile(r"גרם|גר\b|גר$|ג$|gr|^g$", re.I)
+
+
+def per_kg(price, qty, unit, weighted):
+    """המחיר לק"ג. מוצר שקילה (bIsWeighted): ItemPrice הוא המחיר ליחידת המידה (בדרך כלל ק"ג, לפעמים 100 גרם).
+    מוצר ארוז במשקל ידוע ("שרי 500 גרם"): מחיר האריזה חלקי המשקל. None = אי אפשר לדעת (יחידות, ליטר...)."""
+    u = norm(unit or "")
+    m = re.search(r"\d+(?:\.\d+)?", u)
+    n = float(m.group(0)) if m else 0
+    q = qty if qty and qty > 0 else 0
+    if KG_UNIT.search(u):
+        kgs = (n or 1) if weighted else (q or 1) * (n or 1)
+    elif G_UNIT.search(u):
+        kgs = (n or (q if q >= 50 else 1000)) / 1000 if weighted else (q or 1) * (n or 1) / 1000
+    elif weighted and not u:
+        kgs = 1
+    else:
+        return None
+    if not kgs or kgs <= 0:
+        return None
+    v = round(price / kgs, 2)
+    return v if 0.3 <= v <= 1500 else None
+
+
+def kg_cost(price, kg, pk, weighted, promo):
+    """כמה עולים kg ק"ג: מוצר שקילה ← לפי המחיר לק"ג (ומבצע לק"ג אם יש), ארוז ← כמה אריזות צריך."""
+    if weighted:
+        ratio = pk / price  # כמה "יחידות מחיר" יש בק"ג אחד (1 כשהמחיר לק"ג, 10 כשהמחיר ל-100 גרם)
+        t, reg, deal = cost(price, kg * ratio, promo)
+        return round(t, 2), round(reg, 2), deal, None
+    pkg = price / pk  # משקל אריזה אחת בק"ג
+    n = max(1, math.ceil(kg / pkg - 0.15))  # 1.05 ק"ג ← אריזה של 1 ק"ג מספיקה
+    t, reg, deal = cost(price, n, promo)
+    return t, reg, deal, n
 
 
 def excluded(exclude):
@@ -617,19 +671,30 @@ def prices(store: str = Query(..., max_length=40), items: str = Query(..., max_l
     out = []
     for it in parse_items(items):
         codes = [it["code"]] if it.get("code") else candidates(c, it["q"], k=12, stores=[s["id"]])
+        if it.get("kg") and not it.get("code"):
+            codes = weighted_first(c, codes)
         rows = []
         if codes:
-            rows = c.execute(f"""select i.code, i.name, p.price, p.unit_price, p.updated_at from prices p join items i on i.id = p.item
+            rows = c.execute(f"""select i.code, i.name, p.price, p.unit_price, p.updated_at, i.qty, i.unit, i.weighted from prices p join items i on i.id = p.item
                                  where p.store = ? and i.code in ({','.join('?' * len(codes))})""", (s["id"], *codes)).fetchall()
         rank = {code: n for n, code in enumerate(codes)}
         rows = sorted(rows, key=lambda r: rank.get(r["code"], 99))[:5]
         promos = active_promos(c, [s["id"]], [r["code"] for r in rows])
         found = []
         for r in rows:
-            total, regular, deal = cost(r["price"], it["qty"], promos.get((s["id"], r["code"])))
-            found.append({"code": r["code"], "name": r["name"], "price": r["price"], "unit_price": r["unit_price"],
-                          "cost": total, "regular": regular, "deal": deal, "updated": r["updated_at"]})
-        out.append({"q": it["q"], "qty": it["qty"], "matches": found})
+            pk = per_kg(r["price"], r["qty"], r["unit"], r["weighted"])
+            promo = promos.get((s["id"], r["code"]))
+            x = {"code": r["code"], "name": r["name"], "price": r["price"], "unit_price": r["unit_price"], "updated": r["updated_at"]}
+            if it.get("kg") and pk:
+                total, regular, deal, pkgs = kg_cost(r["price"], it["kg"], pk, r["weighted"], promo)
+                x.update(kg=it["kg"], weighted=bool(r["weighted"]), **({"pkgs": pkgs} if pkgs else {}))
+            else:
+                total, regular, deal = cost(r["price"], it["qty"], promo)
+            if pk:
+                x["per_kg"] = pk
+            x.update(cost=total, regular=regular, deal=deal)
+            found.append(x)
+        out.append({k: v for k, v in it.items() if k != "code"} | {"matches": found})
     return {"store": store_json(s), "items": out}
 
 
@@ -648,20 +713,24 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
     per_item = []
     all_codes = set()
     for w in wanted:
-        codes = [w["code"]] if w.get("code") else candidates(c, w["q"], stores=sid)  # מוצר שנבחר מדויק — רק הוא, בכל הסניפים
+        if w.get("code"):  # מוצר שנבחר מדויק — רק הוא, בכל הסניפים
+            codes = [w["code"]]
+        else:  # לפי משקל: יותר אפשרויות, כי לכל רשת יש קוד פנימי משלה לעגבניות בשקילה
+            codes = weighted_first(c, candidates(c, w["q"], k=16, stores=sid)) if w.get("kg") else candidates(c, w["q"], stores=sid)
         per_item.append(codes)
         all_codes.update(codes)
     have = {}
     if all_codes:
         qc, qs = ",".join("?" * len(all_codes)), ",".join("?" * len(sid))
-        for r in c.execute(f"""select p.store, i.code, i.name, p.price from items i join prices p on p.item = i.id
+        for r in c.execute(f"""select p.store, i.code, i.name, p.price, i.qty, i.unit, i.weighted from items i join prices p on p.item = i.id
                                where i.code in ({qc}) and p.store in ({qs})""", (*all_codes, *sid)):
-            have.setdefault(r["store"], {})[r["code"]] = (r["name"], r["price"])
+            have.setdefault(r["store"], {})[r["code"]] = (r["name"], r["price"], per_kg(r["price"], r["qty"], r["unit"], r["weighted"]), r["weighted"])
     chosen = {}
     for s in sid:
         for n, codes in enumerate(per_item):
-            for code in codes:  # אותו מוצר בכל הסניפים כשאפשר — ואם אין, ההתאמה הבאה
-                if code in have.get(s, {}):
+            by_kg = bool(wanted[n].get("kg"))
+            for code in codes:  # אותו מוצר בכל הסניפים כשאפשר — ואם אין, ההתאמה הבאה (לפי משקל: רק מה שיודעים את המחיר שלו לק"ג)
+                if code in have.get(s, {}) and (not by_kg or have[s][code][2]):
                     chosen[(s, n)] = code
                     break
     promos = active_promos(c, sid, list({v for v in chosen.values()}))
@@ -673,11 +742,20 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
             if not code:
                 lines.append({"q": w["q"], "qty": w["qty"], "found": False})
                 continue
-            name, price = have[r["id"]][code]
-            t, reg, deal = cost(price, w["qty"], promos.get((r["id"], code)))
+            name, price, pk, wtd = have[r["id"]][code]
+            line = {"q": w["q"], "qty": w["qty"], "found": True, "code": code, "name": name, "price": price}
+            if w.get("kg"):
+                t, reg, deal, pkgs = kg_cost(price, w["kg"], pk, wtd, promos.get((r["id"], code)))
+                line.update(kg=w["kg"], per_kg=pk, weighted=bool(wtd))
+                if pkgs:
+                    line["pkgs"] = pkgs
+            else:
+                t, reg, deal = cost(price, w["qty"], promos.get((r["id"], code)))
+                if pk and wtd:
+                    line["per_kg"] = pk
             total, regular = total + t, regular + reg
-            lines.append({"q": w["q"], "qty": w["qty"], "found": True, "code": code, "name": name, "price": price,
-                          "cost": t, "regular": reg, "deal": deal})
+            line.update(cost=t, regular=reg, deal=deal)
+            lines.append(line)
         d = store_json(r, lat, lng)
         d.update(total=round(total, 2), regular=round(regular, 2), found=sum(1 for x in lines if x["found"]), lines=lines)
         result.append(d)
@@ -751,7 +829,7 @@ def products(q: str = Query(..., min_length=2, max_length=80), limit: int = Quer
     skip = excluded(exclude)
     out = []
     for code in candidates(c, q, k=limit):
-        rows = [r for r in c.execute("""select i.chain, i.name, i.manufacturer, p.price from items i join prices p on p.item = i.id
+        rows = [r for r in c.execute("""select i.chain, i.name, i.manufacturer, p.price, i.qty, i.unit, i.weighted from items i join prices p on p.item = i.id
                                         where i.code = ?""", (code,)).fetchall() if r["chain"] not in skip]
         if not rows:
             continue
@@ -764,6 +842,9 @@ def products(q: str = Query(..., min_length=2, max_length=80), limit: int = Quer
         out.append({"code": code, "name": max(names, key=names.get), "manufacturer": max(makers, key=makers.get) if makers else "",
                     "stores": len(rows), "chains": len({r["chain"] for r in rows}),
                     "min": prices[0], "median": prices[len(prices) // 2], "max": prices[-1]})
+        pks = sorted(v for v in (per_kg(r["price"], r["qty"], r["unit"], r["weighted"]) for r in rows) if v)
+        if pks:  # מוצר שקילה / ארוז במשקל ידוע: המחיר החציוני לק"ג
+            out[-1].update(per_kg=pks[len(pks) // 2], weighted=any(r["weighted"] for r in rows))
     return out
 
 

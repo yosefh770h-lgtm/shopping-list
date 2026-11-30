@@ -9596,3 +9596,143 @@ end $$;
 revoke all on function public.product_photos_notify() from public, anon, authenticated;
 drop trigger if exists product_photos_notify on public.product_photos;
 create trigger product_photos_notify after insert on public.product_photos for each row execute function public.product_photos_notify();
+
+-- =====================================================================
+--  ⚖️ פירות, ירקות ובשר במשקל: "כמה יצא בקופה" מהקהילה (נובמבר 2026)
+--  האתר מחשב מחיר לפי המחיר לק"ג בקבצי הרשתות. אנשים מפרסמים כמה שילמו בפועל (משקל + סכום),
+--  ואחרים מאשרים "✅ תואם" / "🤏 קרוב" / "❌ לא נכון" (עם המחיר הנכון לק"ג).
+--  מדיווחים עם מספר יחידות ("3 מלפפונים = 0.42 ק"ג") האתר לומד כמה שוקלת יחידה בממוצע.
+--  אין גישה ישירה לטבלאות — רק דרך הפונקציות. שמות המדווחים לא מוצגים.
+-- =====================================================================
+create table if not exists public.weigh_reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  product text not null check (char_length(product) between 1 and 60),
+  product_key text not null check (char_length(product_key) between 1 and 60),
+  chain text not null check (char_length(chain) between 1 and 40),
+  branch text not null default '' check (char_length(branch) <= 120),
+  kg numeric(7,3) not null check (kg > 0 and kg <= 50),
+  units int check (units is null or units between 1 and 200),
+  paid numeric(8,2) not null check (paid > 0 and paid < 5000),
+  est numeric(8,2) check (est is null or (est > 0 and est < 5000)),
+  source text not null default 'manual' check (source in ('manual','receipt')),
+  created_at timestamptz not null default now()
+);
+create index if not exists weigh_reports_key on public.weigh_reports (product_key, created_at desc);
+create index if not exists weigh_reports_user on public.weigh_reports (user_id, created_at desc);
+create table if not exists public.weigh_votes (
+  report_id uuid not null references public.weigh_reports(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  vote text not null check (vote in ('match','close','off')),
+  fix_per_kg numeric(8,2) check (fix_per_kg is null or (fix_per_kg > 0 and fix_per_kg < 1500)),
+  created_at timestamptz not null default now(),
+  primary key (report_id, user_id)
+);
+alter table public.weigh_reports enable row level security;
+alter table public.weigh_votes enable row level security;
+revoke all on public.weigh_reports from anon, authenticated;
+revoke all on public.weigh_votes from anon, authenticated;
+drop policy if exists "weigh staff" on public.weigh_reports;
+create policy "weigh staff" on public.weigh_reports for all using (public.is_staff()) with check (public.is_staff());
+
+-- פרסום: עד 40 ביום לכל משתמש. מחיר לק"ג מחוץ לטווח סביר (0.3–1500 ₪) נדחה — כנראה טעות הקלדה
+create or replace function public.weigh_add(p_product text, p_key text, p_chain text, p_branch text, p_kg numeric, p_units int,
+                                            p_paid numeric, p_est numeric, p_source text default 'manual') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  if (select count(*) from public.weigh_reports where user_id = auth.uid() and created_at > now() - interval '1 day') >= 40 then
+    return jsonb_build_object('error', 'limit'); end if;
+  if coalesce(p_kg, 0) <= 0 or coalesce(p_paid, 0) <= 0 or p_paid / p_kg < 0.3 or p_paid / p_kg > 1500 then
+    return jsonb_build_object('error', 'bad'); end if;
+  insert into public.weigh_reports(product, product_key, chain, branch, kg, units, paid, est, source)
+  values (left(btrim(p_product), 60), left(btrim(p_key), 60), left(btrim(p_chain), 40), left(btrim(coalesce(p_branch, '')), 120),
+          round(p_kg, 3), nullif(p_units, 0), round(p_paid, 2), nullif(round(coalesce(p_est, 0), 2), 0),
+          case when p_source = 'receipt' then 'receipt' else 'manual' end)
+  returning id into rid;
+  return jsonb_build_object('id', rid);
+end $$;
+revoke all on function public.weigh_add(text, text, text, text, numeric, int, numeric, numeric, text) from public, anon;
+grant execute on function public.weigh_add(text, text, text, text, numeric, int, numeric, numeric, text) to authenticated;
+
+-- הדיווחים האחרונים למוצרים, עם כמה אישרו / קרוב / לא נכון, וההצבעה שלי
+create or replace function public.weigh_list(p_keys text[], p_days int default 30) returns table(
+  id uuid, product text, product_key text, chain text, branch text, kg numeric, units int, paid numeric, per_kg numeric, est numeric,
+  source text, match_n int, close_n int, off_n int, fix_per_kg numeric, my_vote text, is_mine boolean, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.product, r.product_key, r.chain, r.branch, r.kg, r.units, r.paid, round(r.paid / r.kg, 2), r.est, r.source,
+         (select count(*)::int from public.weigh_votes v where v.report_id = r.id and v.vote = 'match'),
+         (select count(*)::int from public.weigh_votes v where v.report_id = r.id and v.vote = 'close'),
+         (select count(*)::int from public.weigh_votes v where v.report_id = r.id and v.vote = 'off'),
+         (select percentile_cont(0.5) within group (order by v.fix_per_kg)::numeric(8,2) from public.weigh_votes v where v.report_id = r.id and v.fix_per_kg is not null),
+         (select v.vote from public.weigh_votes v where v.report_id = r.id and v.user_id = auth.uid()),
+         r.user_id = auth.uid(), r.created_at
+  from public.weigh_reports r
+  where auth.uid() is not null and r.product_key = any(p_keys[1:40])
+    and r.created_at > now() - make_interval(days => greatest(1, least(coalesce(p_days, 30), 365)))
+  order by r.created_at desc limit 300;
+$$;
+revoke all on function public.weigh_list(text[], int) from public, anon;
+grant execute on function public.weigh_list(text[], int) to authenticated;
+
+-- ✅ / 🤏 / ❌ על דיווח של מישהו אחר (לא על שלך). אותו כפתור שוב = ביטול
+create or replace function public.weigh_vote(p_id uuid, p_vote text, p_fix numeric default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not exists (select 1 from public.weigh_reports where id = p_id) then return jsonb_build_object('error', 'not_found'); end if;
+  if exists (select 1 from public.weigh_reports where id = p_id and user_id = auth.uid()) then return jsonb_build_object('own', true); end if;
+  if p_vote not in ('match','close','off') or exists (select 1 from public.weigh_votes where report_id = p_id and user_id = auth.uid() and vote = p_vote and p_fix is null) then
+    delete from public.weigh_votes where report_id = p_id and user_id = auth.uid();
+  else
+    insert into public.weigh_votes(report_id, user_id, vote, fix_per_kg)
+    values (p_id, auth.uid(), p_vote, case when p_vote = 'off' and p_fix > 0 and p_fix < 1500 then round(p_fix, 2) end)
+    on conflict (report_id, user_id) do update set vote = excluded.vote, fix_per_kg = excluded.fix_per_kg, created_at = now();
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.weigh_vote(uuid, text, numeric) from public, anon;
+grant execute on function public.weigh_vote(uuid, text, numeric) to authenticated;
+
+-- ⚖️ כמה שוקלת יחידה (מלפפון, עגבנייה...) — חציון מדיווחים עם מספר יחידות, מלפחות 3 דיווחים של 2 אנשים לפחות,
+-- בלי דיווחים שרוב המצביעים אמרו שהם לא נכונים. רק מספרים מצטברים — מותר גם לאורחים
+create or replace function public.weigh_unit_grams() returns table(product_key text, grams int, n int)
+language sql stable security definer set search_path = public as $$
+  select r.product_key, round(percentile_cont(0.5) within group (order by r.kg * 1000 / r.units))::int, count(*)::int
+  from public.weigh_reports r
+  where r.units is not null and r.created_at > now() - interval '365 days'
+    and (select count(*) from public.weigh_votes v where v.report_id = r.id and v.vote = 'off')
+        <= (select count(*) from public.weigh_votes v where v.report_id = r.id and v.vote <> 'off')
+    and r.kg * 1000 / r.units between 5 and 10000
+  group by r.product_key
+  having count(*) >= 3 and count(distinct r.user_id) >= 2;
+$$;
+revoke all on function public.weigh_unit_grams() from public;
+grant execute on function public.weigh_unit_grams() to anon, authenticated;
+
+-- 🛡️ בק אופיס: מי פרסם, מי אישר / תיקן, ומה חשוד (הפרש גדול מחישוב האתר, רוב אמרו "לא נכון", הרבה דיווחים מאדם אחד)
+create or replace function public.admin_weigh_list(p_days int default 14) returns table(
+  id uuid, product text, chain text, branch text, kg numeric, units int, paid numeric, per_kg numeric, est numeric, source text,
+  created_at timestamptz, user_id uuid, user_name text, user_reports_day int, votes jsonb)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.product, r.chain, r.branch, r.kg, r.units, r.paid, round(r.paid / r.kg, 2), r.est, r.source, r.created_at,
+         r.user_id, public.user_display_name(r.user_id),
+         (select count(*)::int from public.weigh_reports x where x.user_id = r.user_id and x.created_at > r.created_at - interval '1 day' and x.created_at <= r.created_at),
+         coalesce((select jsonb_agg(jsonb_build_object('name', public.user_display_name(v.user_id), 'user_id', v.user_id, 'vote', v.vote, 'fix', v.fix_per_kg, 'at', v.created_at) order by v.created_at)
+                   from public.weigh_votes v where v.report_id = r.id), '[]'::jsonb)
+  from public.weigh_reports r
+  where public.is_staff() and r.created_at > now() - make_interval(days => greatest(1, least(coalesce(p_days, 14), 365)))
+  order by r.created_at desc limit 500;
+$$;
+revoke all on function public.admin_weigh_list(int) from public, anon;
+grant execute on function public.admin_weigh_list(int) to authenticated;
+create or replace function public.admin_weigh_delete(p_id uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'forbidden' using errcode = '42501'; end if;
+  delete from public.weigh_reports where id = p_id;
+  return found;
+end $$;
+revoke all on function public.admin_weigh_delete(uuid) from public, anon;
+grant execute on function public.admin_weigh_delete(uuid) to authenticated;
