@@ -372,6 +372,15 @@ function srvItemsParam(items){const by={};(items||[]).forEach(i=>{const k=norm(i
   by[k]=i.n.replace(/[|*#\n]/g,' ').trim()+(c?'#'+String(c.bc).replace(/\D/g,''):'')+(w||(qp&&!qp.u&&qp.n>1?'*'+qp.n:''));});return Object.values(by).slice(0,60).join('|');}
 /* אתר הזמנות של רשת (שופרסל ONLINE...) — הכתובת בקובץ היא המחסן, ללקוח חשוב שזה משלוח */
 function srvAddr(s){return s.online?T('הזמנה באתר — משלוח עד הבית','Order online — home delivery'):[s.address,s.city].filter(Boolean).join(', ');}
+/* 📤 לשלוח למשפחה / לקבוצה לפני היציאה: כמה תעלה הקנייה ב-3 החנויות הזולות, ומה נחשב לפי משקל */
+function srvShareText(d,st,where){const cur=myCurrency(),MED=['🥇','🥈','🥉'],n=d.items.length;
+  const plain=h=>String(h||'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();
+  let t='🛒 '+T('כמה תעלה הקנייה','What the shopping will cost')+' — '+curList().name+'\n'+T(n+' מוצרים · לפי המחירים של היום'+(where?' ב'+where:''),n+' items · today\'s prices'+(where?' in '+where:''))+'\n\n';
+  st.slice(0,3).forEach((s,i)=>{t+=MED[i]+' '+s.chain_name+(s.online?' 🌐':(s.name&&s.name!==s.city?' '+s.name:'')+(s.city?', '+s.city:''))+' — '+fmtPrice(s.total,cur)+(s.found<n?' ('+T('יש '+s.found+' מתוך '+n,s.found+' of '+n)+')':'')+'\n';});
+  if(st.length>1&&st[0].found===st[st.length-1].found){const gap=Math.round((Math.max(...st.slice(0,10).filter(s=>s.found===st[0].found).map(s=>s.total))-st[0].total)*100)/100;if(gap>=1)t+='💡 '+T('ההפרש עד '+fmtPrice(gap,cur)+' בין החנויות','Up to '+fmtPrice(gap,cur)+' difference')+'\n';}
+  const kg=(st[0]&&st[0].lines||[]).filter(l=>l.found&&l.kg);
+  if(kg.length&&window.weighAmountText)t+='\n⚖️ '+T('לפי משקל: ','By weight: ')+kg.map(l=>l.q+' '+plain(weighAmountText(l))).join(' · ')+'\n';
+  return t+'\n'+T('לפי קבצי שקיפות המחירים של הרשתות. המחיר הקובע הוא בקופה.','From the chains\' official price files. The checkout price is what counts.');}
 function srvBasketMount(box,itemsArg){
   if(!srvShown())return;
   const items=itemsArg||curList().items.filter(i=>!i.done);const param=srvItemsParam(items);if(!param)return;
@@ -393,9 +402,14 @@ function srvBasketMount(box,itemsArg){
       return '<details class="srvSt"><summary class="rkrow"><span class="rkn">'+(MED[i]||(i+1))+'</span><span><b>'+(s.online?'🌐 ':'')+esc(s.chain_name)+(s.brand?' · '+esc(s.brand):'')+'</b> '+esc(s.name||'')+'<small> · '+esc(srvAddr(s))+(s.km!=null&&!s.online?' · '+s.km+T(' ק"מ',' km'):'')+'</small></span>'+
         '<span class="amt">'+(save>0?'<s class="was18">'+fmtPrice(s.regular,cur)+'</s> ':'')+fmtPrice(s.total,cur)+'</span><small>'+(d.items.length===1?(s.lines[0]&&s.lines[0].found?thumb53(s.lines[0].code,s.lines[0].name,s.lines[0].q,'xs')+esc(s.lines[0].name)+(s.lines[0].deal?' · 🔥 '+esc(s.lines[0].deal.text||''):''):T('אין בחנות','not in this store')):T('יש מחיר ל-'+s.found+' מתוך '+d.items.length+' מוצרים',s.found+' of '+d.items.length+' items'))+(save>0?' · 🔥 '+T('חוסכים ','save ')+fmtPrice(save,cur):'')+'</small></summary>'+
         s.lines.map(l=>'<div class="merow">'+(l.found&&thumb53(l.code)?thumb53(l.code,l.name,l.q):'<span>'+(l.found?'▫️':'🤷')+'</span>')+'<span class="grow">'+esc(l.q)+(l.qty>1?' ×'+l.qty:'')+(l.found?'<small>'+esc(l.name)+(l.deal?' · 🔥 '+esc(l.deal.text||T('מבצע','deal')):'')+'</small>'+(window.weighLine?weighLine(l,s):''):'<small>'+T('אין בחנות','not in this store')+'</small>')+'</span><b>'+(l.found?(l.deal&&l.cost<l.regular?'<s class="was18">'+fmtPrice(l.regular,cur)+'</s> ':'')+fmtPrice(l.cost,cur):'—')+'</b></div>').join('')+'</details>';}).join('')+
-      (d.missing&&d.missing.length?'<p class="muted-note">🤷 '+T('לא נמצאו: ','Not found: ')+d.missing.map(esc).join(', ')+'</p>':'');};
-  const run=async p=>{res.innerHTML='<p class="muted-note">'+T('מחשבת... 🧮','Calculating... 🧮')+'</p>';
+      (d.missing&&d.missing.length?'<p class="muted-note">🤷 '+T('לא נמצאו: ','Not found: ')+d.missing.map(esc).join(', ')+'</p>':'')+
+      '<button type="button" class="srvShare" data-srvshare="1">📤 '+T('לשתף כמה תעלה הקנייה','Share what the shopping will cost')+'</button>';
+    res._share=()=>srvShareText(d,st,where);};
+  let where='';
+  const run=async p=>{res.innerHTML='<p class="muted-note">'+T('מחשבת... 🧮','Calculating... 🧮')+'</p>';where=p.city||T('קרוב אליי','near me');
     try{draw(await priceApi('/compare',Object.assign({items:param,limit:40,exclude:hid.join(',')},p)));if(window.weighAfter)weighAfter(res);}catch(e){res.innerHTML='<p class="muted-note">⚠️ '+esc(e.message||'')+'</p>';}};
+  res.addEventListener('click',e=>{if(!e.target.closest('[data-srvshare]')||!res._share)return;const t=res._share();
+    if(typeof openShare18==='function')openShare18({what:T('כמה תעלה הקנייה','Shopping cost'),title:T('כמה תעלה הקנייה','What the shopping will cost'),text:t});else copyText(t);});
   wrap.querySelector('#srvGo').onclick=()=>{const c=cityIn.value.trim();if(c)run({city:c});};
   cityIn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();wrap.querySelector('#srvGo').click();}};
   let tmr=0;cityIn.oninput=()=>{clearTimeout(tmr);const q=cityIn.value.trim();if(q.length<2)return;tmr=setTimeout(async()=>{try{const cs=await priceApi('/cities',{q});wrap.querySelector('#srvCities').innerHTML=cs.map(c=>'<option value="'+esc(c.city)+'">'+c.stores+' '+T('סניפים','branches')+'</option>').join('');}catch(e){}},250);};

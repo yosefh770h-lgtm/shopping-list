@@ -2081,8 +2081,8 @@ document.querySelector('#paneList').addEventListener('click',async e=>{
   const d=el.dataset;
   if(d.tgl){const i=curList().items.find(x=>x.id===d.tgl);if(i){i.done=!i.done;i.ts=Date.now();save();render();}return;}
   if(d.delitem){removeItem(d.delitem);return;}
-  if(d.qm||d.qp){const id=d.qm||d.qp;const i=curList().items.find(x=>x.id===id);if(i)setItemQty(id,stepQty(i.q,d.qp?1:-1));return;}
-  if(d.qe){const i=curList().items.find(x=>x.id===d.qe);if(!i)return;const v=(await uiPrompt(T('כמות עבור "'+i.n+'" (למשל 2, 1.5 קג, 3 חבילות):','Quantity for "'+i.n+'":'),i.q||'1'));if(v===null)return;if(hasProfanity(v)){flash('🙏');return;}setItemQty(i.id,v.trim()==='1'?'':v);return;}
+  if(d.qm||d.qp){const id=d.qm||d.qp;const i=curList().items.find(x=>x.id===id);if(i)setItemQty(id,stepQty(i.q,d.qp?1:-1)||unit1(i.n));return;}
+  if(d.qe){const i=curList().items.find(x=>x.id===d.qe);if(!i)return;const v=(await uiPrompt(T('כמות עבור "'+i.n+'" (למשל 2, 1.5 קג, 3 חבילות):','Quantity for "'+i.n+'":'),i.q||'1'));if(v===null)return;if(hasProfanity(v)){flash('🙏');return;}setItemQty(i.id,v.trim()==='1'?unit1(i.n):v);return;}
   if(d.finishpart){openFinish();return;}
   if(d.basket){openBasket();return;}
   if(d.reorder){reorderLast();return;}

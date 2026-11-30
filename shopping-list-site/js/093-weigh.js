@@ -48,12 +48,15 @@ function toKg(name,q){if(!isByKg(name))return null;const k=weighKey(name);const 
   if(GU.test(p.u))return {kg:p.n/1000,k};
   if(UU.test(p.u)&&ug)return {kg:p.n*ug.g/1000,units:p.n,est:true,k,g:ug.g,learnedN:ug.n};
   return null;}
+/* מוצר שנמכר לפי קילו (פירות, ירקות, בשר) נכנס לרשימה ב"1 ק״ג" כשלא כתבו כמות. מה שנמכר ביחידה גדולה (אבטיח, עוף שלם) ושאר המוצרים — בלי שינוי */
+window.weighDefQ=name=>{const t=toKg(name,'');return t&&t.dflt?'1 ק״ג':'';};
 const info={};/* norm(שם) ← מה חושב (לתווית בשורת ההשוואה) */
 const kgParam=kg=>'*'+(Math.round(Math.max(0.05,Math.min(50,kg))*1000)/1000)+'k';
 /* השוואת הרשימה (srvItemsParam ב-js/007.js): מוצר שקילה ← הסיומת "*1.5k" (ק״ג), אחרת null והכמות נשלחת כרגיל */
 window.weighParam=function(i){const w=toKg(i.n,i.q);if(!w)return null;info[norm(i.n.replace(/[|*#\n]/g,' ').trim())]=w;return kgParam(w.kg);};
 /* "בני ברק, בני ברק" ← פעם אחת */
 const placeTxt=s=>[...new Set([s.name,s.address,s.city].filter(Boolean))].join(', ');
+window.weighAmountText=l=>amountTxt(l);
 function amountTxt(l){const w=info[norm(l.q)]||{};
   if(w.units)return w.units+' '+T('יח׳','pcs')+' ≈ '+fmtKg(l.kg)+' <span class="wg93est" title="'+T('משקל משוער ליחידה','Estimated unit weight')+'">('+T('משוער','est.')+')</span>';
   return fmtKg(l.kg)+(w.dflt?' <span class="wg93est">('+T('לפי 1 ק״ג — אפשר לשנות כמות','per 1 kg — change the amount')+')</span>':'');}

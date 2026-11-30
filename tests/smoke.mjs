@@ -37,7 +37,7 @@ const STUB = `window.__stub=function(D){const mk=k=>{const c=new Proxy(function(
   auth:{getSession:()=>Promise.resolve({data:{session:null}}),onAuthStateChange(){return{data:{subscription:{unsubscribe(){}}}};},signOut:()=>Promise.resolve({})},storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})}};};`;
 
 async function newPage(opts = {}) {
-  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, locale: 'he-IL', permissions: opts.camera ? ['camera'] : [], userAgent: opts.userAgent });
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, deviceScaleFactor: opts.scale || 1, locale: 'he-IL', permissions: opts.camera ? ['camera'] : [], userAgent: opts.userAgent });
   await ctx.route(/supabase\.(co|js)/, (r) => r.abort());
   await ctx.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
   if (!opts.priceApi) await ctx.route(/\/api\/prices\//, (r) => r.abort());
@@ -1701,6 +1701,9 @@ await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נ�
   await page.locator('#srvCmp .srvSt summary').first().click(); await page.waitForTimeout(300);
   const t = await page.locator('#srvCmp .srvSt').first().innerText();
   assert(/1\.5 ק״ג/.test(t) && /3 יח׳ ≈ 360 גרם/.test(t) && /כמה יצא בקופה/.test(t), 'שורת המשקל לא מוצגת: ' + t);
+  const share = await page.evaluate(() => document.querySelector('#srvRes')._share());
+  assert(/כמה תעלה הקנייה/.test(share) && /🥇 רשת א/.test(share) && /🥈 רשת ב/.test(share) && /עגבניות 1\.5 ק״ג/.test(share) && /מלפפון 3 יח׳ ≈ 360 גרם \(משוער\)/.test(share) && /המחיר הקובע הוא בקופה/.test(share), 'טקסט השיתוף: ' + share);
+  assert(await page.locator('#srvRes [data-srvshare]').isVisible(), 'אין כפתור שיתוף של הסכום');
   assert(/7\.00.*לק״ג בקופה · .*3/.test(t), 'מה שאנשים שילמו בפועל לא מוצג: ' + t);
   // המחשבון
   await page.evaluate(() => openWeighCalc({ name: 'מלפפון', n: 4, u: 'u' }));
@@ -1722,6 +1725,68 @@ await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נ�
   assert(/דוד/.test(bo) && /משה/.test(bo) && /תואם/.test(bo) && /הפרש \+175% מהאתר/.test(bo) && /רוב אמרו "לא נכון"/.test(bo), 'בבק אופיס לא רואים מי פרסם ומי אישר: ' + bo.slice(0, 300));
   await page.check('#wgBad'); await page.waitForTimeout(100);
   assert((await page.locator('#boMain [data-wgdel]').count()) === 1, 'הסינון "רק מה שכדאי לבדוק" לא עובד');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר ליד כל מוצר, סכום ותקציב בתחתית הרשימה', async () => {
+  const asked = [];
+  const S = { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'בני ברק', address: 'השומר 4', city: 'בני ברק' };
+  const P = { 'חלב': 6.2, 'לחם': 8.9, 'ביצים': 12.5 };
+  const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
+    const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(b) });
+    if (p === '/stores') return json([S, { store: '2:2', chain: 'SHUFERSAL', chain_name: 'שופרסל', name: 'דיל', address: 'ז׳בוטינסקי 1', city: 'בני ברק' }]);
+    if (p === '/prices') { const items = (u.searchParams.get('items') || '').split('|');
+      return json({ store: S, items: items.map((it) => { const m = it.match(/^(.*?)(?:#(\d+))?(?:\*([\d.]+)k)?$/); const n = m[1];
+        if (m[2] === '7') return { q: n, qty: 1, matches: [{ code: '7', name: 'ביצים L חופש', price: 9.9, cost: 9.9, regular: 9.9 }] };
+        m[2] = m[3];
+        if (m[2]) return { q: n, qty: 1, kg: +m[2], matches: [{ code: '9', name: n + ' במשקל', price: 6.9, cost: Math.round(+m[2] * 6.9 * 100) / 100, regular: 0 }] };
+        return P[n] ? { q: n, qty: 1, matches: [{ code: '1', name: n + ' תנובה', price: P[n], cost: P[n], regular: P[n], deal: n === 'ביצים' ? { text: '2 ב-22' } : null }].concat(n === 'ביצים' ? [{ code: '7', name: 'ביצים L חופש', price: 9.9, cost: 9.9, regular: 9.9 }] : []) } : { q: n, qty: 1, matches: [] }; }) }); }
+    return json({ items: [], missing: [], stores: [] }); };
+  const { ctx, page, errors } = await newPage({ priceApi, scale: process.env.SHOTS ? 2 : 1 });
+  const shot = async (name, bottom, dark) => { if (!process.env.SHOTS) return; await page.evaluate(([b, d]) => { document.body.classList.toggle('dark', !!d); const p = document.querySelector('#paneList'); p.scrollTop = b ? p.scrollHeight : 0; }, [bottom, dark]); await page.waitForTimeout(3000); await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }); await page.evaluate(() => document.body.classList.remove('dark')); };
+  await page.evaluate(() => { applyConfig('collector', { public: true }); curList().items = []; ['חלב', 'לחם'].forEach((n) => addItem(n, '')); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); setTab('list'); render(); });
+  // מי שעוד לא הדליק רואה כפתור בפס העליון. אורח מקבל הצעה להירשם (כל שינוי ברשימה הוא חיפוש — לא לשרוף לו את החיפושים לניסיון)
+  await page.click('#paneList [data-rt94]'); await page.waitForSelector('#rtSign');
+  assert(!asked.length, 'אורח לא אמור לשלוח בקשות');
+  await page.evaluate(() => { closeSheet(); authUser = { id: 'me', email: 'x@y.z' }; render(); });
+  if (process.env.SHOTS) { await page.evaluate(() => { const b = document.querySelector('#paneList [data-rt94]'); b.style.outline = '3px solid #f9a825'; b.style.outlineOffset = '3px'; }); await shot('1-הכפתור-בראש-הרשימה'); await page.evaluate(() => { document.querySelector('#paneList [data-rt94]').style.outline = ''; }); }
+  await page.click('#paneList [data-rt94]'); await page.waitForSelector('#rtFind');
+  await page.click('#rtFind'); await page.waitForSelector('[data-rtst="1:1"]');
+  await page.click('[data-rtst="1:1"]'); await page.fill('#rtBud', '30');
+  if (process.env.SHOTS) { await page.waitForTimeout(3000); await page.screenshot({ path: process.env.SHOTS + '/2-בוחרים-סופר-ותקציב.png' }); }
+  await page.click('#rtSave');
+  await page.waitForFunction(() => /15\.10/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  let bar = await page.locator('#rt94').innerText();
+  assert(/רמי לוי/.test(bar) && /נשארו.*14\.90/.test(bar) && /מתוך.*30/.test(bar), 'הסכום והתקציב לא מוצגים: ' + bar);
+  assert((await page.locator('#paneList .rt94p').count()) === 2, 'אין מחיר ליד כל מוצר');
+  assert(await page.evaluate(() => document.querySelector('#paneList').lastElementChild.id === 'rt94'), 'הפס צריך להיות בתחתית הרשימה');
+  // מוסיפים — הסכום מתעדכן לבד; כשעוברים את התקציב רואים בכמה
+  await page.evaluate(() => { addItem('ביצים', ''); render(); });
+  await page.waitForFunction(() => /27\.60/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  assert(!(await page.locator('#rt94w').count()), 'עוד בתוך התקציב — אין הודעה');
+  await shot('3-מחיר-ליד-כל-מוצר-וסכום-בתחתית', true);
+  await page.evaluate(() => { addItem('עגבניות', ''); addItem('משהו שאין', ''); render(); });
+  // פירות וירקות נכנסים בקילו כשלא כתבו כמות; שאר המוצרים — ביחידות
+  const qs = await page.evaluate(() => { const g = (n) => curList().items.find((i) => i.n === n).q; return [g('עגבניות'), g('ביצים'), stepQty('1 ק״ג', 1), unit1('מלפפון'), unit1('חלב')]; });
+  assert(qs[0] === '1 ק״ג' && qs[1] === '' && qs[2] === '1.5 ק״ג' && qs[3] === '1' && qs[4] === '', 'כמות ברירת מחדל לפי קילו: ' + JSON.stringify(qs));
+  await page.waitForFunction(() => /34\.50/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  bar = await page.locator('#rt94').innerText();
+  assert(/חורגים ב.*4\.50/.test(bar) && /אין מחיר ל-1/.test(bar) && await page.locator('#rt94.over').count(), 'חריגה מהתקציב: ' + bar);
+  assert(await page.locator('#paneList .rt94p.deal').count() === 1, 'מבצע לא מסומן');
+  assert(asked.some((x) => x.startsWith('/prices') && /store=1:1/.test(x) && /עגבניות\*1k/.test(x)), 'הבקשה לשרת: ' + asked.join(' ; '));
+  // ⚠️ העגבניות העבירו את התקציב → הודעה עם הצעה זולה יותר (ביצים L ב-9.90 במקום 12.50)
+  const w = await page.locator('#rt94w').innerText();
+  assert(/עם עגבניות הקנייה עוברת את התקציב ב-.*4\.50/.test(w) && /ביצים L חופש/.test(w) && /9\.90/.test(w) && /חוסכים.*2\.60/.test(w), 'הודעת תקציב: ' + w);
+  await page.evaluate(() => closeSheet()); // "משהו שאין" פותח שאלה לאיזו קטגוריה
+  await shot('4-חריגה-מהתקציב-עם-הצעה-זולה', true); await shot('5-מצב-כהה', true, true);
+  await page.click('#rt94w [data-rt94w="swap"]');
+  await page.waitForFunction(() => /31\.90/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  assert(!(await page.locator('#rt94w').count()) && asked.some((x) => /ביצים#7/.test(x)), 'ההחלפה לא עבדה');
+  // כיבוי — הכל נעלם
+  await page.click('#rt94'); await page.waitForSelector('#rtOn');
+  await page.uncheck('#rtOn'); await page.click('#rtSave');
+  assert(!(await page.locator('#rt94').count()) && !(await page.locator('#paneList .rt94p').count()), 'כיבוי לא מסתיר');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -2861,7 +2926,8 @@ await test('🎤🏠🔔 אפליקציה 2.2: כמה מוצרים בקול בל
   r = await said('שתי חלב שלוש ביצים');
   assert(r === 'חלב×2|ביצים×3', 'כמויות בהקלטה: ' + r);
   r = await said('גבינה צהובה עגבניות');
-  assert(r === 'גבינה צהובה|עגבניות', 'מוצר משתי מילים נשבר: ' + r);
+  assert(r === 'גבינה צהובה|עגבניות×1 ק״ג', // עגבניות נמכרות לפי קילו (js/093-weigh.js)
+    'מוצר משתי מילים נשבר: ' + r);
   r = await said('אפונה וגזר');
   assert(r === 'אפונה וגזר', 'אפונה וגזר התפרק: ' + r);
   // וידג'ט: אחרי שמירה — שם הרשימה, 4 מוצרים שלא נקנו ו"ועוד"
