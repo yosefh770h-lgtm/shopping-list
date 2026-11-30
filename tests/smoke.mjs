@@ -1729,6 +1729,53 @@ await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נ�
   await ctx.close();
 });
 
+await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר ליד כל מוצר, סכום ותקציב בתחתית הרשימה', async () => {
+  const asked = [];
+  const S = { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'בני ברק', address: 'השומר 4', city: 'בני ברק' };
+  const P = { 'חלב': 6.2, 'לחם': 8.9, 'ביצים': 12.5 };
+  const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
+    const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(b) });
+    if (p === '/stores') return json([S, { store: '2:2', chain: 'SHUFERSAL', chain_name: 'שופרסל', name: 'דיל', address: 'ז׳בוטינסקי 1', city: 'בני ברק' }]);
+    if (p === '/prices') { const items = (u.searchParams.get('items') || '').split('|');
+      return json({ store: S, items: items.map((it) => { const m = it.match(/^(.*?)(?:\*([\d.]+)k)?$/); const n = m[1];
+        if (m[2]) return { q: n, qty: 1, kg: +m[2], matches: [{ code: '9', name: n + ' במשקל', price: 6.9, cost: Math.round(+m[2] * 6.9 * 100) / 100, regular: 0 }] };
+        return P[n] ? { q: n, qty: 1, matches: [{ code: '1', name: n + ' תנובה', price: P[n], cost: P[n], regular: P[n], deal: n === 'ביצים' ? { text: '2 ב-22' } : null }] } : { q: n, qty: 1, matches: [] }; }) }); }
+    return json({ items: [], missing: [], stores: [] }); };
+  const { ctx, page, errors } = await newPage({ priceApi });
+  await page.evaluate(() => { applyConfig('collector', { public: true }); curList().items = []; ['חלב', 'לחם'].forEach((n) => addItem(n, '')); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); setTab('list'); render(); });
+  // מי שעוד לא הדליק רואה כפתור בפס העליון
+  await page.click('#paneList [data-rt94]'); await page.waitForSelector('#rtFind');
+  await page.click('#rtFind'); await page.waitForSelector('[data-rtst="1:1"]');
+  await page.click('[data-rtst="1:1"]'); await page.fill('#rtBud', '30'); await page.click('#rtSave');
+  await page.waitForFunction(() => /15\.10/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  let bar = await page.locator('#rt94').innerText();
+  assert(/רמי לוי/.test(bar) && /נשארו.*14\.90/.test(bar) && /מתוך.*30/.test(bar), 'הסכום והתקציב לא מוצגים: ' + bar);
+  assert((await page.locator('#paneList .rt94p').count()) === 2, 'אין מחיר ליד כל מוצר');
+  assert(await page.evaluate(() => document.querySelector('#paneList').lastElementChild.id === 'rt94'), 'הפס צריך להיות בתחתית הרשימה');
+  // מוסיפים — הסכום מתעדכן לבד; כשעוברים את התקציב רואים בכמה
+  await page.evaluate(() => { addItem('ביצים', ''); addItem('עגבניות', ''); addItem('משהו שאין', ''); render(); });
+  // פירות וירקות נכנסים בקילו כשלא כתבו כמות; שאר המוצרים — ביחידות
+  const qs = await page.evaluate(() => { const g = (n) => curList().items.find((i) => i.n === n).q; return [g('עגבניות'), g('ביצים'), stepQty('1 ק״ג', 1), unit1('מלפפון'), unit1('חלב')]; });
+  assert(qs[0] === '1 ק״ג' && qs[1] === '' && qs[2] === '1.5 ק״ג' && qs[3] === '1' && qs[4] === '', 'כמות ברירת מחדל לפי קילו: ' + JSON.stringify(qs));
+  await page.waitForFunction(() => /34\.50/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  bar = await page.locator('#rt94').innerText();
+  assert(/חורגים ב.*4\.50/.test(bar) && /אין מחיר ל-1/.test(bar) && await page.locator('#rt94.over').count(), 'חריגה מהתקציב: ' + bar);
+  assert(await page.locator('#paneList .rt94p.deal').count() === 1, 'מבצע לא מסומן');
+  assert(asked.some((x) => x.startsWith('/prices') && /store=1:1/.test(x) && /עגבניות\*1k/.test(x)), 'הבקשה לשרת: ' + asked.join(' ; '));
+  if (process.env.SHOTS) { await page.evaluate(() => closeSheet()); await page.setViewportSize({ width: 390, height: 780 });
+    for (const dark of [false, true]) { await page.evaluate((d) => { document.body.classList.toggle('dark', d); const p = document.querySelector('#paneList'); p.scrollTop = p.scrollHeight; }, dark); await page.waitForTimeout(dark ? 400 : 4000);
+      await page.screenshot({ path: process.env.SHOTS + '/runtotal-list' + (dark ? '-dark' : '') + '.png' }); }
+    await page.evaluate(() => document.body.classList.remove('dark')); }
+  // כיבוי — הכל נעלם
+  await page.evaluate(() => closeSheet()); // "משהו שאין" פותח שאלה לאיזו קטגוריה
+  await page.click('#rt94'); await page.waitForSelector('#rtOn');
+  if (process.env.SHOTS) { await page.click('#rtFind'); await page.waitForSelector('[data-rtst]'); await page.waitForTimeout(300); await page.screenshot({ path: process.env.SHOTS + '/runtotal-settings.png' }); }
+  await page.uncheck('#rtOn'); await page.click('#rtSave');
+  assert(!(await page.locator('#rt94').count()) && !(await page.locator('#paneList .rt94p').count()), 'כיבוי לא מסתיר');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('✅ הכי זול לכל הרשימה: משווים רק מוצרים זהים שיש בכל החנויות', async () => {
   const line = (q, code, cost) => ({ q, qty: 1, found: true, code, name: q, price: cost, cost, regular: cost });
   const miss = (q) => ({ q, qty: 1, found: false });
@@ -2864,7 +2911,8 @@ await test('🎤🏠🔔 אפליקציה 2.2: כמה מוצרים בקול בל
   r = await said('שתי חלב שלוש ביצים');
   assert(r === 'חלב×2|ביצים×3', 'כמויות בהקלטה: ' + r);
   r = await said('גבינה צהובה עגבניות');
-  assert(r === 'גבינה צהובה|עגבניות', 'מוצר משתי מילים נשבר: ' + r);
+  assert(r === 'גבינה צהובה|עגבניות×1 ק״ג', // עגבניות נמכרות לפי קילו (js/093-weigh.js)
+    'מוצר משתי מילים נשבר: ' + r);
   r = await said('אפונה וגזר');
   assert(r === 'אפונה וגזר', 'אפונה וגזר התפרק: ' + r);
   // וידג'ט: אחרי שמירה — שם הרשימה, 4 מוצרים שלא נקנו ו"ועוד"

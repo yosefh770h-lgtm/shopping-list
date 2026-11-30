@@ -2851,3 +2851,39 @@ body.dark .wg93pk{color:#cfe0f5}
   background:#1e3a5f!important;color:#fff!important;border:0!important}
 body.dark #srvRes button.srvShare{background:#34598a!important}
 #srvRes button.srvShare:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+/* 🧾 כמה עולה הרשימה — פס קבוע בתחתית הרשימה + מחיר ליד כל מוצר (js/094-runtotal.js) */
+#paneList button.rt94{position:sticky;bottom:6px;z-index:4;display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 2px;padding:10px 14px;border:1px solid #b9dcc0;border-radius:16px;background:#f3faf4;color:var(--text);font:inherit;text-align:start;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.12);flex-wrap:wrap;min-height:56px}
+#paneList button.rt94:focus-visible{outline:3px solid #2e7d32;outline-offset:2px}
+body.dark #paneList button.rt94{background:#16261b;border-color:#2f5a3a}
+.rt94t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.rt94l{font-size:15px}.rt94l b{font-size:19px;color:#1b5e20}
+body.dark .rt94l b{color:#8fe0a0}
+.rt94t small,.rt94b small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt94b{display:flex;flex-direction:column;align-items:flex-end;gap:2px;min-width:112px}
+.rt94b b{font-size:14px;color:#1b5e20}
+body.dark .rt94b b{color:#8fe0a0}
+.rt94g{display:block;width:100%;height:6px;border-radius:4px;background:#dbeedd;overflow:hidden}
+.rt94g i{display:block;height:100%;background:#2e7d32;border-radius:4px;transition:width .3s}
+body.dark .rt94g{background:#24402c}
+#paneList button.rt94.over{background:#fdf1f0;border-color:#efb7b1}
+#paneList button.rt94.over .rt94b b{color:#c62828}
+#paneList button.rt94.over .rt94g i{background:#c62828}
+body.dark #paneList button.rt94.over{background:#2c1716;border-color:#6b2f2b}
+body.dark #paneList button.rt94.over .rt94b b{color:#ff8a80}
+.rt94e{flex-basis:100%;color:#b26a00;font-size:12px}
+.rt94s{display:inline-block;width:11px;height:11px;border:2px solid #9cc9a4;border-top-color:transparent;border-radius:50%;vertical-align:middle;animation:rt94spin .8s linear infinite}
+@keyframes rt94spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rt94s{animation:none}}
+.rt94p{display:inline-flex;align-items:center;margin-inline-start:6px;padding:1px 8px;border-radius:999px;background:#e8f3ea;color:#1b5e20;font-size:12px;font-weight:600;white-space:nowrap}
+.rt94p.deal{background:#fff1e0;color:#a14d00}
+body.dark .rt94p{background:#1d3a26;color:#8fe0a0}
+body.dark .rt94p.deal{background:#3a2a14;color:#ffbf73}
+.buybar button.rt94o{background:#2e7d32}
+.rt94picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.rt94list{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;margin:6px 0 12px}
+#v8SheetBody button.rt94st{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:9px 12px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--panel)!important;color:var(--text)!important;font:inherit!important;text-align:start;cursor:pointer;min-height:auto!important}
+#v8SheetBody button.rt94st small{color:var(--muted);font-size:12px}
+#v8SheetBody button.rt94st.on{border-color:#2e7d32!important;background:#e8f3ea!important}
+body.dark #v8SheetBody button.rt94st.on{background:#1d3a26!important}
+/* בטלפון: הכפתורים הצפים (ימי, נגישות) יושבים בפינות התחתונות — הפס משאיר להם מקום */
+@media (max-width:700px){#paneList button.rt94{padding-inline:62px;min-height:64px}.rt94b{min-width:96px}}

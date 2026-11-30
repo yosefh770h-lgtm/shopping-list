@@ -73,8 +73,8 @@ function openQtyPicker15(opts){
 document.addEventListener('click',e=>{const b=e.target.closest('#catList [data-add]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();
   if(!can15('add')){flash(T('⛔ אין לך הרשאה להוסיף מוצרים','⛔ No permission to add'));return;}
   const name=b.dataset.add;const def=qtyParts(($15('#catQty')||{}).value||'1')||{n:1,u:''};
-  const u=/^(ק"?ג|ק״ג|קילו)$/.test(def.u)?'ק״ג':(UNITS15.some(x=>x[0]===def.u)?def.u:'');
-  openQtyPicker15({title:name,emoji:emojiOf(name),q:def.n||1,u,okLabel:'🛒 '+T('הוספה לרשימה','Add to list'),onOk:(n,uu)=>addItem(name,(n===1&&!uu)?'':(n+(uu?' '+uu:'')))});
+  const u=/^(ק"?ג|ק״ג|קילו)$/.test(def.u)?'ק״ג':(UNITS15.some(x=>x[0]===def.u)&&def.u)?def.u:(window.weighDefQ&&weighDefQ(name)?'ק״ג':'');
+  openQtyPicker15({title:name,emoji:emojiOf(name),q:def.n||1,u,okLabel:'🛒 '+T('הוספה לרשימה','Add to list'),onOk:(n,uu)=>addItem(name,(n===1&&!uu)?unit1(name):(n+(uu?' '+uu:'')))});
 },true);
 
 /* ---------- הבית שלי: כמות על כל מוצר, תצוגת רשימה / רשת ---------- */

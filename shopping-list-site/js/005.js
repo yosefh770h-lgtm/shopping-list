@@ -277,7 +277,7 @@ function mergeQty(oldQ,newQ){
 function addItem(name,qty){
   const l=curList();const ex=l.items.find(i=>i.n===name&&!i.done);
   if(ex){const merged=mergeQty(ex.q,qty);if(merged!==ex.q){ex.q=merged;ex.ts=Date.now();}flash('⚠️ כבר ברשימה — הכמות עודכנה ל'+(merged?(' ×'+merged):'ללא כמות'));}
-  else{l.items.push({id:uid(),n:name,q:qty||'',c:resolveCat(name),e:emojiOf(name),done:false,ts:Date.now()});
+  else{l.items.push({id:uid(),n:name,q:qty||(window.weighDefQ?weighDefQ(name):''),c:resolveCat(name),e:emojiOf(name),done:false,ts:Date.now()});
     state.stats[name]=(state.stats[name]||0)+1;flash('✅ '+name+' נוסף');}
   save();render();
 }
@@ -409,8 +409,10 @@ function renderList(){
 }
 /* כמות: "2", "1.5 קג", "3 חבילות" — אפשר לשנות ב־/+ או בלחיצה על המספר */
 function qtyParts(q){const m=String(q||'').trim().match(/^(\d+(?:\.\d+)?)\s*(.*)$/);return m?{n:parseFloat(m[1]),u:m[2].trim()}:null;}
+/* "יחידה אחת" נשמרת בלי כמות, חוץ ממוצר שנמכר לפי קילו — שם בלי כמות = 1 ק״ג, אז שומרים "1" */
+function unit1(name){return window.weighDefQ&&weighDefQ(name)?'1':'';}
 function stepQty(q,d){
-  const p=qtyParts(q)||{n:1,u:''};const step=(p.n%1||(p.u&&p.n<1))?0.5:1;
+  const p=qtyParts(q)||{n:1,u:''};const step=(p.n%1||(p.u&&p.n<1)||/^(ק"?ג|ק״ג|קילו)$/.test(p.u))?0.5:1;
   let n=Math.round((p.n+d*step)*100)/100;
   if(n<step)n=p.u?step:1;
   return (!p.u&&n===1)?'':(n+(p.u?' '+p.u:''));
