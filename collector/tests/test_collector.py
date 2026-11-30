@@ -225,6 +225,14 @@ def test_compare_by_weight(built):
     assert one["kg"] == 0.5 and one["matches"][0]["cost"] == 3.45
     assert api.per_kg(3.5, 1, "100 גרם", 1) == 35 and api.per_kg(10, 500, "גרם", 0) == 20 and api.per_kg(7.1, 1, "ליטר", 0) is None
     assert api.kg_cost(10, 1.2, 20, 0, None)[3] == 3  # 1.2 ק"ג מאריזות של חצי ק"ג ← 3 אריזות
+    # יחיד/רבים: "עגבנייה" מוצא את "עגבניות" הטריות
+    sg = c.get("/prices", params={"store": "7290027600007:202", "items": "עגבנייה*1k"}).json()["items"][0]["matches"]
+    assert sg and sg[0]["per_kg"] == 6.9 and sg[0]["cost"] == 6.9
+    # בלי חמוצים / מרוסק כשמבקשים ירק טרי; פרי/ירק בלי נתון משקל ← המחיר לק"ג (הערכה)
+    assert api.PROCESSED.search("מלפפון במלח 13-17 בית השיטה") and api.PROCESSED.search("עגבניות מרוסקות יכין") and not api.PROCESSED.search("מלפפון")
+    assert api.assumed_per_kg("מלפפון", 7.9, None, None) == (7.9, True)
+    assert api.assumed_per_kg("עגבניות שרי 250 גרם", 6.9, None, None) == (None, False)
+    assert api.assumed_per_kg("מלפפון", 7.9, 7.9, 1) == (7.9, False)
 
 
 def test_api_stores_prices_cities(built):
@@ -236,6 +244,12 @@ def test_api_stores_prices_cities(built):
     assert c.get("/cities", params={"q": "בני"}).json()[0]["stores"] == 2
     p = c.get("/prices", params={"store": "7290027600007:202", "items": "7290000066318"}).json()
     assert p["items"][0]["matches"][0]["price"] == 5.9
+    # מוצר מדויק שלא נמכר בסניף הזה → ההתאמה הקרובה לפי השם, מסומנת "דומה"
+    name = p["items"][0]["matches"][0]["name"]
+    sim = c.get("/prices", params={"store": "7290027600007:202", "items": name + "#7290000000999"}).json()["items"][0]["matches"]
+    assert sim and sim[0]["similar"] is True
+    exact = c.get("/prices", params={"store": "7290027600007:202", "items": name + "#7290000066318"}).json()["items"][0]["matches"]
+    assert exact[0]["code"] == "7290000066318" and "similar" not in exact[0]
     assert c.get("/compare", params={"items": "חלב"}).status_code == 400
 
 
