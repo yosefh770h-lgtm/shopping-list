@@ -2887,3 +2887,16 @@ body.dark .rt94p.deal{background:#3a2a14;color:#ffbf73}
 body.dark #v8SheetBody button.rt94st.on{background:#1d3a26!important}
 /* בטלפון: הכפתורים הצפים (ימי, נגישות) יושבים בפינות התחתונות — הפס משאיר להם מקום */
 @media (max-width:700px){#paneList button.rt94{padding-inline:62px;min-height:64px}.rt94b{min-width:96px}}
+/* ⚠️ מוצר שהעביר את הקנייה מעל התקציב — הודעה עדינה מעל הפס */
+.rt94w{position:relative;margin:12px 0 0;padding:12px 14px 10px;border:1px solid #f0c9a0;border-radius:16px;background:#fff8ef;color:var(--text);font-size:14px;line-height:1.45}
+body.dark .rt94w{background:#2a2114;border-color:#6b4f2a}
+.rt94w>b{display:block;padding-inline-end:28px;color:#a14d00}
+body.dark .rt94w>b{color:#ffbf73}
+.rt94w p{margin:6px 0 0}
+.rt94wb{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.rt94wb button{font:inherit;font-size:13px;border-radius:10px;padding:8px 12px;cursor:pointer;min-height:40px}
+.rt94wb button.rt94sw{background:#2e7d32;color:#fff;border:1px solid #2e7d32;font-weight:600}
+body.dark .rt94wb button.rt94sw{background:#3f9d4a;border-color:#3f9d4a}
+.rt94wb .sec{background:var(--panel);color:var(--text);border:1px solid var(--line)}
+.rt94wx{position:absolute;top:6px;inset-inline-end:6px;width:32px;height:32px;border:none;border-radius:50%;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
+.rt94wx:focus-visible,.rt94wb button:focus-visible{outline:3px solid #2e7d32;outline-offset:2px}
