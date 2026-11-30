@@ -42,11 +42,12 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
   /* sb (חיבור ל-Supabase) מוגדר ב-js/006.js עם let — הוא לא נמצא על window, אז ניגשים אליו בשם */
   function SB(){try{return typeof sb!=='undefined'&&sb?sb:null;}catch(e){return null;}}
   function say(he,en){try{if(window.flash)flash(window.T?T(he,en):he);}catch(e){}}
-  function cloud(r,fresh){var id=r._id,dead=false,stream=null,ctx=null,chunks=[],rate=16000,heard=false,quiet=0,total=0,floor=1,blocks=0,ended=false;
+  function cloud(r,fresh){var id=r._id,dead=false,stream=null,ctx=null,chunks=[],rate=16000,heard=false,quiet=0,total=0,floor=1,blocks=0,ended=false,peak=0;
     var c=r._c={done:function(){if(!dead&&!ended)finish();},kill:function(){dead=true;cleanup();}};
     function live(){return !dead&&cur===r&&r._id===id;}
     function cleanup(){try{stream&&stream.getTracks().forEach(function(t){t.stop();});}catch(e){}try{ctx&&ctx.close();}catch(e){}stream=ctx=null;}
-    function fail(code){cleanup();if(!live())return;cur=null;fire(r,'error',{error:code});fire(r,'end',{});}
+    /* גם תקלה בהקלטה דרך האתר נרשמת ביומן (בלי 'לא דיברו') — אחרת לא נדע למה זה לא עבד */
+    function fail(code,why){cleanup();if(!live())return;if(code!=='no-speech'||why)diag('דרך האתר: '+code+(why?' · '+String(why).slice(0,200):''),Date.now()-r._t0);cur=null;fire(r,'error',{error:code});fire(r,'end',{});}
     if(fresh){fire(r,'start',{});fire(r,'audiostart',{});}
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!(window.AudioContext||window.webkitAudioContext)){setTimeout(function(){fail('service-not-allowed');},0);return;}
     if(!SB()||typeof authUser==='undefined'||!authUser){say('🎤 כדי להקליט בטלפון הזה צריך להתחבר לחשבון','🎤 Please sign in to use voice on this phone');setTimeout(function(){fail('network');},0);return;}
@@ -56,12 +57,12 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
       ctx=new (window.AudioContext||window.webkitAudioContext)();var src=ctx.createMediaStreamSource(s),pr=ctx.createScriptProcessor(4096,1,1),sec=4096/ctx.sampleRate,step=ctx.sampleRate/rate;
       pr.onaudioprocess=function(ev){if(!live()||ended)return;var d=ev.inputBuffer.getChannelData(0),n=Math.floor(d.length/step),o=new Float32Array(n),sum=0,i;
         for(i=0;i<d.length;i++)sum+=d[i]*d[i];for(i=0;i<n;i++)o[i]=d[Math.floor(i*step)];chunks.push(o);
-        var rms=Math.sqrt(sum/d.length);blocks++;if(blocks<=4)floor=Math.min(floor,rms);var thr=Math.max(0.012,floor*3);
+        var rms=Math.sqrt(sum/d.length);peak=Math.max(peak,rms);blocks++;if(blocks<=4)floor=Math.min(floor,rms);var thr=Math.max(0.012,floor*3);
         total+=sec;if(rms>thr){heard=true;quiet=0;}else quiet+=sec;
         /* נעצרים: 2.5 שניות שקט אחרי דיבור, 7 שניות בלי דיבור בכלל, או חצי דקה */
-        if(heard&&quiet>2.5||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech');}};
+        if(heard&&quiet>2.5||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות · עוצמה מרבית '+peak.toFixed(4)+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
       src.connect(pr);pr.connect(ctx.destination);
-    }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture');});
+    }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message));});
     function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard){fail('no-speech');return;}
       var len=0;pcm.forEach(function(a){len+=a.length;});var buf=new DataView(new ArrayBuffer(44+len*2)),p=44;
       function w(o,str){for(var i=0;i<str.length;i++)buf.setUint8(o+i,str.charCodeAt(i));}
@@ -76,7 +77,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
           if(d&&(d.limited||d.disabled||d.banned))say(d.text||'🎤 ההקלטה לא זמינה כרגע','🎤 Voice is not available right now');
           else if(d&&d.transcript==='')return fail('no-speech');
           else say('🎤 לא הצלחתי לפענח את ההקלטה — נסו שוב','🎤 Could not transcribe — try again');
-          fail('network');},function(){fail('network');});};
+          fail('network','פענוח: '+(d?(d.error||'')+' '+(d.detail||d.reason||d.text||''):'')+(res&&res.error?' '+(res.error.message||res.error):''));},function(e){fail('network','פענוח: '+(e&&e.message||e));});};
       fr.readAsDataURL(new Blob([buf.buffer],{type:'audio/wav'}));}
   }
   try{window.SpeechRecognition=SR;window.webkitSpeechRecognition=SR;}catch(e){}})();

@@ -209,7 +209,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const out: Record<string, unknown> = {
       version: 2, enabled: !!cfg.enabled, audience: cfg.audience === "all" ? "all" : "admin", provider: prov,
       hasGeminiKey: geminiKeys().length > 0, geminiKeys: geminiKeys().length, hasClaudeKey: !!Deno.env.get("ANTHROPIC_API_KEY"),
-      geminiModel: String(cfg.geminiModel || "gemini-2.5-flash"),
+      geminiModel: String(cfg.geminiModel || GEMINI_DEFAULT),
     };
     if (prov === "gemini" && out.hasGeminiKey) {
       const t = await geminiCall(geminiKeys()[0], String(out.geminiModel), "ענה במילה אחת.", [{ role: "user", parts: [{ text: "שלום" }] }], false);
@@ -265,7 +265,7 @@ Deno.serve(withOriginCheck(async (req) => {
     if (!gKey) return json({ disabled: true, reason: "no_key" });
     const en = /^en/i.test(String(body.transcribe.lang || ""));
     const mime = "audio/wav", data = audio.slice(audio.indexOf(",") + 1);
-    const r = await geminiFetch(gKey, "gemini-2.5-flash", {
+    const r = await geminiFetch(gKey, GEMINI_DEFAULT, {
       contents: [{ role: "user", parts: [
         { text: (en ? "Transcribe this short recording of someone saying grocery items, in English. "
           : "תמללי את ההקלטה הקצרה הזאת בעברית, בדיוק כפי שנאמרה (בדרך כלל רשימת מוצרים לקנייה). ")
@@ -285,7 +285,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const prompt = `סווגי כל מוצר לאחת מהקטגוריות האלה בלבד: ${cats.join(" | ")}.\nהחזירי JSON בלבד במבנה {"items":[{"name":"שם המוצר בדיוק כמו שקיבלת","category":"אחת מהקטגוריות"}]}. אם לא בטוחה — "אחר".`;
     try {
       const raw = provider === "gemini"
-        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash", prompt, [], items.join("\n"))
+        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT, prompt, [], items.join("\n"))
         : await visionClaude(apiKey, ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5", prompt, [], items.join("\n"), isAdmin ? 8000 : USER_MAX_TOKENS);
       const m = raw.match(/\{[\s\S]*\}/);
       const parsed = m ? JSON.parse(m[0]) : null;
@@ -313,7 +313,7 @@ Deno.serve(withOriginCheck(async (req) => {
         return json({ receipt: rc });
       }
       const raw = provider === "gemini"
-        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash", prompt, imgs, txt)
+        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT, prompt, imgs, txt)
         : await visionClaude(apiKey, ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5", prompt, imgs, txt);
       const m = raw.match(/\{[\s\S]*\}/);
       const parsed = m ? JSON.parse(m[0]) : null;
@@ -335,7 +335,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const where = String(nb.where || "").slice(0, 160), kind = String(nb.kind || "סופרמרקטים וחנויות מכולת").slice(0, 60);
     if (!where.trim()) return json({ error: "no_input" }, 400);
     if (provider !== "gemini") return json({ text: "", web: false });
-    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash";
+    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT;
     const r = await geminiFetch(apiKey, gm, {
       contents: [{ role: "user", parts: [{ text: `חפשי בגוגל ${kind} הכי קרובים ל: ${where}. כתבי בעברית רשימה של עד 8 מקומות, מהקרוב לרחוק: שם — כתובת — מרחק משוער — שעות פתיחה אם ידוע — טלפון אם ידוע. אל תמציאי מקומות או כתובות; אם לא בטוחה — אל תכללי.` }] }],
       tools: [{ google_search: {} }],
@@ -351,7 +351,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const wq = String(body.webprices.query || "").slice(0, 120), city = String(body.webprices.city || "").slice(0, 40);
     if (!wq.trim()) return json({ error: "no_input" }, 400);
     if (provider !== "gemini") return json({ text: "", web: false });
-    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash";
+    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT;
     const r = await geminiFetch(apiKey, gm, {
       contents: [{ role: "user", parts: [{ text: `חפשי ברשת מחירים עדכניים בישראל של: ${wq}${city ? ` (באזור ${city})` : ""} ברשתות סופרמרקט (שופרסל, רמי לוי, ויקטורי, יוחננוף, אושר עד, יינות ביתן, חצי חינם, קרפור ועוד) ובאתרי השוואת מחירים. כתבי בעברית רשימה קצרה: רשת — מחיר — מקור, מהזול ליקר, ומשפט אחד מה הכי משתלם. אם לא מצאת מחיר אמין — אמרי זאת. אל תמציאי מחירים.` }] }],
       tools: [{ google_search: {} }],
@@ -389,7 +389,7 @@ Deno.serve(withOriginCheck(async (req) => {
 
   const instructions = String(cfg.instructions || "").slice(0, 6000);
   if (provider === "gemini") {
-    const gModel = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash";
+    const gModel = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT;
     return await askGemini(apiKey, gModel, isAdmin, systemFor(isAdmin, String(cfg.siteGuide || "")) + "\n- (בחיבור הזה אין חיפוש ברשת — עני מהידע שלך, ואם אינך בטוחה, אמרי זאת.)" + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), turns, context);
   }
 
@@ -485,7 +485,10 @@ const GEMINI_TOOLS = [{
 
 type GPart = { text?: string; functionCall?: { name: string; args?: Record<string, unknown> }; functionResponse?: unknown; thought?: boolean };
 // מודלים חלופיים — אם גוגל הפסיקה מודל, מנסים את הבא בתור
-const GEMINI_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-lite-latest"];
+// נובמבר 2026: גוגל סגרה את gemini-2.0 / 2.5 למפתחות חדשים (404 "no longer available to new users") — ומכאן כל הבינה המלאכותית נפלה.
+// לכן ברירת המחדל היא הכינוי "latest" (גוגל מעבירה אותו לבד לדגם הנוכחי), ואחריו הדגמים שגוגל עצמה המליצה עליהם בהודעת השגיאה
+const GEMINI_DEFAULT = "gemini-flash-latest";
+const GEMINI_FALLBACKS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"];
 // שליחה לגוגל עם גיבוי: אם המודל עמוס (503), נכשל (5xx), במכסה (429) או לא קיים (404) — עוברים למודל הבא.
 // אחרי שכל המודלים עמוסים — מחכים רגע ומנסים סיבוב נוסף. שגיאת מפתח/הרשאה — עוצרים מיד.
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -944,7 +947,7 @@ async function readReceipt(provider: string, apiKey: string, cfg: Record<string,
   const deadline = Date.now() + RECEIPT_DEADLINE_MS;
   const okName = (x: unknown) => /^[a-z0-9.\-]{3,60}$/.test(String(x || "")) ? String(x) : "";
   // Gemini: קודם המודל החזק (Pro), ואם הוא לא זמין/במכסה — המודל שנבחר בבק אופיס ושאר המודלים. אפשר לקבוע אחר ב-site_config.ai.receiptModel
-  const strong = okName(cfg.receiptModel) || "gemini-2.5-pro", flash = okName(cfg.geminiModel) || "gemini-2.5-flash";
+  const strong = okName(cfg.receiptModel) || "gemini-pro-latest", flash = okName(cfg.geminiModel) || GEMINI_DEFAULT;
   const claudeModel = ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5";
   const ask = async (prompt: string, schema?: Record<string, unknown>) => provider === "gemini"
     ? await receiptGemini(apiKey, strong, flash, prompt, imgs, txt, deadline, schema)
