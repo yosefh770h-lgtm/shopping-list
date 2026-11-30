@@ -1742,6 +1742,9 @@ await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר �
         m[2] = m[3];
         if (m[2]) return { q: n, qty: 1, kg: +m[2], matches: [{ code: '9', name: n + ' במשקל', price: 6.9, cost: Math.round(+m[2] * 6.9 * 100) / 100, regular: 0 }] };
         return P[n] ? { q: n, qty: 1, matches: [{ code: '1', name: n + ' תנובה', price: P[n], cost: P[n], regular: P[n], deal: n === 'ביצים' ? { text: '2 ב-22' } : null }].concat(n === 'ביצים' ? [{ code: '7', name: 'ביצים L חופש', price: 9.9, cost: 9.9, regular: 9.9 }] : []) } : { q: n, qty: 1, matches: [] }; }) }); }
+    if (p === '/compare') { const SH = { 'חלב': 5.5, 'לחם': 7.9, 'ביצים': 13 }; const items = (u.searchParams.get('items') || '').split('|');
+      const lines = items.map((it) => { const n = it.replace(/[#*].*$/, ''); return n === 'עגבניות' ? { q: n, qty: 1, found: true, code: '8', name: 'עגבניות', price: 7.5, cost: 7.5, kg: 1 } : SH[n] ? { q: n, qty: 1, found: true, code: '3', name: n + ' שופרסל', price: SH[n], cost: SH[n] } : { q: n, qty: 1, found: false }; });
+      return json({ items: [], missing: [], stores: [{ store: '2:2', chain: 'SHUFERSAL', chain_name: 'שופרסל', name: 'דיל', city: 'בני ברק', total: 0, found: 0, lines }] }); }
     return json({ items: [], missing: [], stores: [] }); };
   const { ctx, page, errors } = await newPage({ priceApi, scale: process.env.SHOTS ? 2 : 1 });
   const shot = async (name, bottom, dark) => { if (!process.env.SHOTS) return; await page.evaluate(([b, d]) => { document.body.classList.toggle('dark', !!d); const p = document.querySelector('#paneList'); p.scrollTop = b ? p.scrollHeight : 0; }, [bottom, dark]); await page.waitForTimeout(3000); await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }); await page.evaluate(() => document.body.classList.remove('dark')); };
@@ -1753,7 +1756,8 @@ await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר �
   if (process.env.SHOTS) { await page.evaluate(() => { const b = document.querySelector('#paneList [data-rt94]'); b.style.outline = '3px solid #f9a825'; b.style.outlineOffset = '3px'; }); await shot('1-הכפתור-בראש-הרשימה'); await page.evaluate(() => { document.querySelector('#paneList [data-rt94]').style.outline = ''; }); }
   await page.click('#paneList [data-rt94]'); await page.waitForSelector('#rtFind');
   await page.click('#rtFind'); await page.waitForSelector('[data-rtst="1:1"]');
-  await page.click('[data-rtst="1:1"]'); await page.fill('#rtBud', '30');
+  await page.click('[data-rtst="1:1"]'); await page.click('[data-rtx="2:2"]'); await page.fill('#rtBud', '30');
+  assert(/שופרסל/.test(await page.locator('#rtMore').innerText()), 'סופר להשוואה לא נוסף');
   if (process.env.SHOTS) { await page.waitForTimeout(3000); await page.screenshot({ path: process.env.SHOTS + '/2-בוחרים-סופר-ותקציב.png' }); }
   await page.click('#rtSave');
   await page.waitForFunction(() => /15\.10/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
@@ -1783,6 +1787,20 @@ await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר �
   await page.click('#rt94w [data-rt94w="swap"]');
   await page.waitForFunction(() => /31\.90/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
   assert(!(await page.locator('#rt94w').count()) && asked.some((x) => /ביצים#7/.test(x)), 'ההחלפה לא עבדה');
+  // 🏪 לחלק בין סופרים: חלב זול יותר בשופרסל → מעבירים; "הכי זול לכל מוצר" מעביר גם את הלחם; "הכול ב..." מחזיר
+  await page.waitForSelector('#paneList [data-rt94mv="חלב|2:2"]');
+  assert(/שופרסל.*5\.50/.test(await page.locator('#paneList [data-rt94mv="חלב|2:2"]').innerText()), 'אין הצעה לחלב בשופרסל');
+  assert(!(await page.locator('#paneList [data-rt94mv^="עגבניות|"]').count()), 'עגבניות יקרות יותר בשופרסל — בלי הצעה');
+  await page.click('#paneList [data-rt94mv="חלב|2:2"]');
+  await page.waitForFunction(() => /31\.20/.test(document.querySelector('#rt94').textContent));
+  assert(await page.locator('#paneList .rt94p.away').count() === 1 && await page.locator('#paneList [data-rt94mv="חלב|"]').count() === 1, 'החלב לא סומן כשופרסל');
+  assert(/חוסכים.*1\.00/.test(await page.locator('#rt94a [data-rt94a="best"]').innerText()), 'כפתור הכי זול');
+  await shot('6-מחלקים-בין-סופרים', true);
+  await page.click('#rt94a [data-rt94a="best"]');
+  await page.waitForFunction(() => /30\.20/.test(document.querySelector('#rt94').textContent));
+  assert(/רמי לוי.*16\.80.*שופרסל.*13\.40|שופרסל.*13\.40.*רמי לוי.*16\.80/.test(await page.locator('#rt94').innerText()), 'פירוט לפי סופר: ' + await page.locator('#rt94').innerText());
+  await page.click('#rt94a [data-rt94a="home"]');
+  await page.waitForFunction(() => /31\.90/.test(document.querySelector('#rt94').textContent));
   // כיבוי — הכל נעלם
   await page.click('#rt94'); await page.waitForSelector('#rtOn');
   await page.uncheck('#rtOn'); await page.click('#rtSave');
