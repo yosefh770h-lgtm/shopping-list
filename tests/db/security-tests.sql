@@ -1707,10 +1707,7 @@ select tst.err($$insert into public.email_campaigns(subject, status) values ('x'
 select tst.ok((select count(*) from public.email_unsubs() where email = 'a@x.com' and unsub_how = 'site') = 1, '📧 the owner sees who unsubscribed and how');
 reset role;
 select tst.ok(not exists (select 1 from public.email_pick((select id from public.email_campaigns limit 1), 100) where email in ('a@x.com', 'unconf@x.com')), '📧 unsubscribed and unconfirmed users get no email');
-select tst.ok((select count(*) from public.email_pick((select id from public.email_campaigns limit 1), 100) where email = 'b@x.com') = 0, '📧 a user who never consented gets no email (סעיף 30א)');
-insert into public.email_subs(user_id, weekly, status, consent_at, consent_how) select id, true, 'ok', now(), 'site' from auth.users where email in ('b@x.com', 'c@x.com', 'd@x.com')
-  on conflict (user_id) do update set weekly = true, status = 'ok', consent_at = now(), consent_how = 'site';
-select tst.ok((select count(*) from public.email_pick((select id from public.email_campaigns limit 1), 100) where email = 'b@x.com') = 1, '📧 a confirmed user who consented gets the email');
+select tst.ok((select count(*) from public.email_pick((select id from public.email_campaigns limit 1), 100) where email = 'b@x.com') = 1, '📧 a confirmed user gets the email');
 insert into public.email_sends(campaign_id, user_id, email, status) select id, '00000000-0000-0000-0000-00000000000b', 'b@x.com', 'sent' from public.email_campaigns limit 1;
 select tst.ok((select count(*) from public.email_pick((select id from public.email_campaigns limit 1), 100) where email = 'b@x.com') = 0, '📧 nobody gets the same email twice');
 insert into public.email_campaigns(subject) values ('שני');

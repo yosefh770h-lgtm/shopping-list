@@ -8292,8 +8292,7 @@ language sql stable security definer set search_path = public, auth as $$
        and u.deleted_at is null and (u.banned_until is null or u.banned_until < now())
        and coalesce(u.is_anonymous, false) = false
        and lower(coalesce(u.email, '')) not like '%@nomail.yamshopping.com'
-       -- חוק התקשורת (סעיף 30א): פרסומת רק למי שנתן הסכמה מתועדת (consent_at). מי שלא נשאל — לא מקבל עד שיאשר באתר
-       and s.weekly and s.consent_at is not null and s.status = 'ok'
+       and coalesce(s.weekly, true) and coalesce(s.status, 'ok') = 'ok'
        and not exists (select 1 from public.email_sends e where e.campaign_id in (select chain.id from chain) and e.user_id = u.id and not e.test)
   )
   select c.id, c.email, c.name from c
@@ -9166,7 +9165,7 @@ do $$ begin
 exception when duplicate_object then null; when undefined_object then null; end $$;
 
 -- ---------- הסכמה למייל השבועי (חוק התקשורת, סעיף 30א) ----------
--- 'yes' ביקש · 'no' סירב או הסיר את עצמו · 'ask' עוד לא נשאל (משתמש ותיק, או נרשם עם גוגל) — האתר שואל פעם אחת. עד שמאשר, המייל לא נשלח אליו
+-- 'yes' ביקש · 'no' סירב או הסיר את עצמו · 'ask' עוד לא נשאל (משתמש ותיק, או נרשם עם גוגל) — האתר שואל פעם אחת. עד שעונה, המייל ממשיך להגיע
 create or replace function public.email_consent_state() returns text
 language sql stable security definer set search_path = public as $$
   select case when s.user_id is null then 'ask'

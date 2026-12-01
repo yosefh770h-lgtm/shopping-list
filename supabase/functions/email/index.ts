@@ -278,7 +278,7 @@ ${it.text ? `<div style="${txt}">${para(it.text)}</div>` : ""}${more}
 ${["list", "prices", "stores"].map((g) => `<td width="33%" align="center" valign="top" style="width:33%;padding:0 4px"><a href="${go(g)}" style="display:block;background:#ffffff;border:1px solid ${LINE};border-radius:10px;padding:12px 4px;font-family:${FONT};font-size:13px;font-weight:700;color:${NAVY};text-decoration:none"><span style="font-size:20px;line-height:28px">${QUICK[g].icon}</span><br>${QUICK[g].label}</a></td>`).join("")}
 </tr></table></td></tr>`;
   const why = app ? "הודעה זו נשלחה אליך מפני שביקשת לקבל עדכון על גרסאות חדשות של האפליקציה לאנדרואיד."
-    : "הודעה זו נשלחה אליך מפני שביקשת לקבל עדכונים מרשימת קניות. אנו שולחים עדכון אחד בשבוע לכל היותר.";
+    : "הודעה זו נשלחה אליך מפני שנרשמת לאתר רשימת קניות. אנו שולחים עדכון אחד בשבוע לכל היותר.";
   const unsubLabel = app ? "הפסקת המעקב אחרי עדכוני האפליקציה" : "להסרה מרשימת התפוצה לחצו כאן";
   const html = `<!doctype html>
 <html lang="he" dir="rtl" xmlns="http://www.w3.org/1999/xhtml">
