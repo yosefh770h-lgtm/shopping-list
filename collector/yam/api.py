@@ -495,25 +495,33 @@ def fresh_candidates(c, q, k=16, stores=None):
     return weighted_first(c, ranked[:k]) or weighted_first(c, candidates(c, q, k=k, stores=stores))
 
 
+SIZE_WORDS = {"גדול": "l", "גדולות": "l", "לארג": "l", "בינוני": "m", "בינוניות": "m", "מדיום": "m", "קטן": "s", "קטנות": "s", "ענק": "xl"}
+
+
 def _marks(name):
-    """המילים בשם המוצר, ובנפרד מה שמבדיל בין גרסאות של אותו מוצר: מספרים (30, 18, 500) ומידות (L, M, XL)."""
-    words = set(re.findall(r"\w+", norm(name).lower()))
+    """המילים בשם המוצר, ובנפרד מה שמבדיל בין גרסאות של אותו מוצר: מספרים (30, 18, 500) ומידות (L, M, XL — וגם "גדול", "בינוני")."""
+    words = {SIZE_WORDS.get(w, w) for w in re.findall(r"\w+", norm(name).lower())}
     return words, {w for w in words if w.isdigit() or re.fullmatch(r"x{0,2}[sml]", w)}
 
 
 def closest_to(c, code, q, stores, pool=None, k=12):
     """המוצר המדויק שנבחר לא נמכר בסניף — מה הכי דומה *לו*, לא לשם ברשימה.
-    "ביצים L 30" ← קודם תבנית של 30 במידה L, ולא "ביצים M 18" רק כי היא הכי נפוצה.
-    מחפשים לפי השם של המוצר שנבחר וגם לפי השם ברשימה, ומדרגים: אותה כמות באריזה, אותם מספרים ומידה, כמה שיותר מילים משותפות."""
+    "תבנית 30 L" ← קודם תבנית של 30 במידה L ("ביצים 30 יח' גדול"), ולא "ביצים M 18" רק כי היא הכי נפוצה.
+    לאותו מוצר (ביצים, ירקות) יש ברקוד אחר בכל רשת — לכן מחפשים רחב (השם שנבחר, השם ברשימה וכל מילה לבד),
+    ומדרגים: אותה כמות באריזה, אותם מספרים ומידה, כמה שיותר מילים משותפות. רק הצעה — הלקוח מחליט אם להחליף."""
     pool = pool or candidates
     ref = c.execute("select name, qty, unit from items where code = ? limit 1", (code,)).fetchone()
     found = pool(c, q, k=30, stores=stores)
     if not ref:
         return found[:k]
-    found = list(dict.fromkeys(candidates(c, ref["name"], k=30, stores=stores) + found))
+    for t in [ref["name"]] + _toks(q):
+        if not t.isdigit():
+            found += candidates(c, t, k=30, stores=stores)
+    found = list(dict.fromkeys(found))
     if not found:
         return []
     words, marks = _marks(ref["name"])
+    words |= _marks(q)[0]
     info = {r["code"]: r for r in c.execute(f"select code, name, qty, unit from items where code in ({','.join('?' * len(found))})", found)}
 
     def score(n_code):
@@ -572,6 +580,10 @@ def cost(price, qty, promo):
     if not promo or not promo.get("discounted_price"):
         return regular, regular, None
     n, dp = max(1, int(round(promo.get("min_qty") or 1))), promo["discounted_price"]
+    if n == 1:
+        dp = xmlparse.unit_deal_price(price, dp, promo.get("description"))
+        if not dp:
+            return regular, regular, None
     if n > 1 and dp < price * n:  # "3 ב-20"
         sets = int(qty // n)
         total = sets * dp + (qty - sets * n) * price

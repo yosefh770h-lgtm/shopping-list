@@ -31,26 +31,28 @@ async function refresh(){const c=cfg();if(!c.on||!c.store||!usable()||!member())
     const q=cityMode(c)?{city:c.store.city,items:ip,limit:CITY_MAX,online:0,exclude:srvHidden().join(',')}:more.length?{stores:more.map(x=>x.store).join(','),items:ip,limit:MORE_MAX}:null;
     const [d,cmp]=await Promise.all([priceApi('/prices',{store:c.store.store,items:ip}),q?priceApi('/compare',q).catch(()=>null):null]);
     if(sig!==sigOf())return;
-    const ks=keysOf(its),per={};let total=0,found=0;
+    const ks=keysOf(its),per={},sub={};let total=0,found=0;
     (d.items||[]).forEach((it,k)=>{const ms=it.matches||[],m=ms[0];if(!m||!ks[k])return;
+      /* המוצר המדויק שנבחר לא נמכר בסופר הזה ← לא מחליפים בלי שהמשתמש מאשר: רק מציעים את הכי דומה, והוא לא נכנס לסכום */
+      if(m.similar){sub[ks[k]]={code:m.code,name:m.name,cost:m.cost};return;}
       /* מוצר דומה וזול יותר באותו סניף (מתוך ההתאמות לאותו שם) — לפחות 10% ו-50 אגורות פחות */
       const alt=ms.slice(1).filter(x=>x.cost>0&&x.cost<=m.cost*0.9&&m.cost-x.cost>=0.5).sort((a,b)=>a.cost-b.cost)[0];
-      per[ks[k]]={cost:m.cost,name:m.name,deal:m.deal,kg:it.kg,est:!!m.per_kg_guess||!!(window.weighParam&&it.kg&&!/ק״ג|גרם|קג|ק"ג/.test((its.find(i=>norm(i.n)===ks[k])||{}).q||'')),alt:alt?{code:alt.code,name:alt.name,cost:alt.cost}:null,similar:!!m.similar};total+=m.cost;found++;});
+      per[ks[k]]={cost:m.cost,name:m.name,deal:m.deal,kg:it.kg,est:!!m.per_kg_guess||!!(window.weighParam&&it.kg&&!/ק״ג|גרם|קג|ק"ג/.test((its.find(i=>norm(i.n)===ks[k])||{}).q||'')),alt:alt?{code:alt.code,name:alt.name,cost:alt.cost}:null};total+=m.cost;found++;});
     /* המחירים בסופרים האחרים, לפי אותו סדר מוצרים */
     const oth={},sts=((cmp&&cmp.stores)||[]).filter(st=>st.store!==c.store.store);
     sts.forEach(st=>(st.lines||[]).forEach((l,k)=>{if(!l.found||!ks[k]||!(l.cost>0))return;
       (oth[ks[k]]=oth[ks[k]]||[]).push({store:st.store,chain_name:st.chain_name,name:l.name,cost:l.cost,deal:l.deal});}));
-    const prev=last;last={sig,total:0,found,n:ks.length,per,oth,eff:{},err:'',busy:false,store:c.store.store,cmpN:sts.length};split();
+    const prev=last;last={sig,total:0,found,n:ks.length,per,sub,oth,eff:{},err:'',busy:false,store:c.store.store,cmpN:sts.length};split();
     total=last.total;
     void found;checkBudget(prev,its);}
   catch(e){last={...last,err:e.message||'',busy:false};}
-  paint();}
+  paint();redrawPrices();}
 const later=()=>{clearTimeout(tmr);tmr=setTimeout(refresh,700);};
 /* איפה קונים כל מוצר: בסופר הראשי, או בסופר שהמשתמש העביר אליו. מחשב גם את הסכום, הפירוט לפי סופר, וכמה אפשר לחסוך */
 function split(){const c=cfg(),eff={},by={},opt={};let total=0,found=0;
   const main={store:c.store.store,chain_name:c.store.chain_name,name:c.store.name||''};
   curList().items.forEach(i=>{const k=norm(i.n);if(!k||eff[k])return;const m=last.per[k],os=last.oth[k]||[];
-    const opts=(m?[{...main,cost:m.cost,deal:m.deal,name:m.name,est:m.est,similar:m.similar}]:[]).concat(os.map(o=>({...o,est:m&&m.est})));
+    const opts=(m?[{...main,cost:m.cost,deal:m.deal,name:m.name,est:m.est}]:[]).concat(os.map(o=>({...o,est:m&&m.est})));
     if(!opts.length)return;opt[k]=opts;
     const want=c.where[k],pick=opts.find(o=>o.store===want)||opts[0];
     const low=opts.reduce((a,o)=>o.cost<a.cost?o:a,opts[0]);
@@ -93,11 +95,12 @@ function warnAct(a){const w=warn;warn=null;if(!w){paint();return;}
 /* 💬 ליד כל מוצר: "≈ ‏6.90 ₪" (משוער כשהמשקל לפי יחידות) */
 function tagItems(){const p=$r('#paneList');if(!p)return;const its=curList().items,cur=curr(),multi=hasCmp();
   p.querySelectorAll('.rt94p,.rt94mv').forEach(x=>x.remove());
-  its.forEach(i=>{const k=norm(i.n),v=last.eff[k];if(!v)return;const host=p.querySelector('[data-tgl="'+CSS.escape(i.id)+'"]');const bub=host&&host.closest('.bub,.it');if(!bub)return;
+  its.forEach(i=>{const k=norm(i.n),v=last.eff[k],sb=!v&&last.sub&&last.sub[k];if(!v&&!sb)return;const host=p.querySelector('[data-tgl="'+CSS.escape(i.id)+'"]');const bub=host&&host.closest('.bub,.it');if(!bub)return;
     const box=bub.querySelector('.bl2')||bub;
+    if(sb){box.insertAdjacentHTML('beforeend',subHtml(k,sb));return;}
     const tag=document.createElement('span');tag.className='rt94p'+(v.deal?' deal':'')+(v.main?'':' away');
-    tag.title=v.name+(v.similar?' · '+T('המוצר שבחרת לא נמכר שם — זה הכי דומה','Your exact product is not sold there; closest match'):'')+(v.deal?' · '+(v.deal.text||''):'');
-    tag.textContent=(v.est||v.similar?'≈ ':'')+fmtPrice(v.cost,cur)+(v.deal?' 🔥':'')+(multi&&!v.main?' · '+v.chain_name:'');box.appendChild(tag);
+    tag.title=v.name+(v.deal?' · '+(v.deal.text||''):'');
+    tag.textContent=(v.est?'≈ ':'')+fmtPrice(v.cost,cur)+(v.deal?' 🔥':'')+(multi&&!v.main?' · '+v.chain_name:'');box.appendChild(tag);
     /* זול יותר בסופר אחר → הצעה; מוצר שהועבר → אפשר להחזיר */
     const mv=v.low;
     if(mv){const b=document.createElement('button');b.type='button';b.className='rt94mv';b.dataset.rt94mv=k+'|'+mv.store;
@@ -186,13 +189,19 @@ async function openSettings(){if(!member()){signup();return;}const c=cfg();const
       flash(on?'🧾 '+T('מעכשיו רואים כמה עולה הרשימה','You will now see what your list costs'):T('כבוי','Off'));}};
 }
 window.openRunTotal=openSettings;
+/* ⚠️ המוצר המדויק שנבחר לא נמכר בסופר: "לא נמכר כאן" + הצעה למוצר הכי דומה (אותו גודל), שמוחלף רק בלחיצה */
+function subHtml(k,sb){return '<span class="rt94p miss">⚠️ '+T('מה שבחרת לא נמכר כאן','Your pick is not sold here')+'</span>'+
+  '<button type="button" class="rt94mv" data-rt94sub="'+esc(k)+'" title="'+esc(T('להחליף ל','Swap to ')+sb.name)+'">🔄 '+esc(sb.name)+' '+fmtPrice(sb.cost,curr())+'?</button>';}
+function takeSub(k){const sb=last.sub&&last.sub[k];if(!sb)return;
+  curList().items.forEach(i=>{if(norm(i.n)!==k)return;i.bc=sb.code;i.bn=String(sb.name||'').slice(0,80);i.bq=i.n;delete i.bimg;i.ts=Date.now();});
+  save();render();flash('🔄 '+T('הוחלף ל','Swapped to ')+sb.name);}
 /* 📋 לחיצה על הפס: כל המחירים של הרשימה בחלון אחד — בטלפון קטן קשה לראות את התגיות ליד כל מוצר.
    מה זול יותר בסופר אחר, להעביר / להחזיר, ומשם גם להגדרות */
 function pricesHtml(){const c=cfg(),cur=curr(),its=curList().items,seen=new Set();
   const rows=its.filter(i=>{const k=norm(i.n);if(!k||seen.has(k))return false;seen.add(k);return true;}).map(i=>{const k=norm(i.n),v=last.eff[k];
     const mv=v&&v.low?'<button type="button" class="rt94mv" data-rt94mv="'+esc(k+'|'+v.low.store)+'">💡 '+esc(v.low.chain_name)+' '+fmtPrice(v.low.cost,cur)+'</button>':v&&v.home?'<button type="button" class="rt94mv back" data-rt94mv="'+esc(k+'|')+'">↩️ '+esc(v.home.chain_name)+'</button>':'';
-    return '<div class="rt94r'+(i.done?' done':'')+'"><span class="rt94rn"><b>'+esc(i.n)+(i.q?' <small>'+esc(i.q)+'</small>':'')+'</b>'+(v?'<small>'+(v.similar?'⚠️ '+T('מה שבחרת לא נמכר כאן — במקומו: ','Your pick is not sold here — instead: '):'')+esc(v.name||'')+(v.deal?' · 🔥 '+esc(v.deal.text||''):'')+'</small>':'')+mv+'</span>'+
-      (v?'<span class="rt94rp'+(v.main?'':' away')+'"><b>'+(v.est||v.similar?'≈ ':'')+fmtPrice(v.cost,cur)+'</b>'+(hasCmp()?'<small>'+esc(v.chain_name||'')+'</small>':'')+'</span>':'<span class="rt94rp none"><small>'+T('אין מחיר','No price')+'</small></span>')+'</div>';}).join('');
+    return '<div class="rt94r'+(i.done?' done':'')+'"><span class="rt94rn"><b>'+esc(i.n)+(i.q?' <small>'+esc(i.q)+'</small>':'')+'</b>'+(v?'<small>'+esc(v.name||'')+(v.deal?' · 🔥 '+esc(v.deal.text||''):'')+'</small>':'')+mv+(!v&&last.sub&&last.sub[k]?subHtml(k,last.sub[k]):'')+'</span>'+
+      (v?'<span class="rt94rp'+(v.main?'':' away')+'"><b>'+(v.est?'≈ ':'')+fmtPrice(v.cost,cur)+'</b>'+(hasCmp()?'<small>'+esc(v.chain_name||'')+'</small>':'')+'</span>':'<span class="rt94rp none"><small>'+T('אין מחיר','No price')+'</small></span>')+'</div>';}).join('');
   return '<div class="wg93f" id="rt94sheet"><div class="rt94sum">🧾 '+T('בערך','About')+' <b>'+fmtPrice(last.total,cur)+'</b>'+(Number(c.budget)?' · '+T('תקציב ','budget ')+fmtPrice(Number(c.budget),cur):'')+'</div>'+
     actsHtml().replace(' id="rt94a"','')+'<div class="rt94rows">'+rows+'</div>'+
     '<p class="wg93note">'+T('המחיר הקובע הוא בקופה.','The checkout price is what counts.')+'</p><button type="button" class="wg93btn sec" data-rt94set="1">⚙️ '+T('סופר, השוואה ותקציב','Store, compare & budget')+'</button></div>';}
@@ -207,7 +216,8 @@ function offerBtn(){const p=$r('#paneList');const bb=p&&p.querySelector('.buybar
   const n=curList().items.length;if(n<1)return;
   bb.insertAdjacentHTML('beforeend','<button type="button" class="sec rt94o" data-rt94="1" title="'+T('לראות כמה עולה הרשימה בסופר שלי','See what the list costs at my store')+'">🧾 '+T('כמה זה עולה?','What does it cost?')+'</button>');}
 const _rl=renderList;renderList=function(){const r=_rl.apply(this,arguments);try{offerBtn();if(cfg().on){paint();later();}}catch(e){}return r;};
-document.addEventListener('click',e=>{const mv=e.target.closest('[data-rt94mv]');if(mv){e.preventDefault();const [k,st]=mv.dataset.rt94mv.split('|');moveTo(k,st);return;}
+document.addEventListener('click',e=>{const sw=e.target.closest('[data-rt94sub]');if(sw){e.preventDefault();takeSub(sw.dataset.rt94sub);return;}
+  const mv=e.target.closest('[data-rt94mv]');if(mv){e.preventDefault();const [k,st]=mv.dataset.rt94mv.split('|');moveTo(k,st);return;}
   const ac=e.target.closest('[data-rt94a]');if(ac){e.preventDefault();if(ac.dataset.rt94a==='best')cheapestAll();else allHome();return;}
   const w=e.target.closest('[data-rt94w]');if(w){e.preventDefault();warnAct(w.dataset.rt94w);return;}if(e.target.closest('#rt94')){e.preventDefault();openPrices();return;}if(e.target.closest('[data-rt94]')){e.preventDefault();openSettings();}});
 })();

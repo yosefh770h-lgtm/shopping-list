@@ -254,7 +254,8 @@ def test_api_stores_prices_cities(built):
 
 
 def test_prices_exact_pick_falls_back_to_same_size(built):
-    """נבחרה "ביצים L 30" שלא נמכרת בסניף ← הכי דומה *לה* (תבנית 30 במידה L), לא "ביצים M 18" שהשם שלה קצר יותר."""
+    """נבחרה "תבנית 30 L" (ברקוד של רשת אחת) שלא נמכרת בסניף ← ההצעה היא תבנית 30 "גדול" של הסניף,
+    לא "ביצים 18 בינוני" ולא 30 "בינוני" — ומסומנת similar (הלקוח מחליט אם להחליף)."""
     con, api = built
     from fastapi.testclient import TestClient
 
@@ -262,17 +263,27 @@ def test_prices_exact_pick_falls_back_to_same_size(built):
         cid, sid, items = xmlparse.parse_prices(xml.encode())
         db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
     add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
-<product><itemcode>7290000000300</itemcode><itemname>ביצים טריות L 30 יח'</itemname><itemprice>36.90</itemprice><quantity>30</quantity><unitqty>יחידה</unitqty></product>
+<product><itemcode>7290006680006</itemcode><itemname>תבנית 30 L ארוז</itemname><itemprice>36.35</itemprice><quantity>30</quantity><unitqty>יחידה</unitqty></product>
 </products></prices>""")
     add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
-<Item><ItemCode>7290000000181</ItemCode><ItemName>ביצים M 18</ItemName><ItemPrice>19.90</ItemPrice><Quantity>18</Quantity><UnitQty>יחידה</UnitQty></Item>
-<Item><ItemCode>7290000000301</ItemCode><ItemName>ביצים גודל L מארז 30 יחידות</ItemName><ItemPrice>38.50</ItemPrice><Quantity>30</Quantity><UnitQty>יחידה</UnitQty></Item>
+<Item><ItemCode>7290001201619</ItemCode><ItemName>תבנית ביצים 18 יח בינוני</ItemName><ItemPrice>19.90</ItemPrice><Quantity>18</Quantity><UnitQty>יחידה</UnitQty></Item>
+<Item><ItemCode>7290001201510</ItemCode><ItemName>ביצים 30 יח בינוני ל</ItemName><ItemPrice>33.40</ItemPrice><Quantity>30</Quantity><UnitQty>יחידה</UnitQty></Item>
+<Item><ItemCode>7290011778323</ItemCode><ItemName>ביצים 30 יח' גדול מן</ItemName><ItemPrice>35.90</ItemPrice><Quantity>30</Quantity><UnitQty>יחידה</UnitQty></Item>
 </Items></root>""")
     con.commit()
     c = TestClient(api.app)
-    m = c.get("/prices", params={"store": "7290027600007:202", "items": "ביצים#7290000000300"}).json()["items"][0]["matches"]
-    assert m[0]["code"] == "7290000000301" and m[0]["similar"] is True and m[0]["cost"] == 38.5
-    assert api._marks("ביצים M 18")[1] == {"m", "18"}
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "תבנית ביצים#7290006680006"}).json()["items"][0]["matches"]
+    assert m[0]["code"] == "7290011778323" and m[0]["similar"] is True and m[0]["cost"] == 35.9
+    assert api._marks("ביצים גדול 18")[1] == {"l", "18"}
+
+
+def test_absurd_deal_price_uses_description(built):
+    """שוק העיר: DiscountedPrice 0.07 ל"פלפל ירוק 6.9 מוגבל 6 ק\"ג" ← 6.90, לא 4 אגורות. בלי מחיר סביר בתיאור — בלי מבצע."""
+    _, api = built
+    t, reg, deal = api.cost(9.9, 0.6, {"discounted_price": 0.07, "min_qty": 1, "description": 'פלפל ירוק 6.9 מוגבל 6 ק"ג'})
+    assert (t, reg, deal["price"]) == (4.14, 5.94, 6.9)
+    assert api.cost(9.9, 1, {"discounted_price": 0.07, "min_qty": 1, "description": "מבצע"}) == (9.9, 9.9, None)
+    assert xmlparse.unit_deal_price(10, 7.5, "") == 7.5
 
 
 def test_rate_limit(built, monkeypatch):

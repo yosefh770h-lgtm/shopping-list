@@ -593,7 +593,7 @@ def _apply_deal(row, d):
             total = dp if dp < reg * n else (dp * n if dp < reg else None)
             if total:
                 text = f"{n} ב-{round(total, 2):g} · {desc}"
-        elif dp < reg:
+        elif (dp := xmlparse.unit_deal_price(reg, dp, desc)) and dp < reg:
             row["price"] = round(dp, 2)
     row.update(is_deal=True, deal_text=text[:120], regular_price=reg,
                valid_until=(d.get("ends") or "")[:10] or None)
