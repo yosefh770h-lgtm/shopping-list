@@ -62,7 +62,7 @@ export function parseJsonLd(html: string): Item[] {
   while ((m = re.exec(html))) { try { visit(JSON.parse(m[1].trim())); } catch { /* דילוג */ } }
   return out;
 }
-const MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-flash-lite-latest"];
+const MODELS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"]; // 2.0/2.5 נסגרו למפתחות חדשים (נובמבר 2026)
 async function parseWithAI(text: string): Promise<Item[]> {
   const keys = [Deno.env.get("GEMINI_API_KEY"), ...[2, 3, 4, 5].map((i) => Deno.env.get("GEMINI_API_KEY_" + i))].filter((k): k is string => !!k && k.length > 20); if (!keys.length) return [];
   for (const key of keys) {
