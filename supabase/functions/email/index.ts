@@ -220,7 +220,22 @@ export const QUICK: Record<string, { label: string; icon: string; path: string }
   prices: { label: "השוואת מחירים", icon: "🔎", path: "/?tab=prices" },
   stores: { label: "חנויות לידי", icon: "🏪", path: "/?tab=stores" },
   sal: { label: "הסל הזול בעיר", icon: "🧺", path: "/sal-zol-hashavua.html" },
+  apk: { label: "האפליקציה לאנדרואיד", icon: "📱", path: "/?apk" },
+  offapk: { label: "רשימת קניות אופליין", icon: "📴", path: "/?offapk" },
 };
+// הגרסאות של האפליקציות — מהאתר (download/app-version.json, download/offline-version.json), פעם אחת לכל ריצה
+export type Apps = { app?: string; off?: string };
+let appsCache: Promise<Apps> | null = null;
+export function appsInfo(): Promise<Apps> {
+  const ver = async (f: string) => {
+    try {
+      const r = await fetch(`${SITE}/download/${f}?t=${Date.now()}`, { signal: AbortSignal.timeout(8000), headers: { "Cache-Control": "no-cache" } });
+      const v = r.ok ? String((await r.json())?.version || "") : "";
+      return /^\d{1,3}(\.\d{1,3}){0,3}$/.test(v) ? v : undefined;
+    } catch { return undefined; }
+  };
+  return appsCache ||= Promise.all([ver("app-version.json"), ver("offline-version.json")]).then(([app, off]) => ({ app, off }));
+}
 export function quickLink(g: string) {
   const q = QUICK[g];
   if (!q) return "";
@@ -229,7 +244,7 @@ export function quickLink(g: string) {
   return u.toString();
 }
 // kind "app" = מייל על גרסה חדשה לאפליקציה (רק למי שביקש לעקוב): בלי הסל השבועי והקישורים, והסרה = הפסקת המעקב
-export type RenderOpts = { kind?: "weekly" | "app"; unf?: string };
+export type RenderOpts = { kind?: "weekly" | "app"; unf?: string; apps?: Apps };
 export function render(c: Campaign, token: string, name: string, when = new Date(), o: RenderOpts = {}) {
   const app = o.kind === "app";
   const items = cleanItems(c.items);
@@ -273,6 +288,18 @@ ${it.text ? `<div style="${txt}">${para(it.text)}</div>` : ""}${more}
 <div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054;padding:0 0 12px">אותם מוצרים בדיוק בכל החנויות, לפי מחיר המדף הרגיל. בוחרים עיר ורואים את החנויות הזולות.</div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td style="background:#1b7d65;border-radius:8px;mso-padding-alt:10px 20px"><a href="${go("sal")}" style="display:inline-block;padding:10px 20px;font-family:${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">לבדיקת הסל בעיר שלי</a></td></tr></table>
 </td></tr></table></td></tr>`;
+  // 📱 האפליקציות: באיזו גרסה הן, ושיש גם אפליקציה בלי אינטרנט בכלל
+  const av = o.apps || {};
+  const appRow = (g: string, title: string, ver: string | undefined, line: string, last = false) => `<tr><td valign="top" width="44" style="width:44px;padding:${last ? "14px 0 0" : "0"};font-size:26px;line-height:32px">${QUICK[g].icon}</td><td valign="top" style="text-align:right;padding:${last ? "14px 0 0" : "0"}">
+<div style="font-family:${FONT};font-size:15px;line-height:1.5;font-weight:700;color:#101828">${title}${ver ? ` <span style="display:inline-block;background:#e8eef6;color:${NAVY};border-radius:20px;padding:1px 9px;font-size:12px;font-weight:700">גרסה ${esc(ver)}</span>` : ""}</div>
+<div style="font-family:${FONT};font-size:14px;line-height:1.6;color:#344054">${line} <a href="${go(g)}" style="color:${NAVY};font-weight:700;text-decoration:none">להורדה &larr;</a></div></td></tr>`;
+  const apps = app ? "" : `<tr><td style="padding:0 0 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#ffffff;border:1px solid ${LINE};border-radius:12px"><tr><td style="padding:20px 22px">
+<div style="font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.3px;color:${MUTED};padding:0 0 10px">האפליקציות שלנו</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">
+${appRow("apk", "האפליקציה לאנדרואיד", av.app, "הרשימה, השוואת המחירים והתראות על מבצעים, ישר מהטלפון.")}
+${appRow("offapk", "רשימת קניות אופליין", av.off, "עובדת בלי אינטרנט בכלל, גם בטלפון כשר. מסתנכרנת עם הטלפון של המשפחה בבלוטות' או בקוד QR.", true)}
+</table></td></tr></table></td></tr>`;
   const quick = app ? "" : `<tr><td class="px" style="padding:6px 28px 4px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
 ${["list", "prices", "stores"].map((g) => `<td width="33%" align="center" valign="top" style="width:33%;padding:0 4px"><a href="${go(g)}" style="display:block;background:#ffffff;border:1px solid ${LINE};border-radius:10px;padding:12px 4px;font-family:${FONT};font-size:13px;font-weight:700;color:${NAVY};text-decoration:none"><span style="font-size:20px;line-height:28px">${QUICK[g].icon}</span><br>${QUICK[g].label}</a></td>`).join("")}
@@ -311,7 +338,7 @@ a{color:${NAVY}}
 ${c.intro ? `<div style="${txt}">${para(c.intro)}</div>` : ""}
 </td></tr>
 <tr><td class="px" style="background:#f6f8fb;border-top:1px solid ${LINE};padding:20px 28px 6px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${blocks}${sal}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${blocks}${sal}${apps}</table>
 </td></tr>
 <tr><td class="px" style="background:#ffffff;border-top:1px solid ${LINE};padding:24px 28px 26px;text-align:right">
 ${c.outro ? `<div style="${txt};padding:0 0 18px">${para(c.outro)}</div>` : ""}
@@ -335,6 +362,7 @@ ${why}<br>
   const text = [dateLine(when), "", name ? `שלום ${name.slice(0, 40)},` : "שלום רב,", c.intro || "",
     ...items.map((i, k) => [(items.length > 1 ? `${k + 1}. ` : "") + (i.title || ""), plain(i.text || "")].filter(Boolean).join("\n")),
     app ? undefined : `🧺 איפה הסל הכי זול השבוע בעיר שלך? ${quickLink("sal")}`,
+    app ? undefined : `📱 האפליקציה לאנדרואיד${av.app ? ` (גרסה ${av.app})` : ""}: ${quickLink("apk")}\n📴 רשימת קניות אופליין${av.off ? ` (גרסה ${av.off})` : ""}, בלי אינטרנט בכלל, גם בטלפון כשר: ${quickLink("offapk")}`,
     plain(c.outro || ""), `${c.cta || "לכניסה לאתר"}: ${app ? linkFor(c, 1) : SITE + "/?src=mail"}`, "בברכה,\nצוות רשימת קניות\nwww.yamshopping.com",
     "שאלות והערות: אפשר להשיב למייל זה או לכתוב ל-info@yamshopping.com", why,
     `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`,
@@ -355,8 +383,8 @@ async function resendBatch(key: string, mails: Record<string, unknown>[], idem: 
   if (!r.ok) throw new Error(`resend ${r.status}: ${String(d?.message || d?.name || "").slice(0, 200)}`);
   return (Array.isArray(d?.data) ? d.data : []) as { id: string }[];
 }
-function mailFor(cfg: Cfg, c: Campaign, s: { token: string; email: string; name: string }, test = false) {
-  const { html, text } = render(c, s.token, s.name);
+function mailFor(cfg: Cfg, c: Campaign, s: { token: string; email: string; name: string }, apps: Apps, test = false) {
+  const { html, text } = render(c, s.token, s.name, new Date(), { apps });
   return {
     from: `${cfg.from_name} <${cfg.from_email}>`, to: [s.email], reply_to: cfg.reply_to,
     subject: (test ? "[ניסיון] " : "") + adSubject(c.subject || "מה חדש ברשימת קניות"), html, text,
@@ -711,7 +739,7 @@ Deno.serve(async (req) => {
       const c = typeof b.preview === "object" ? b.preview as Campaign : (await admin.from("email_campaigns").select("*").eq("id", String(b.preview)).maybeSingle()).data;
       if (!c) return json({ error: "not_found" }, 404);
       const { data: pr } = await admin.from("profiles").select("name").eq("id", me.id).maybeSingle();
-      const r = render(c, "preview", String(pr?.name || ""));
+      const r = render(c, "preview", String(pr?.name || ""), new Date(), { apps: await appsInfo() });
       return json({ ok: true, subject: c.subject, html: r.html.replaceAll(`${FN_URL}?o=preview`, "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7") });
     }
     if (me && b.draft) {
@@ -730,7 +758,7 @@ Deno.serve(async (req) => {
       const { data: row, error } = await admin.from("email_sends").insert({ campaign_id: c.id, user_id: me.id, email: to, test: true, status: "queued" }).select("id,token").single();
       if (error) return json({ error: error.message }, 500);
       try {
-        const [r] = await resendBatch(KEY, [mailFor(cfg, c, { token: row.token, email: to, name: String(pr?.name || "") }, true)], "test-" + row.token);
+        const [r] = await resendBatch(KEY, [mailFor(cfg, c, { token: row.token, email: to, name: String(pr?.name || "") }, await appsInfo(), true)], "test-" + row.token);
         await admin.from("email_sends").update({ status: "sent", provider_id: r?.id || "" }).eq("id", row.id);
         return json({ ok: true, to });
       } catch (e) {
@@ -790,9 +818,10 @@ Deno.serve(async (req) => {
         const { data: ins, error: ie } = await admin.from("email_sends").insert(rows).select("id,token,user_id,email");
         if (ie) { notes.push("insert: " + ie.message); break; }
         if (!ins?.length) break;
+        const apps = await appsInfo();
         const names = new Map((who as { user_id: string; name: string }[]).map((w) => [w.user_id, w.name]));
         try {
-          const res = await resendBatch(KEY, ins.map((r: { token: string; email: string; user_id: string }) => mailFor(cfg, cur, { token: r.token, email: r.email, name: names.get(r.user_id) || "" })), "run-" + ins[0].token);
+          const res = await resendBatch(KEY, ins.map((r: { token: string; email: string; user_id: string }) => mailFor(cfg, cur, { token: r.token, email: r.email, name: names.get(r.user_id) || "" }, apps)), "run-" + ins[0].token);
           for (let i = 0; i < ins.length; i++) {
             await admin.from("email_sends").update({ status: res[i]?.id ? "sent" : "failed", provider_id: res[i]?.id || "", sent_at: new Date().toISOString(), error: res[i]?.id ? "" : "no id" }).eq("id", ins[i].id);
             if (res[i]?.id) sent++; else failed++;
