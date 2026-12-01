@@ -495,6 +495,47 @@ def fresh_candidates(c, q, k=16, stores=None):
     return weighted_first(c, ranked[:k]) or weighted_first(c, candidates(c, q, k=k, stores=stores))
 
 
+SIZE_WORDS = {"גדול": "l", "גדולות": "l", "לארג": "l", "בינוני": "m", "בינוניות": "m", "מדיום": "m", "קטן": "s", "קטנות": "s", "ענק": "xl"}
+
+
+def _marks(name):
+    """המילים בשם המוצר, ובנפרד מה שמבדיל בין גרסאות של אותו מוצר: מספרים (30, 18, 500) ומידות (L, M, XL — וגם "גדול", "בינוני")."""
+    words = {SIZE_WORDS.get(w, w) for w in re.findall(r"\w+", norm(name).lower())}
+    return words, {w for w in words if w.isdigit() or re.fullmatch(r"x{0,2}[sml]", w)}
+
+
+def closest_to(c, code, q, stores, pool=None, k=12):
+    """המוצר המדויק שנבחר לא נמכר בסניף — מה הכי דומה *לו*, לא לשם ברשימה.
+    "תבנית 30 L" ← קודם תבנית של 30 במידה L ("ביצים 30 יח' גדול"), ולא "ביצים M 18" רק כי היא הכי נפוצה.
+    לאותו מוצר (ביצים, ירקות) יש ברקוד אחר בכל רשת — לכן מחפשים רחב (השם שנבחר, השם ברשימה וכל מילה לבד),
+    ומדרגים: אותה כמות באריזה, אותם מספרים ומידה, כמה שיותר מילים משותפות. רק הצעה — הלקוח מחליט אם להחליף."""
+    pool = pool or candidates
+    ref = c.execute("select name, qty, unit from items where code = ? limit 1", (code,)).fetchone()
+    found = pool(c, q, k=30, stores=stores)
+    if not ref:
+        return found[:k]
+    for t in [ref["name"]] + _toks(q):
+        if not t.isdigit():
+            found += candidates(c, t, k=30, stores=stores)
+    found = list(dict.fromkeys(found))
+    if not found:
+        return []
+    words, marks = _marks(ref["name"])
+    words |= _marks(q)[0]
+    info = {r["code"]: r for r in c.execute(f"select code, name, qty, unit from items where code in ({','.join('?' * len(found))})", found)}
+
+    def score(n_code):
+        n, cd = n_code
+        r = info.get(cd)
+        if not r:
+            return (-99, n)
+        w, m = _marks(r["name"])
+        same_pack = bool(ref["qty"]) and r["qty"] == ref["qty"] and norm(r["unit"]) == norm(ref["unit"])
+        return (3 * len(m & marks) - 3 * len(m - marks) + len(w & words) + (4 if same_pack else 0), -n)
+
+    return [cd for _, cd in sorted(enumerate(found), key=score, reverse=True)][:k]
+
+
 def assumed_per_kg(name, price, pk, weighted):
     """פרי/ירק בלי נתון משקל בקובץ ("מלפפון" 7.90, בלי גרם/יחידות בשם) — ברשתות המחיר הזה הוא לק"ג. מסומן כהערכה."""
     if pk:
@@ -539,6 +580,10 @@ def cost(price, qty, promo):
     if not promo or not promo.get("discounted_price"):
         return regular, regular, None
     n, dp = max(1, int(round(promo.get("min_qty") or 1))), promo["discounted_price"]
+    if n == 1:
+        dp = xmlparse.unit_deal_price(price, dp, promo.get("description"))
+        if not dp:
+            return regular, regular, None
     if n > 1 and dp < price * n:  # "3 ב-20"
         sets = int(qty // n)
         total = sets * dp + (qty - sets * n) * price
@@ -726,9 +771,13 @@ def prices(store: str = Query(..., max_length=40), items: str = Query(..., max_l
         similar = False
         codes = [it["code"]] if it.get("code") else []
         rows = find(codes)
-        if not rows:  # בלי מוצר מדויק, או שהמוצר שנבחר לא נמכר בסניף הזה — ההתאמות הקרובות לפי השם
-            similar = bool(codes)
-            codes = fresh_candidates(c, it["q"], k=12, stores=[s["id"]]) if it.get("kg") else candidates(c, it["q"], k=12, stores=[s["id"]])
+        if not rows:  # בלי מוצר מדויק, או שהמוצר שנבחר לא נמכר בסניף הזה — ההתאמות הקרובות
+            pool = fresh_candidates if it.get("kg") else candidates
+            if codes:
+                similar = True
+                codes = closest_to(c, codes[0], it["q"], [s["id"]], pool)
+            else:
+                codes = pool(c, it["q"], k=12, stores=[s["id"]])
             rows = find(codes)
         rank = {code: n for n, code in enumerate(codes)}
         rows = sorted(rows, key=lambda r: rank.get(r["code"], 99))[:5]
