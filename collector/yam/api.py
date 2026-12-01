@@ -398,9 +398,15 @@ def _stems(t):
         out.append(t[:-1])
     if len(t) >= 6 and t[-3:] == "ייה":  # עגבנייה ← עגבני (עגבניות)
         out.append(t[:-2])
+    if len(t) >= 4 and t[-1] == "י":  # תפוחי (אדמה) ← תפוח
+        out.append(t[:-1])
     if len(t) >= 4 and t[1] in "יו":
         out.append(t[0] + t[2:])
+    out += [x[:-1] + FINAL[x[-1]] for x in out if x[-1] in FINAL]  # מלפפונים ← מלפפונ ← מלפפון (אות סופית)
     return list(dict.fromkeys(x for x in out if len(x) >= 3))
+
+
+FINAL = {"נ": "ן", "מ": "ם", "צ": "ץ", "פ": "ף", "כ": "ך"}
 
 
 def _fts(c, match):
@@ -462,37 +468,57 @@ def candidates(c, q, k=8, stores=None):
 
 
 # פירות, ירקות ובשר לפי משקל: בלי מוצרים מעובדים (חמוצים, מרוסק, קפוא...) — אלא אם ביקשו אותם במפורש
-PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם)")
+PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ)")
+# סוג אחר של אותו פרי/ירק — לא מה שמתכוונים כשכותבים רק "עגבניות" או "תפוחים"
+OTHER_KIND = re.compile(r"(שרי|אדמה|תמר|מיני|בייבי|אורגני|גמדי|ננסי|קורניש|סגול|צהוב|ליים|פומלה|פומלית|קלמנטינ|ספירה)")
 PACKED = re.compile(r"(\d|גרם|גר'|ק\"ג|ק״ג|קג|ליטר|מ\"ל|יח'|יחידות|מארז|חבילה|שקית)")
 
 
+def _fts_in(c, match, stores, limit=600):
+    """כמו _fts, אבל רק מוצרים שנמכרים בסניפים האלה — כדי ש"עגבני"* לא ייתקע ב-400 התוצאות הראשונות מכל הארץ."""
+    return c.execute(f"""select i.code, i.name, bm25(items_fts) r, coalesce(pp.stores, 0) pop, i.weighted
+                         from items_fts join items i on i.id = items_fts.rowid left join item_pop pp on pp.code = i.code
+                         where items_fts match ? and exists (select 1 from prices p where p.item = i.id and p.store in ({','.join('?' * len(stores))}))
+                         order by r limit {int(limit)}""", (match, *stores)).fetchall()
+
+
 def fresh_candidates(c, q, k=16, stores=None):
-    """מוצר טרי לפי משקל: מחפשים גם ביחיד/ברבים (מלפפונים ← מלפפון), בלי מעובדים, והשם הקצר והמדויק קודם."""
+    """מוצר טרי לפי משקל ("עגבניות", "חזה עוף"): גם ביחיד/ברבים, בלי מעובדים (חמוצים, מרוסק, קפוא, מיץ...),
+    השם צריך להתחיל במוצר עצמו ("עגבניה" כן, "שוופס תפוח" לא), והשם הקצר והפשוט קודם ("עגבניה" לפני "עגבניות שרי")."""
     toks = _toks(q)
     if not toks:
         return []
+    nq = norm(q)
     groups = ["(" + " OR ".join('"' + x.replace('"', "") + '"*' for x in _stems(t)) + ")" for t in toks]
-    bases = set(x for t in toks for x in _stems(t))
-    best = {}
-    for code, v in _ranked(_fts(c, " AND ".join(groups)), toks[0]).items():
-        name = v[1]
-        if PROCESSED.search(name) and not PROCESSED.search(norm(q)):
+    heads = _stems(toks[0])
+    rows = _fts_in(c, " AND ".join(groups), stores) if stores else _fts(c, " AND ".join(groups))
+    strict, loose = {}, {}
+    for r in rows:
+        name = norm(r["name"])
+        if PROCESSED.search(name) and not PROCESSED.search(nq):
             continue
+        if OTHER_KIND.search(name) and not OTHER_KIND.search(nq):  # "תפוחים" ≠ תפוח אדמה, "עגבניות" ≠ שרי / תמר
+            extra = 1
+        else:
+            extra = 0
         words = name.split()
-        first = words[0] if words else ""
-        score = v[0] + (3 if any(first.startswith(b) for b in bases) else 0) - 0.8 * max(0, len(words) - len(toks)) + (0 if PACKED.search(name) else 1.5)
-        best[code] = score
-    ranked = [code for code, _ in sorted(best.items(), key=lambda kv: -kv[1])]
-    if stores and ranked:
-        sold = set()
-        for i in range(0, len(ranked), 200):
-            part = ranked[i:i + 200]
-            sold.update(r[0] for r in c.execute(
-                f"""select distinct i.code from items i join prices p on p.item = i.id
-                    where i.code in ({','.join('?' * len(part))}) and p.store in ({','.join('?' * len(stores))})""",
-                (*part, *stores)))
-        ranked = [code for code in ranked if code in sold]
-    return weighted_first(c, ranked[:k]) or weighted_first(c, candidates(c, q, k=k, stores=stores))
+        lead = words[1] if len(words) > 1 and words[0] in ("מארז", "סלסלת", "ארגז") else (words[0] if words else "")
+        score = (-r["r"] + math.log1p(r["pop"]) - 0.9 * max(0, len(words) - len(toks)) - 2.5 * extra
+                 + (0 if PACKED.search(name) else 1.5) + (1.0 if ("weighted" in r.keys() and r["weighted"]) else 0))
+        if any(lead.startswith(h) for h in heads):
+            strict[r["code"]] = max(score, strict.get(r["code"], -1e9))
+        else:
+            loose[r["code"]] = max(score, loose.get(r["code"], -1e9))
+    pick = strict or loose
+    ranked = [code for code, _ in sorted(pick.items(), key=lambda kv: -kv[1])][:k]
+    if ranked:
+        return ranked
+    # אין בכלל טרי — החיפוש הרגיל, עדיין בלי מעובדים
+    out = candidates(c, q, k=k * 2, stores=stores)
+    if out and not PROCESSED.search(nq):
+        names = {r[0]: norm(r[1]) for r in c.execute(f"select code, name from items where code in ({','.join('?' * len(out))})", out)}
+        out = [x for x in out if not PROCESSED.search(names.get(x, ""))]  # עדיף בלי מחיר מאשר מחיר של חמוצים
+    return weighted_first(c, out[:k])
 
 
 SIZE_WORDS = {"גדול": "l", "גדולות": "l", "לארג": "l", "בינוני": "m", "בינוניות": "m", "מדיום": "m", "קטן": "s", "קטנות": "s", "ענק": "xl"}

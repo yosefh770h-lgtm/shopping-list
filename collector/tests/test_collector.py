@@ -235,6 +235,45 @@ def test_compare_by_weight(built):
     assert api.assumed_per_kg("מלפפון", 7.9, 7.9, 1) == (7.9, False)
 
 
+FRESH = """<?xml version="1.0" encoding="utf-16"?>
+<prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>501</itemcode><itemname>עגבניות שרי</itemname><itemprice>20.90</itemprice></product>
+<product><itemcode>502</itemcode><itemname>עגבניה</itemname><itemprice>7.90</itemprice></product>
+<product><itemcode>503</itemcode><itemname>עגבניות מרוסקות 180 גרם</itemname><itemprice>5.00</itemprice></product>
+<product><itemcode>504</itemcode><itemname>מלפפונים קורנישונים 670 גרם</itemname><itemprice>15.90</itemprice></product>
+<product><itemcode>505</itemcode><itemname>דאו ספריי דאב מלפפון</itemname><itemprice>41.40</itemprice></product>
+<product><itemcode>506</itemcode><itemname>מלפפון</itemname><itemprice>7.90</itemprice></product>
+<product><itemcode>507</itemcode><itemname>שוופס תפוח מוגז 1.5 ליטר</itemname><itemprice>7.20</itemprice></product>
+<product><itemcode>508</itemcode><itemname>תפוח אדמה לבן</itemname><itemprice>4.90</itemprice></product>
+<product><itemcode>509</itemcode><itemname>תפוח עץ גרני סמית</itemname><itemprice>9.90</itemprice></product>
+<product><itemcode>510</itemcode><itemname>חזה עוף קפוא פרימה</itemname><itemprice>24.90</itemprice></product>
+<product><itemcode>511</itemcode><itemname>חזה עוף טרי עטרה</itemname><itemprice>39.90</itemprice></product>
+<product><itemcode>512</itemcode><itemname>אפרסמון</itemname><itemprice>12.90</itemprice></product>
+</products></prices>"""
+
+
+def test_fresh_by_weight_real_names(built):
+    """שמות אמיתיים מהרשתות: "עגבניות" ← עגבניה רגילה (לא שרי / מרוסקות), "מלפפונים" ← מלפפון (לא חמוצים / דאודורנט),
+    "תפוחים" ← תפוח עץ (לא שוופס / תפוח אדמה), "תפוחי אדמה" ← תפוח אדמה, "חזה עוף" ← טרי (לא קפוא)."""
+    con, api = built
+    cid, sid, items = xmlparse.parse_prices(zipped(FRESH))
+    db.save_prices(con, db.ItemCache(con, "RAMI_LEVY"), db.store_id_for(con, "RAMI_LEVY", cid, sid), items, full=False)
+    con.commit()
+    db.rebuild_popularity(con)
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app)
+    rami = next(s["store"] for s in c.get("/stores", params={"city": "בני ברק"}).json() if s["chain"] == "RAMI_LEVY")
+    got = c.get("/prices", params={"store": rami, "items": "עגבניות*1k|מלפפונים*1k|תפוחים*1k|תפוחי אדמה*1k|חזה עוף*1k"}).json()["items"]
+    first = [it["matches"][0]["name"] if it["matches"] else "" for it in got]
+    assert first == ["עגבניה", "מלפפון", "תפוח עץ גרני סמית", "תפוח אדמה לבן", "חזה עוף טרי עטרה"], first
+    names = {m["name"] for it in got for m in it["matches"]}
+    assert not names & {"עגבניות מרוסקות 180 גרם", "מלפפונים קורנישונים 670 גרם", "דאו ספריי דאב מלפפון", "שוופס תפוח מוגז 1.5 ליטר", "אפרסמון"}, names
+    assert got[0]["matches"][0]["cost"] == 7.9
+    # מי שכותב "עגבניות שרי" מקבל שרי
+    cherry = c.get("/prices", params={"store": rami, "items": "עגבניות שרי*0.5k"}).json()["items"][0]["matches"]
+    assert cherry[0]["name"] == "עגבניות שרי"
+
+
 def test_api_stores_prices_cities(built):
     _, api = built
     from fastapi.testclient import TestClient
