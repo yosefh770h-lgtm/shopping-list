@@ -290,15 +290,25 @@ ${it.text ? `<div style="${txt}">${para(it.text)}</div>` : ""}${more}
 </td></tr></table></td></tr>`;
   // 📱 האפליקציות: באיזו גרסה הן, ושיש גם אפליקציה בלי אינטרנט בכלל
   const av = o.apps || {};
-  const appRow = (g: string, title: string, ver: string | undefined, line: string, last = false) => `<tr><td valign="top" width="44" style="width:44px;padding:${last ? "14px 0 0" : "0"};font-size:26px;line-height:32px">${QUICK[g].icon}</td><td valign="top" style="text-align:right;padding:${last ? "14px 0 0" : "0"}">
+  const appRow = (g: string, title: string, ver: string | undefined, line: string, pts: string[], last = false) => `<tr><td valign="top" width="44" style="width:44px;padding:${last ? "14px 0 0" : "0"};font-size:26px;line-height:32px">${QUICK[g].icon}</td><td valign="top" style="text-align:right;padding:${last ? "14px 0 0" : "0"}">
 <div style="font-family:${FONT};font-size:15px;line-height:1.5;font-weight:700;color:#101828">${title}${ver ? ` <span style="display:inline-block;background:#e8eef6;color:${NAVY};border-radius:20px;padding:1px 9px;font-size:12px;font-weight:700">גרסה ${esc(ver)}</span>` : ""}</div>
-<div style="font-family:${FONT};font-size:14px;line-height:1.6;color:#344054">${line} <a href="${go(g)}" style="color:${NAVY};font-weight:700;text-decoration:none">להורדה &larr;</a></div></td></tr>`;
+<div style="font-family:${FONT};font-size:14px;line-height:1.6;color:#344054;padding:2px 0 4px">${line}</div>
+${pts.map((x) => `<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054">✓ ${x}</div>`).join("")}
+<div style="padding:6px 0 0"><a href="${go(g)}" style="font-family:${FONT};font-size:14px;color:${NAVY};font-weight:700;text-decoration:none">להורדה &larr;</a></div></td></tr>`;
   const apps = app ? "" : `<tr><td style="padding:0 0 14px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#ffffff;border:1px solid ${LINE};border-radius:12px"><tr><td style="padding:20px 22px">
 <div style="font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.3px;color:${MUTED};padding:0 0 10px">האפליקציות שלנו</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">
-${appRow("apk", "האפליקציה לאנדרואיד", av.app, "הרשימה, השוואת המחירים והתראות על מבצעים, ישר מהטלפון.")}
-${appRow("offapk", "רשימת קניות אופליין", av.off, "עובדת בלי אינטרנט בכלל, גם בטלפון כשר. מסתנכרנת עם הטלפון של המשפחה בבלוטות' או בקוד QR.", true)}
+${appRow("apk", "האפליקציה לאנדרואיד", av.app, "כל מה שיש באתר, ישר מהטלפון, ועוד כמה דברים שיש רק באפליקציה:", [
+    "וידג'ט במסך הבית: רואים מה עוד צריך לקנות בלי לפתוח את האפליקציה",
+    "התראה על מבצע חדש בסניפים שבחרתם, גם כשהאפליקציה סגורה",
+    "אומרים \"חלב ביצים לחם\" ושלושת המוצרים נכנסים לרשימה",
+  ])}
+${appRow("offapk", "רשימת קניות אופליין", av.off, "אפליקציה נפרדת שעובדת בלי אינטרנט בכלל, ומתאימה גם לטלפון כשר:", [
+    "אין בה הרשאת אינטרנט, כך שאי אפשר להגיע ממנה לשום אתר",
+    "מסתנכרנת עם הטלפון או המחשב של המשפחה בבלוטות', בקוד QR או בקוד שיתוף",
+    "לוח עברי ודף יומי, גם בלי חיבור",
+  ], true)}
 </table></td></tr></table></td></tr>`;
   const quick = app ? "" : `<tr><td class="px" style="padding:6px 28px 4px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
@@ -362,7 +372,7 @@ ${why}<br>
   const text = [dateLine(when), "", name ? `שלום ${name.slice(0, 40)},` : "שלום רב,", c.intro || "",
     ...items.map((i, k) => [(items.length > 1 ? `${k + 1}. ` : "") + (i.title || ""), plain(i.text || "")].filter(Boolean).join("\n")),
     app ? undefined : `🧺 איפה הסל הכי זול השבוע בעיר שלך? ${quickLink("sal")}`,
-    app ? undefined : `📱 האפליקציה לאנדרואיד${av.app ? ` (גרסה ${av.app})` : ""}: ${quickLink("apk")}\n📴 רשימת קניות אופליין${av.off ? ` (גרסה ${av.off})` : ""}, בלי אינטרנט בכלל, גם בטלפון כשר: ${quickLink("offapk")}`,
+    app ? undefined : `📱 האפליקציה לאנדרואיד${av.app ? ` (גרסה ${av.app})` : ""}: וידג'ט במסך הבית, התראות על מבצעים, והוספה בקול. ${quickLink("apk")}\n📴 רשימת קניות אופליין${av.off ? ` (גרסה ${av.off})` : ""}: בלי אינטרנט בכלל, גם בטלפון כשר. סנכרון בבלוטות', QR או קוד שיתוף. ${quickLink("offapk")}`,
     plain(c.outro || ""), `${c.cta || "לכניסה לאתר"}: ${app ? linkFor(c, 1) : SITE + "/?src=mail"}`, "בברכה,\nצוות רשימת קניות\nwww.yamshopping.com",
     "שאלות והערות: אפשר להשיב למייל זה או לכתוב ל-info@yamshopping.com", why,
     `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`,
