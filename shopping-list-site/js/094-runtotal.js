@@ -191,7 +191,7 @@ window.openRunTotal=openSettings;
 function pricesHtml(){const c=cfg(),cur=curr(),its=curList().items,seen=new Set();
   const rows=its.filter(i=>{const k=norm(i.n);if(!k||seen.has(k))return false;seen.add(k);return true;}).map(i=>{const k=norm(i.n),v=last.eff[k];
     const mv=v&&v.low?'<button type="button" class="rt94mv" data-rt94mv="'+esc(k+'|'+v.low.store)+'">💡 '+esc(v.low.chain_name)+' '+fmtPrice(v.low.cost,cur)+'</button>':v&&v.home?'<button type="button" class="rt94mv back" data-rt94mv="'+esc(k+'|')+'">↩️ '+esc(v.home.chain_name)+'</button>':'';
-    return '<div class="rt94r'+(i.done?' done':'')+'"><span class="rt94rn"><b>'+esc(i.n)+(i.q?' <small>'+esc(i.q)+'</small>':'')+'</b>'+(v?'<small>'+esc(v.name||'')+(v.deal?' · 🔥 '+esc(v.deal.text||''):'')+'</small>':'')+mv+'</span>'+
+    return '<div class="rt94r'+(i.done?' done':'')+'"><span class="rt94rn"><b>'+esc(i.n)+(i.q?' <small>'+esc(i.q)+'</small>':'')+'</b>'+(v?'<small>'+(v.similar?'⚠️ '+T('מה שבחרת לא נמכר כאן — במקומו: ','Your pick is not sold here — instead: '):'')+esc(v.name||'')+(v.deal?' · 🔥 '+esc(v.deal.text||''):'')+'</small>':'')+mv+'</span>'+
       (v?'<span class="rt94rp'+(v.main?'':' away')+'"><b>'+(v.est||v.similar?'≈ ':'')+fmtPrice(v.cost,cur)+'</b>'+(hasCmp()?'<small>'+esc(v.chain_name||'')+'</small>':'')+'</span>':'<span class="rt94rp none"><small>'+T('אין מחיר','No price')+'</small></span>')+'</div>';}).join('');
   return '<div class="wg93f" id="rt94sheet"><div class="rt94sum">🧾 '+T('בערך','About')+' <b>'+fmtPrice(last.total,cur)+'</b>'+(Number(c.budget)?' · '+T('תקציב ','budget ')+fmtPrice(Number(c.budget),cur):'')+'</div>'+
     actsHtml().replace(' id="rt94a"','')+'<div class="rt94rows">'+rows+'</div>'+

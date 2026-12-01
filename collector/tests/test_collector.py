@@ -253,6 +253,28 @@ def test_api_stores_prices_cities(built):
     assert c.get("/compare", params={"items": "חלב"}).status_code == 400
 
 
+def test_prices_exact_pick_falls_back_to_same_size(built):
+    """נבחרה "ביצים L 30" שלא נמכרת בסניף ← הכי דומה *לה* (תבנית 30 במידה L), לא "ביצים M 18" שהשם שלה קצר יותר."""
+    con, api = built
+    from fastapi.testclient import TestClient
+
+    def add(chain, xml):
+        cid, sid, items = xmlparse.parse_prices(xml.encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>7290000000300</itemcode><itemname>ביצים טריות L 30 יח'</itemname><itemprice>36.90</itemprice><quantity>30</quantity><unitqty>יחידה</unitqty></product>
+</products></prices>""")
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>7290000000181</ItemCode><ItemName>ביצים M 18</ItemName><ItemPrice>19.90</ItemPrice><Quantity>18</Quantity><UnitQty>יחידה</UnitQty></Item>
+<Item><ItemCode>7290000000301</ItemCode><ItemName>ביצים גודל L מארז 30 יחידות</ItemName><ItemPrice>38.50</ItemPrice><Quantity>30</Quantity><UnitQty>יחידה</UnitQty></Item>
+</Items></root>""")
+    con.commit()
+    c = TestClient(api.app)
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "ביצים#7290000000300"}).json()["items"][0]["matches"]
+    assert m[0]["code"] == "7290000000301" and m[0]["similar"] is True and m[0]["cost"] == 38.5
+    assert api._marks("ביצים M 18")[1] == {"m", "18"}
+
+
 def test_rate_limit(built, monkeypatch):
     _, api = built
     from fastapi.testclient import TestClient
