@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 📴 "רשימת קניות אופליין": אפליקציה נפרדת בלי הרשאת אינטרנט, לטלפונים כשרים ולמי שאין לו אינטרנט.
      נבנית מאותו קוד: ./build.sh offline (package הוא com.yamshopping.app בשביל R, ובבנייה משתנה ל-com.yamshopping.offline).
+     בכל גרסה חדשה: לעדכן גם את shopping-list-site/download/offline-version.json (המייל השבועי מציג ממנו את מספר הגרסה).
      אין כאן INTERNET בכוונה — אל תוסיפו. הסנכרון בלי אינטרנט: QR, בלוטות' או קוד שיתוף (SMS). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.yamshopping.app"

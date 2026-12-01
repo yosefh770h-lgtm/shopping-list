@@ -214,33 +214,131 @@ export function dateLine(d = new Date()) {
   return `${day}, ${heb} · ${civ}`;
 }
 const FONT = "'Segoe UI',Arial,Helvetica,sans-serif";
-export function render(c: Campaign, token: string, name: string, when = new Date()) {
+// קישורים קבועים בתחתית המייל השבועי (g=...) — רק דפים שלנו, דרך מעקב הלחיצות
+export const QUICK: Record<string, { label: string; icon: string; path: string }> = {
+  list: { label: "הרשימה שלי", icon: "📝", path: "/?tab=list" },
+  prices: { label: "השוואת מחירים", icon: "🔎", path: "/?tab=prices" },
+  stores: { label: "חנויות לידי", icon: "🏪", path: "/?tab=stores" },
+  sal: { label: "הסל הזול בעיר", icon: "🧺", path: "/sal-zol-hashavua.html" },
+  apk: { label: "האפליקציה לאנדרואיד", icon: "📱", path: "/?apk" },
+  offapk: { label: "רשימת קניות אופליין", icon: "📴", path: "/?offapk" },
+};
+// הגרסאות של האפליקציות — מהאתר (download/app-version.json, offline-version.json, next-version.json = מה בגרסה הבאה), פעם אחת לכל ריצה
+export type Apps = { app?: string; off?: string; next?: { version: string; notes: string[] } };
+let appsCache: Promise<Apps> | null = null;
+export function appsInfo(): Promise<Apps> {
+  const ver = async (f: string) => {
+    try {
+      const r = await fetch(`${SITE}/download/${f}?t=${Date.now()}`, { signal: AbortSignal.timeout(8000), headers: { "Cache-Control": "no-cache" } });
+      const v = r.ok ? String((await r.json())?.version || "") : "";
+      return /^\d{1,3}(\.\d{1,3}){0,3}$/.test(v) ? v : undefined;
+    } catch { return undefined; }
+  };
+  const next = async () => {
+    try {
+      const r = await fetch(`${SITE}/download/next-version.json?t=${Date.now()}`, { signal: AbortSignal.timeout(8000), headers: { "Cache-Control": "no-cache" } });
+      const a = r.ok ? appVerOf(await r.json()) : null;
+      return a && a.notes.length ? { version: a.version, notes: a.notes.slice(0, 4) } : undefined;
+    } catch { return undefined; }
+  };
+  return appsCache ||= Promise.all([ver("app-version.json"), ver("offline-version.json"), next()]).then(([app, off, nx]) => {
+    // "בקרוב" רק כשהגרסה הבאה עוד לא יצאה
+    const newer = !!nx && !!app && nx.version.split(".").map(Number).reduce((d, n, i) => d || n - (Number(app.split(".")[i]) || 0), 0) > 0;
+    return { app, off, next: newer || (nx && !app) ? nx : undefined };
+  });
+}
+export function quickLink(g: string) {
+  const q = QUICK[g];
+  if (!q) return "";
+  const u = new URL(SITE + q.path);
+  u.searchParams.set("src", "mail");
+  return u.toString();
+}
+// kind "app" = מייל על גרסה חדשה לאפליקציה (רק למי שביקש לעקוב): בלי הסל השבועי והקישורים, והסרה = הפסקת המעקב
+export type RenderOpts = { kind?: "weekly" | "app"; unf?: string; apps?: Apps };
+export function render(c: Campaign, token: string, name: string, when = new Date(), o: RenderOpts = {}) {
+  const app = o.kind === "app";
   const items = cleanItems(c.items);
   const t = encodeURIComponent(token);
   const click = (n: number) => `${FN_URL}?c=${t}&n=${n}`;
+  const go = (g: string) => `${FN_URL}?c=${t}&g=${g}`;
   const page = (a: string) => `${SITE}/mail.html?t=${t}&a=${a}`;
+  const unsub = app ? `${SITE}/?appunf=${encodeURIComponent(o.unf || "")}` : page("unsub");
+  const main = app ? click(1) : click(0);
   const hi = name ? `שלום ${esc(name.slice(0, 40))},` : "שלום רב,";
-  const txt = "font-family:" + FONT + ";font-size:15px;line-height:1.75;color:#1d2939";
+  const NAVY = "#1e3a5f", INK = "#1d2939", MUTED = "#667085", LINE = "#e4e7ec";
+  const txt = `font-family:${FONT};font-size:15px;line-height:1.75;color:${INK}`;
   const blocks = items.map((it, i) => {
     const ims = it.images || [];
-    const one = (u: string, w: number) => `<a href="${click(i + 1)}" style="text-decoration:none"><img src="${esc(u)}" alt="${esc(it.title || "")}" width="${w}" style="display:block;width:100%;max-width:${w}px;height:auto;border:1px solid #e5e7eb;border-radius:6px"></a>`;
-    // תמונה אחת — ברוחב מלא; כמה תמונות — שתיים בשורה
+    const one = (u: string, w: number) => `<a href="${click(i + 1)}" style="text-decoration:none"><img src="${esc(u)}" alt="${esc(it.title || "")}" width="${w}" style="display:block;width:100%;max-width:${w}px;height:auto;border:1px solid ${LINE};border-radius:10px"></a>`;
     let img = "";
-    if (ims.length === 1) img = `<tr><td style="padding:14px 0 0">${one(ims[0], 536)}</td></tr>`;
+    if (ims.length === 1) img = `<tr><td colspan="2" style="padding:14px 0 0">${one(ims[0], 504)}</td></tr>`;
     else if (ims.length > 1) {
       const rows: string[] = [];
       for (let k = 0; k < ims.length; k += 2) {
-        rows.push(`<tr><td width="50%" valign="top" style="width:50%;padding:0 0 10px 5px">${one(ims[k], 263)}</td><td width="50%" valign="top" style="width:50%;padding:0 5px 10px 0">${ims[k + 1] ? one(ims[k + 1], 263) : "&nbsp;"}</td></tr>`);
+        rows.push(`<tr><td width="50%" valign="top" style="width:50%;padding:0 0 10px 5px">${one(ims[k], 247)}</td><td width="50%" valign="top" style="width:50%;padding:0 5px 10px 0">${ims[k + 1] ? one(ims[k + 1], 247) : "&nbsp;"}</td></tr>`);
       }
-      img = `<tr><td style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${rows.join("")}</table></td></tr>`;
+      img = `<tr><td colspan="2" style="padding:14px 0 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${rows.join("")}</table></td></tr>`;
     }
-    return `<tr><td style="padding:26px 0 0">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">
-${it.title ? `<tr><td style="font-family:${FONT};font-size:17px;line-height:1.5;font-weight:700;color:#1e3a5f;text-align:right;padding:0 0 6px">${esc(it.title)}</td></tr>` : ""}
-${it.text ? `<tr><td style="${txt};text-align:right">${para(it.text)}</td></tr>` : ""}
-${img}
-</table></td></tr>${i < items.length - 1 ? `<tr><td style="padding:26px 0 0;border-bottom:1px solid #e8e3d8;font-size:0;line-height:0">&nbsp;</td></tr>` : ""}`;
+    const badge = items.length > 1 ? `<td width="40" valign="top" style="width:40px;padding:2px 0 0 12px"><div style="width:30px;height:30px;line-height:30px;border-radius:15px;background:#e8eef6;color:${NAVY};font-family:${FONT};font-size:14px;font-weight:700;text-align:center">${i + 1}</div></td>` : "";
+    const more = it.link ? `<div style="padding:10px 0 0"><a href="${click(i + 1)}" style="font-family:${FONT};font-size:14px;font-weight:700;color:${NAVY};text-decoration:none">לפרטים נוספים &larr;</a></div>` : "";
+    return `<tr><td style="padding:0 0 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#ffffff;border:1px solid ${LINE};border-radius:12px"><tr><td style="padding:20px 22px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>${badge}<td valign="top" style="text-align:right">
+${it.title ? `<div style="font-family:${FONT};font-size:17px;line-height:1.45;font-weight:700;color:#101828;padding:0 0 6px">${esc(it.title)}</div>` : ""}
+${it.text ? `<div style="${txt}">${para(it.text)}</div>` : ""}${more}
+</td></tr>${img}</table>
+</td></tr></table></td></tr>`;
   }).join("");
+  // 🧺 הסל הזול השבוע — אותו דף ציבורי של האתר (sal-zol-hashavua.html): כל אחד בוחר את העיר שלו שם
+  const sal = app ? "" : `<tr><td style="padding:4px 0 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#eaf5f0;border:1px solid #cfe8dc;border-radius:12px"><tr>
+<td valign="middle" style="padding:20px 22px;text-align:right">
+<div style="font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.3px;color:#1b7d65;padding:0 0 4px">כל שבוע מחדש</div>
+<div style="font-family:${FONT};font-size:17px;line-height:1.45;font-weight:700;color:#101828;padding:0 0 4px">🧺 איפה הסל הכי זול השבוע בעיר שלך?</div>
+<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054;padding:0 0 12px">אותם מוצרים בדיוק בכל החנויות, לפי מחיר המדף הרגיל. בוחרים עיר ורואים את החנויות הזולות.</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td style="background:#1b7d65;border-radius:8px;mso-padding-alt:10px 20px"><a href="${go("sal")}" style="display:inline-block;padding:10px 20px;font-family:${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">לבדיקת הסל בעיר שלי</a></td></tr></table>
+</td></tr></table></td></tr>`;
+  // 📱 האפליקציות: באיזו גרסה הן, ושיש גם אפליקציה בלי אינטרנט בכלל
+  const av = o.apps || {};
+  const appRow = (g: string, title: string, ver: string | undefined, line: string, pts: string[], last = false) => `<tr><td valign="top" width="44" style="width:44px;padding:${last ? "14px 0 0" : "0"};font-size:26px;line-height:32px">${QUICK[g].icon}</td><td valign="top" style="text-align:right;padding:${last ? "14px 0 0" : "0"}">
+<div style="font-family:${FONT};font-size:15px;line-height:1.5;font-weight:700;color:#101828">${title}${ver ? ` <span style="display:inline-block;background:#e8eef6;color:${NAVY};border-radius:20px;padding:1px 9px;font-size:12px;font-weight:700">גרסה ${esc(ver)}</span>` : ""}</div>
+<div style="font-family:${FONT};font-size:14px;line-height:1.6;color:#344054;padding:2px 0 4px">${line}</div>
+${pts.map((x) => `<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054">✓ ${x}</div>`).join("")}
+<div style="padding:6px 0 0"><a href="${go(g)}" style="font-family:${FONT};font-size:14px;color:${NAVY};font-weight:700;text-decoration:none">להורדה &larr;</a></div></td></tr>`;
+  const apps = app ? "" : `<tr><td style="padding:0 0 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#ffffff;border:1px solid ${LINE};border-radius:12px"><tr><td style="padding:20px 22px">
+<div style="font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.3px;color:${MUTED};padding:0 0 10px">האפליקציות שלנו</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">
+${appRow("apk", "האפליקציה לאנדרואיד", av.app, "כל מה שיש באתר, ישר מהטלפון, ועוד כמה דברים שיש רק באפליקציה:", [
+    "וידג'ט במסך הבית: רואים מה עוד צריך לקנות בלי לפתוח את האפליקציה",
+    "התראה על מבצע חדש בסניפים שבחרתם, גם כשהאפליקציה סגורה",
+    "אומרים \"חלב ביצים לחם\" ושלושת המוצרים נכנסים לרשימה",
+  ])}
+${appRow("offapk", "רשימת קניות אופליין", av.off, "אפליקציה נפרדת שעובדת בלי אינטרנט בכלל, ומתאימה גם לטלפון כשר:", [
+    "אין בה הרשאת אינטרנט, כך שאי אפשר להגיע ממנה לשום אתר",
+    "מסתנכרנת עם הטלפון או המחשב של המשפחה בבלוטות', בקוד QR או בקוד שיתוף",
+    "לוח עברי ודף יומי, גם בלי חיבור",
+  ], true)}
+</table>${av.next ? `
+<div style="margin:16px 0 0;padding:14px 16px;background:#fff8e6;border:1px solid #f5e1a8;border-radius:10px;text-align:right">
+<div style="font-family:${FONT};font-size:14px;font-weight:700;color:#7a5b00;padding:0 0 4px">🔜 בקרוב בגרסה ${esc(av.next.version)} של האפליקציה</div>
+${av.next.notes.map((x) => `<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054">• ${esc(x)}</div>`).join("")}
+</div>` : ""}
+</td></tr></table></td></tr>
+<tr><td style="padding:0 0 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#eef3fb;border:1px solid #d6e2f3;border-radius:12px"><tr><td style="padding:20px 22px;text-align:right">
+<div style="font-family:${FONT};font-size:17px;line-height:1.45;font-weight:700;color:#101828;padding:0 0 4px">💡 יש לכם רעיון, בקשה או הערה?</div>
+<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054;padding:0 0 12px">אנחנו בונים את רשימת קניות יחד איתכם. ספרו לנו מה להוסיף או מה לשנות, נשמח לשמוע את חוות דעתכם. אפשר גם פשוט להשיב למייל הזה.</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td style="background:${NAVY};border-radius:8px;mso-padding-alt:10px 20px"><a href="mailto:info@yamshopping.com?subject=${encodeURIComponent("הצעה לרשימת קניות")}" style="display:inline-block;padding:10px 20px;font-family:${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">לשליחת הצעה</a></td></tr></table>
+</td></tr></table></td></tr>`;
+  const quick = app ? "" : `<tr><td class="px" style="padding:6px 28px 4px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
+${["list", "prices", "stores"].map((g) => `<td width="33%" align="center" valign="top" style="width:33%;padding:0 4px"><a href="${go(g)}" style="display:block;background:#ffffff;border:1px solid ${LINE};border-radius:10px;padding:12px 4px;font-family:${FONT};font-size:13px;font-weight:700;color:${NAVY};text-decoration:none"><span style="font-size:20px;line-height:28px">${QUICK[g].icon}</span><br>${QUICK[g].label}</a></td>`).join("")}
+</tr></table></td></tr>`;
+  const why = app ? "הודעה זו נשלחה אליך מפני שביקשת לקבל עדכון על גרסאות חדשות של האפליקציה לאנדרואיד."
+    : "הודעה זו נשלחה אליך מפני שנרשמת לאתר רשימת קניות. אנו שולחים עדכון אחד בשבוע לכל היותר.";
+  const unsubLabel = app ? "הפסקת המעקב אחרי עדכוני האפליקציה" : "להסרה מרשימת התפוצה לחצו כאן";
   const html = `<!doctype html>
 <html lang="he" dir="rtl" xmlns="http://www.w3.org/1999/xhtml">
 <head>
@@ -251,52 +349,58 @@ ${img}
 <meta name="supported-color-schemes" content="light">
 <title>${esc(c.subject)}</title>
 <style>
-body{margin:0!important;padding:0!important;width:100%!important;background:#f6f3ec}
-a{color:#1e3a5f}
-@media only screen and (max-width:620px){.wrap{width:100%!important}.px{padding-left:22px!important;padding-right:22px!important}}
+body{margin:0!important;padding:0!important;width:100%!important;background:#eef2f6}
+a{color:${NAVY}}
+@media only screen and (max-width:620px){.wrap{width:100%!important}.px{padding-left:16px!important;padding-right:16px!important}.h1{font-size:22px!important}.btn a{display:block!important}}
 </style>
 </head>
-<body style="margin:0;padding:0;background:#f6f3ec;direction:rtl">
+<body style="margin:0;padding:0;background:#eef2f6;direction:rtl">
 <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${esc(c.preheader || "")}${"&#847;&zwnj;&nbsp;".repeat(60)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f6f3ec" dir="rtl"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef2f6" dir="rtl"><tr><td align="center" style="padding:24px 10px">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="width:600px;max-width:600px">
-<tr><td class="px" style="background:#ffffff;border-top:4px solid #1e3a5f;padding:22px 32px 18px">
+<tr><td class="px" style="background:${NAVY};border-radius:14px 14px 0 0;padding:20px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
-<td style="text-align:right;vertical-align:middle"><a href="${click(0)}" style="text-decoration:none"><img src="${LOGO}" width="44" height="44" alt="רשימת קניות" style="display:inline-block;vertical-align:middle;border:0;border-radius:50%"><span style="font-family:${FONT};font-size:19px;font-weight:700;color:#1e3a5f;vertical-align:middle;padding-right:10px">רשימת קניות</span></a></td>
-<td style="text-align:left;vertical-align:middle;font-family:${FONT};font-size:12px;color:#6b7280;white-space:nowrap">עדכון שבועי</td>
+<td style="text-align:right;vertical-align:middle"><a href="${main}" style="text-decoration:none"><img src="${LOGO}" width="40" height="40" alt="רשימת קניות" style="display:inline-block;vertical-align:middle;border:2px solid #ffffff;border-radius:50%;background:#ffffff"><span style="font-family:${FONT};font-size:19px;font-weight:700;color:#ffffff;vertical-align:middle;padding-right:10px">רשימת קניות</span></a></td>
+<td style="text-align:left;vertical-align:middle;font-family:${FONT};font-size:12px;font-weight:700;color:#c7d4e4;white-space:nowrap">${app ? "עדכון לאפליקציה" : "העדכון השבועי"}</td>
 </tr></table></td></tr>
-<tr><td class="px" style="background:#ffffff;padding:0 32px"><div style="border-top:1px solid #e8e3d8;font-size:0;line-height:0">&nbsp;</div></td></tr>
-<tr><td class="px" style="background:#ffffff;padding:26px 32px 8px;text-align:right">
-<div style="font-family:${FONT};font-size:12.5px;color:#6b7280;padding:0 0 14px">${esc(dateLine(when))}</div>
-<div style="font-family:${FONT};font-size:22px;line-height:1.4;font-weight:700;color:#111827;padding:0 0 16px">${esc(c.subject || "עדכונים מרשימת קניות")}</div>
+<tr><td class="px" style="background:#ffffff;padding:28px 28px 22px;text-align:right">
+<div style="font-family:${FONT};font-size:12.5px;color:${MUTED};padding:0 0 10px">${esc(dateLine(when))}</div>
+<div class="h1" style="font-family:${FONT};font-size:25px;line-height:1.35;font-weight:800;color:#101828;padding:0 0 16px">${esc(c.subject || "עדכונים מרשימת קניות")}</div>
 <div style="${txt};padding:0 0 4px">${hi}</div>
 ${c.intro ? `<div style="${txt}">${para(c.intro)}</div>` : ""}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${blocks}</table>
-${c.outro ? `<div style="${txt};padding:28px 0 0">${para(c.outro)}</div>` : ""}
 </td></tr>
-<tr><td class="px" align="right" style="background:#ffffff;padding:24px 32px 6px">
-<table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td style="background:#1e3a5f;border-radius:4px;mso-padding-alt:12px 28px"><a href="${click(0)}" style="display:inline-block;padding:12px 28px;font-family:${FONT};font-size:15px;font-weight:700;color:#ffffff;text-decoration:none">${esc(c.cta || "לכניסה לאתר")}</a></td></tr></table>
+<tr><td class="px" style="background:#f6f8fb;border-top:1px solid ${LINE};padding:20px 28px 6px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${blocks}${sal}${apps}</table>
 </td></tr>
-<tr><td class="px" style="background:#ffffff;padding:26px 32px 28px;text-align:right">
-<div style="${txt}">בברכה,<br><strong style="color:#111827">צוות רשימת קניות</strong><br><a href="${click(0)}" style="color:#1e3a5f;text-decoration:none">www.yamshopping.com</a></div>
+<tr><td class="px" style="background:#ffffff;border-top:1px solid ${LINE};padding:24px 28px 26px;text-align:right">
+${c.outro ? `<div style="${txt};padding:0 0 18px">${para(c.outro)}</div>` : ""}
+<table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td align="center" style="background:${NAVY};border-radius:10px;mso-padding-alt:14px 32px"><a href="${main}" style="display:inline-block;padding:14px 32px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;text-align:center">${esc(c.cta || "לכניסה לאתר")}</a></td></tr></table>
+<div style="${txt};padding:22px 0 0">בברכה,<br><strong style="color:#101828">צוות רשימת קניות</strong></div>
 </td></tr>
-<tr><td class="px" style="background:#f3f6fa;border-top:1px solid #e8e3d8;padding:18px 32px;text-align:right">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
-<td style="font-family:${FONT};font-size:13.5px;line-height:1.7;color:#1d2939;text-align:right">האם העדכון היה מועיל עבורך? <a href="${page("like")}" style="color:#1e3a5f;font-weight:700;text-decoration:underline">כן, תודה</a></td>
-</tr><tr>
-<td style="font-family:${FONT};font-size:13.5px;line-height:1.7;color:#1d2939;text-align:right;padding-top:6px">שאלות, הערות או הצעות? אפשר להשיב ישירות למייל זה, או לכתוב אלינו לכתובת <a href="mailto:info@yamshopping.com" style="color:#1e3a5f;text-decoration:underline">info@yamshopping.com</a></td>
-</tr></table></td></tr>
-<tr><td class="px" style="padding:20px 32px 6px;text-align:center;font-family:${FONT};font-size:12px;line-height:1.8;color:#8a9399">
-הודעה זו נשלחה אליך מפני שנרשמת לאתר רשימת קניות. אנו שולחים עדכון אחד בשבוע לכל היותר.<br>
-<a href="${page("unsub")}" style="color:#6b7280;text-decoration:underline">הסרה מרשימת התפוצה</a> &nbsp;·&nbsp; <a href="${SITE}/privacy.html" style="color:#6b7280;text-decoration:underline">מדיניות פרטיות</a><br>
-${POSTAL ? `רשימת קניות · ${esc(POSTAL)} · info@yamshopping.com<br>\n` : ""}© ${when.getFullYear()} YAMSHOPPING · כל הזכויות שמורות
+<tr><td style="background:#ffffff;border-radius:0 0 14px 14px;font-size:0;line-height:0;height:6px">&nbsp;</td></tr>
+${quick}
+<tr><td class="px" style="padding:14px 28px 0;text-align:center;font-family:${FONT};font-size:13.5px;line-height:1.7;color:#344054">
+${app ? "תודה שבחרת באפליקציה של רשימת קניות! " : `העדכון היה מועיל? <a href="${page("like")}" style="color:${NAVY};font-weight:700;text-decoration:underline">כן, תודה</a> &nbsp;·&nbsp; `}שאלות והצעות: משיבים למייל זה או כותבים ל-<a href="mailto:info@yamshopping.com" style="color:${NAVY};text-decoration:underline">info@yamshopping.com</a>
+</td></tr>
+<tr><td class="px" style="padding:16px 28px 8px;text-align:center;font-family:${FONT};font-size:12px;line-height:1.8;color:#7a8594">
+${why}<br>
+<a href="${unsub}" style="color:#475467;font-weight:700;text-decoration:underline">${unsubLabel}</a> &nbsp;·&nbsp; <a href="${SITE}/privacy.html" style="color:#7a8594;text-decoration:underline">מדיניות פרטיות</a><br>
+השולח: רשימת קניות${POSTAL ? ` · ${esc(POSTAL)}` : ""} · info@yamshopping.com · www.yamshopping.com<br>
+© ${when.getFullYear()} YAMSHOPPING · כל הזכויות שמורות
 </td></tr>
 </table></td></tr></table>
 <img src="${FN_URL}?o=${t}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;opacity:0">
 </body></html>`;
-  const text = [dateLine(when), "", name ? `שלום ${name.slice(0, 40)},` : "שלום רב,", c.intro || "", ...items.map((i) => [i.title, plain(i.text || "")].filter(Boolean).join("\n")), plain(c.outro || ""),
-    `${c.cta || "לכניסה לאתר"}: ${SITE}/?src=mail`, "בברכה,\nצוות רשימת קניות\nwww.yamshopping.com",
-    "שאלות והערות: אפשר להשיב למייל זה או לכתוב ל-info@yamshopping.com", POSTAL ? `רשימת קניות · ${POSTAL}` : undefined, `הסרה מרשימת התפוצה: ${page("unsub")}`].filter((x) => x !== undefined).join("\n\n").replace(/\n{3,}/g, "\n\n");
+  const text = [dateLine(when), "", name ? `שלום ${name.slice(0, 40)},` : "שלום רב,", c.intro || "",
+    ...items.map((i, k) => [(items.length > 1 ? `${k + 1}. ` : "") + (i.title || ""), plain(i.text || "")].filter(Boolean).join("\n")),
+    app ? undefined : `🧺 איפה הסל הכי זול השבוע בעיר שלך? ${quickLink("sal")}`,
+    app ? undefined : `📱 האפליקציה לאנדרואיד${av.app ? ` (גרסה ${av.app})` : ""}: וידג'ט במסך הבית, התראות על מבצעים, והוספה בקול. ${quickLink("apk")}\n📴 רשימת קניות אופליין${av.off ? ` (גרסה ${av.off})` : ""}: בלי אינטרנט בכלל, גם בטלפון כשר. סנכרון בבלוטות', QR או קוד שיתוף. ${quickLink("offapk")}`,
+    app || !av.next ? undefined : `🔜 בקרוב בגרסה ${av.next.version}:\n${av.next.notes.map((x) => "• " + x).join("\n")}`,
+    app ? undefined : "💡 יש לכם רעיון, בקשה או הערה? ספרו לנו מה להוסיף או לשנות, נשמח לשמוע את חוות דעתכם. אפשר פשוט להשיב למייל הזה.",
+    plain(c.outro || ""), `${c.cta || "לכניסה לאתר"}: ${app ? linkFor(c, 1) : SITE + "/?src=mail"}`, "בברכה,\nצוות רשימת קניות\nwww.yamshopping.com",
+    "שאלות והערות: אפשר להשיב למייל זה או לכתוב ל-info@yamshopping.com", why,
+    `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`,
+    `${unsubLabel.replace(" לחצו כאן", "")}: ${unsub}`].filter((x) => x !== undefined).join("\n\n").replace(/\n{3,}/g, "\n\n");
   return { html, text };
 }
 
@@ -313,8 +417,8 @@ async function resendBatch(key: string, mails: Record<string, unknown>[], idem: 
   if (!r.ok) throw new Error(`resend ${r.status}: ${String(d?.message || d?.name || "").slice(0, 200)}`);
   return (Array.isArray(d?.data) ? d.data : []) as { id: string }[];
 }
-function mailFor(cfg: Cfg, c: Campaign, s: { token: string; email: string; name: string }, test = false) {
-  const { html, text } = render(c, s.token, s.name);
+function mailFor(cfg: Cfg, c: Campaign, s: { token: string; email: string; name: string }, apps: Apps, test = false) {
+  const { html, text } = render(c, s.token, s.name, new Date(), { apps });
   return {
     from: `${cfg.from_name} <${cfg.from_email}>`, to: [s.email], reply_to: cfg.reply_to,
     subject: (test ? "[ניסיון] " : "") + adSubject(c.subject || "מה חדש ברשימת קניות"), html, text,
@@ -345,15 +449,7 @@ export function appCampaign(a: AppVer): Campaign {
   };
 }
 function appMailFor(cfg: Cfg, c: Campaign, s: { token: string; email: string; name: string; unf: string }) {
-  let { html, text } = render(c, s.token, s.name);
-  const unf = `${SITE}/?appunf=${encodeURIComponent(s.unf)}`;
-  // הכפתור הראשי — ישר לחלון ההורדה (n=1), והסרה = הפסקת המעקב (לא המייל השבועי)
-  html = html.replaceAll(`${FN_URL}?c=${encodeURIComponent(s.token)}&n=0`, `${FN_URL}?c=${encodeURIComponent(s.token)}&n=1`)
-    .replace(">עדכון שבועי<", ">עדכון לאפליקציה<")
-    .replace(/האם העדכון היה מועיל עבורך\? <a [^>]*>כן, תודה<\/a>/, "תודה שבחרת באפליקציה של רשימת קניות!")
-    .replace(/הודעה זו נשלחה אליך מפני שנרשמת לאתר רשימת קניות\. אנו שולחים עדכון אחד בשבוע לכל היותר\.<br>\n<a href="[^"]*"([^>]*)>הסרה מרשימת התפוצה<\/a>/,
-      `הודעה זו נשלחה אליך מפני שביקשת לקבל עדכון על גרסאות חדשות של האפליקציה לאנדרואיד.<br>\n<a href="${unf}"$1>הפסקת המעקב אחרי עדכוני האפליקציה</a>`);
-  text = text.replace(/הסרה מרשימת התפוצה: .*$/, `הפסקת המעקב אחרי עדכוני האפליקציה: ${unf}`);
+  const { html, text } = render(c, s.token, s.name, new Date(), { kind: "app", unf: s.unf });
   return {
     from: `${cfg.from_name} <${cfg.from_email}>`, to: [s.email], reply_to: cfg.reply_to, subject: c.subject, html, text,
     headers: { "List-Unsubscribe": `<${FN_URL}?au=${encodeURIComponent(s.unf)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
@@ -581,7 +677,8 @@ Deno.serve(async (req) => {
       let to = SITE + "/?src=mail";
       if (s) {
         const { data: c } = await admin.from("email_campaigns").select("items").eq("id", s.campaign_id).maybeSingle();
-        to = linkFor({ subject: "", items: c?.items || [] }, num(url.searchParams.get("n"), 0, 0, 8));
+        const g = quickLink(url.searchParams.get("g") || "");
+        to = g || linkFor({ subject: "", items: c?.items || [] }, num(url.searchParams.get("n"), 0, 0, 8));
         if (!s.test) await admin.from("email_sends").update({ clicked_at: s.clicked_at || new Date().toISOString(), clicks: (s.clicks || 0) + 1, opened_at: s.opened_at || new Date().toISOString() }).eq("id", s.id);
       }
       return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store" } });
@@ -676,7 +773,7 @@ Deno.serve(async (req) => {
       const c = typeof b.preview === "object" ? b.preview as Campaign : (await admin.from("email_campaigns").select("*").eq("id", String(b.preview)).maybeSingle()).data;
       if (!c) return json({ error: "not_found" }, 404);
       const { data: pr } = await admin.from("profiles").select("name").eq("id", me.id).maybeSingle();
-      const r = render(c, "preview", String(pr?.name || ""));
+      const r = render(c, "preview", String(pr?.name || ""), new Date(), { apps: await appsInfo() });
       return json({ ok: true, subject: c.subject, html: r.html.replaceAll(`${FN_URL}?o=preview`, "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7") });
     }
     if (me && b.draft) {
@@ -695,7 +792,7 @@ Deno.serve(async (req) => {
       const { data: row, error } = await admin.from("email_sends").insert({ campaign_id: c.id, user_id: me.id, email: to, test: true, status: "queued" }).select("id,token").single();
       if (error) return json({ error: error.message }, 500);
       try {
-        const [r] = await resendBatch(KEY, [mailFor(cfg, c, { token: row.token, email: to, name: String(pr?.name || "") }, true)], "test-" + row.token);
+        const [r] = await resendBatch(KEY, [mailFor(cfg, c, { token: row.token, email: to, name: String(pr?.name || "") }, await appsInfo(), true)], "test-" + row.token);
         await admin.from("email_sends").update({ status: "sent", provider_id: r?.id || "" }).eq("id", row.id);
         return json({ ok: true, to });
       } catch (e) {
@@ -755,9 +852,10 @@ Deno.serve(async (req) => {
         const { data: ins, error: ie } = await admin.from("email_sends").insert(rows).select("id,token,user_id,email");
         if (ie) { notes.push("insert: " + ie.message); break; }
         if (!ins?.length) break;
+        const apps = await appsInfo();
         const names = new Map((who as { user_id: string; name: string }[]).map((w) => [w.user_id, w.name]));
         try {
-          const res = await resendBatch(KEY, ins.map((r: { token: string; email: string; user_id: string }) => mailFor(cfg, cur, { token: r.token, email: r.email, name: names.get(r.user_id) || "" })), "run-" + ins[0].token);
+          const res = await resendBatch(KEY, ins.map((r: { token: string; email: string; user_id: string }) => mailFor(cfg, cur, { token: r.token, email: r.email, name: names.get(r.user_id) || "" }, apps)), "run-" + ins[0].token);
           for (let i = 0; i < ins.length; i++) {
             await admin.from("email_sends").update({ status: res[i]?.id ? "sent" : "failed", provider_id: res[i]?.id || "", sent_at: new Date().toISOString(), error: res[i]?.id ? "" : "no id" }).eq("id", ins[i].id);
             if (res[i]?.id) sent++; else failed++;
