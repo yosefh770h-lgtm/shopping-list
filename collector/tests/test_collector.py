@@ -325,6 +325,40 @@ def test_absurd_deal_price_uses_description(built):
     assert xmlparse.unit_deal_price(10, 7.5, "") == 7.5
 
 
+def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
+    """אושר עד: "עגבניות" לפי ק"ג החזיר "עגבניות קוביות יכין" (שימורים) ולא "עגבניה" הטרייה.
+    וקוד פנימי קצר הוא מוצר אחר בכל רשת — "402" עגבניה בשופרסל אבל לא ברמי לוי."""
+    con, api = built
+    from fastapi.testclient import TestClient
+
+    def add(chain, xml):
+        cid, sid, items = xmlparse.parse_prices(xml.encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    canned = "".join(f"<Item><ItemCode>72900002074{i:02d}</ItemCode><ItemName>עגבניות קוביות יכין {i}</ItemName><ItemPrice>9.9</ItemPrice></Item>" for i in range(14))
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>7290009000122</ItemCode><ItemName>עגבניה</ItemName><ItemPrice>8.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>8005110170300</ItemCode><ItemName>עגבניות חתוכות דק 3*400</ItemName><ItemPrice>19.9</ItemPrice></Item>
+<Item><ItemCode>402</ItemCode><ItemName>עגבניה..</ItemName><ItemPrice>7.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>""" + canned + "</Items></root>")
+    add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>402</itemcode><itemname>עמלת החזרת צק</itemname><itemprice>28</itemprice><bisweighted>1</bisweighted></product>
+</products></prices>""")
+    con.commit()
+    c = TestClient(api.app)
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "עגבניות*1k"}).json()["items"][0]["matches"]
+    assert m[0]["weighted"] and m[0]["name"].startswith("עגבני") and not any("קוביות" in x["name"] or "חתוכות" in x["name"] for x in m)
+    body = c.get("/compare", params={"items": "עגבניות*1k", "city": "בני ברק"}).json()
+    rami = next(s for s in body["stores"] if s["chain"] == "RAMI_LEVY")
+    assert not rami["lines"][0]["found"]  # לא "עמלת החזרת צ'ק" במקום עגבניות
+    assert api.PROCESSED.search("מלפפון מלח 15/20 יבנה") and not api.PROCESSED.search("מלפפון")
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>667</ItemCode><ItemName>פלפל אדום</ItemName><ItemPrice>9.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>475017</ItemCode><ItemName>תמר מגהול גמבו במשקל</ItemName><ItemPrice>49</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+</Items></root>""")
+    con.commit()
+    g = c.get("/prices", params={"store": "7290027600007:202", "items": "גמבה*0.6k"}).json()["items"][0]["matches"]
+    assert g[0]["name"] == "פלפל אדום"
+
+
 def test_rate_limit(built, monkeypatch):
     _, api = built
     from fastapi.testclient import TestClient

@@ -468,7 +468,7 @@ def candidates(c, q, k=8, stores=None):
 
 
 # פירות, ירקות ובשר לפי משקל: בלי מוצרים מעובדים (חמוצים, מרוסק, קפוא...) — אלא אם ביקשו אותם במפורש
-PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ)")
+PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ|חתוכות|עגבני\w* קוביות|פולפה|פלופה|בבקבוק|\bמלח\b)")
 # סוג אחר של אותו פרי/ירק — לא מה שמתכוונים כשכותבים רק "עגבניות" או "תפוחים"
 OTHER_KIND = re.compile(r"(שרי|אדמה|תמר|מיני|בייבי|אורגני|גמדי|ננסי|קורניש|סגול|צהוב|ליים|פומלה|פומלית|קלמנטינ|ספירה)")
 PACKED = re.compile(r"(\d|גרם|גר'|ק\"ג|ק״ג|קג|ליטר|מ\"ל|יח'|יחידות|מארז|חבילה|שקית)")
@@ -482,9 +482,14 @@ def _fts_in(c, match, stores, limit=600):
                          order by r limit {int(limit)}""", (match, *stores)).fetchall()
 
 
+# שם ביתי ← איך זה כתוב בקבצי הרשתות ("גמבה" לא מופיעה בשם, רק "פלפל אדום"; בלי זה נמצאו "תמר מג'הול גמבו")
+FRESH_ALIAS = {"גמבה": "פלפל אדום", "גמבות": "פלפל אדום"}
+
+
 def fresh_candidates(c, q, k=16, stores=None):
     """מוצר טרי לפי משקל ("עגבניות", "חזה עוף"): גם ביחיד/ברבים, בלי מעובדים (חמוצים, מרוסק, קפוא, מיץ...),
     השם צריך להתחיל במוצר עצמו ("עגבניה" כן, "שוופס תפוח" לא), והשם הקצר והפשוט קודם ("עגבניה" לפני "עגבניות שרי")."""
+    q = FRESH_ALIAS.get(norm(q), q)
     toks = _toks(q)
     if not toks:
         return []
@@ -503,7 +508,8 @@ def fresh_candidates(c, q, k=16, stores=None):
             extra = 0
         words = name.split()
         lead = words[1] if len(words) > 1 and words[0] in ("מארז", "סלסלת", "ארגז") else (words[0] if words else "")
-        score = (-r["r"] + math.log1p(r["pop"]) - 0.9 * max(0, len(words) - len(toks)) - 2.5 * extra
+        # bm25 רק במשקל קטן: "עגבניות קוביות" מתאים לכל צורות המילה (עגבניות*, עגבני*) וקיבל ציון גבוה מ"עגבניה" הטרייה
+        score = (-0.3 * r["r"] + math.log1p(r["pop"]) - 0.9 * max(0, len(words) - len(toks)) - 2.5 * extra
                  + (0 if PACKED.search(name) else 1.5) + (1.0 if ("weighted" in r.keys() and r["weighted"]) else 0))
         if any(lead.startswith(h) for h in heads):
             strict[r["code"]] = max(score, strict.get(r["code"], -1e9))
@@ -519,6 +525,14 @@ def fresh_candidates(c, q, k=16, stores=None):
         names = {r[0]: norm(r[1]) for r in c.execute(f"select code, name from items where code in ({','.join('?' * len(out))})", out)}
         out = [x for x in out if not PROCESSED.search(names.get(x, ""))]  # עדיף בלי מחיר מאשר מחיר של חמוצים
     return weighted_first(c, out[:k])
+
+
+def same_thing(q, name):
+    """קוד פנימי קצר ("402", "5") הוא מוצר אחר בכל רשת: ברשת אחת עגבניה ובאחרת "עמלת החזרת צ'ק".
+    מקבלים קוד כזה בסניף רק כשהשם שלו שם מתאים לבקשה."""
+    toks = _toks(FRESH_ALIAS.get(norm(q), q))
+    n = norm(name)
+    return not toks or any(h in n for h in _stems(toks[0]))
 
 
 SIZE_WORDS = {"גדול": "l", "גדולות": "l", "לארג": "l", "בינוני": "m", "בינוניות": "m", "מדיום": "m", "קטן": "s", "קטנות": "s", "ענק": "xl"}
@@ -804,7 +818,7 @@ def prices(store: str = Query(..., max_length=40), items: str = Query(..., max_l
                 codes = closest_to(c, codes[0], it["q"], [s["id"]], pool)
             else:
                 codes = pool(c, it["q"], k=12, stores=[s["id"]])
-            rows = find(codes)
+            rows = [r for r in find(codes) if len(r["code"]) >= 7 or same_thing(it["q"], r["name"])]
         rank = {code: n for n, code in enumerate(codes)}
         rows = sorted(rows, key=lambda r: rank.get(r["code"], 99))[:5]
         promos = active_promos(c, [s["id"]], [r["code"] for r in rows])
@@ -853,7 +867,7 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
         if w.get("code"):  # מוצר שנבחר מדויק — רק הוא, בכל הסניפים
             codes = [w["code"]]
         else:  # לפי משקל: יותר אפשרויות, כי לכל רשת יש קוד פנימי משלה לעגבניות בשקילה
-            codes = fresh_candidates(c, w["q"], k=16, stores=sid) if w.get("kg") else candidates(c, w["q"], stores=sid)
+            codes = fresh_candidates(c, w["q"], k=40, stores=sid) if w.get("kg") else candidates(c, w["q"], stores=sid)
         per_item.append(codes)
         all_codes.update(codes)
     have = {}
@@ -873,7 +887,7 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
         for n, codes in enumerate(per_item):
             by_kg = bool(wanted[n].get("kg"))
             for code in codes:  # אותו מוצר בכל הסניפים כשאפשר — ואם אין, ההתאמה הבאה (לפי משקל: רק מה שיודעים את המחיר שלו לק"ג)
-                if code in have.get(s, {}) and (not by_kg or have[s][code][2]):
+                if code in have.get(s, {}) and (not by_kg or have[s][code][2]) and (len(code) >= 7 or same_thing(wanted[n]["q"], have[s][code][0])):
                     chosen[(s, n)] = code
                     break
     promos = active_promos(c, sid, list({v for v in chosen.values()}))
