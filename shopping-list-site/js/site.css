@@ -2919,6 +2919,19 @@ body.dark .rt94a button.rt94sw{background:#3f9d4a;border-color:#3f9d4a}
 .rt94row{display:flex;gap:6px;align-items:stretch}
 .rt94row .rt94st{flex:1;min-width:0}
 .rt94list.noX .rt94x{display:none}
+.rt94t small.rt94hint{color:#1d4f91;font-weight:600}body.dark .rt94t small.rt94hint{color:#9cc2ff}
+/* 📋 כל המחירים בחלון (לחיצה על הפס) */
+.rt94sum{font-size:15px;margin:0 0 8px}.rt94sum b{font-size:20px;color:#1b5e20}body.dark .rt94sum b{color:#8fe0a0}
+#rt94sheet .rt94a{margin:0 0 10px}
+.rt94rows{display:flex;flex-direction:column}
+.rt94r{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}.rt94r:first-child{border-top:0}
+.rt94r.done{opacity:.55}
+.rt94rn{flex:1 1 9em;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px;overflow-wrap:anywhere}.rt94rn small{color:var(--muted);font-size:12px;font-weight:400}
+.rt94rp{flex:none;display:flex;flex-direction:column;align-items:flex-end;text-align:end}.rt94rp b{color:#1b5e20;font-size:15px}.rt94rp small{color:var(--muted);font-size:12px}
+.rt94rp.away b{color:#1d4f91}body.dark .rt94rp b{color:#8fe0a0}body.dark .rt94rp.away b{color:#9cc2ff}
+#v8SheetBody button.rt94mv{display:inline-flex;align-items:center;padding:2px 9px!important;min-height:26px!important;border:1px dashed #2e7d32!important;border-radius:999px!important;background:transparent!important;color:#1b5e20!important;font:inherit!important;font-size:12px!important;font-weight:600!important;cursor:pointer;width:auto!important}
+#v8SheetBody button.rt94mv.back{border-color:var(--chipbr)!important;color:var(--muted)!important}
+body.dark #v8SheetBody button.rt94mv{color:#8fe0a0!important;border-color:#3f9d4a!important}
 .rt94cur{display:flex;gap:8px;align-items:stretch}.rt94cur .wg93hint{flex:1 1 10em;margin:0}.rt94cur .mini{flex:none}
 /* כמה יוצא בכל סופר — שורה מעל הפס, נשברת ולא נחתכת (במסך קטן הפס עצמו צר בגלל הכפתורים הצפים) */
 .rt94c{flex-basis:100%;color:var(--muted);font-size:12px}

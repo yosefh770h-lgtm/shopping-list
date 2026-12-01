@@ -1827,7 +1827,15 @@ await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר �
   await page.click('#rt94a [data-rt94a="home"]');
   await page.waitForFunction(() => /31\.90/.test(document.querySelector('#rt94').textContent));
   // 🏙️ כל הסופרים בעיר: בקשה אחת לפי העיר של הסופר הראשי, והחלוקה לכל היותר ל-3 סופרים
-  await page.click('#rt94'); await page.waitForSelector('#rtAll');
+  // 📋 לחיצה על הפס: כל המחירים בחלון אחד (בטלפון קטן קשה לראות את התגיות ליד המוצרים), ומשם להגדרות
+  await page.click('#rt94'); await page.waitForSelector('#rt94sheet');
+  const ps = await page.locator('#rt94sheet').innerText();
+  assert(/חלב/.test(ps) && /6\.20/.test(ps) && /שופרסל.*5\.50/.test(ps) && /עגבניות/.test(ps) && /אין מחיר/.test(ps), 'חלון המחירים: ' + ps);
+  await shot('10-מסך-קטן-כל-המחירים-בחלון');
+  await page.click('#rt94sheet [data-rt94mv="חלב|2:2"]'); await page.waitForFunction(() => /31\.20/.test(document.querySelector('#rt94sheet .rt94sum').textContent));
+  assert(await page.locator('#rt94sheet [data-rt94mv="חלב|"]').count() === 1, 'העברה מתוך החלון לא עודכנה');
+  await page.click('#rt94sheet [data-rt94a="home"]'); await page.waitForFunction(() => /31\.90/.test(document.querySelector('#rt94sheet .rt94sum').textContent));
+  await page.click('[data-rt94set]'); await page.waitForSelector('#rtAll');
   assert(/כל הסופרים בבני ברק/.test(await page.locator('label:has(#rtAll)').innerText()), 'אין אפשרות לכל העיר');
   await page.check('#rtAll'); assert(await page.locator('#rtMore').isHidden(), 'בכל העיר לא צריך לבחור סופרים');
   await page.click('#rtSave');
@@ -1840,7 +1848,7 @@ await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר �
   assert(await page.locator('#rt94a .rt94bys').count() <= 3, 'חילק ליותר מ-3 סופרים');
   await page.click('#rt94a [data-rt94a="home"]');
   // כיבוי — הכל נעלם
-  await page.click('#rt94'); await page.waitForSelector('#rtOn');
+  await page.click('#rt94'); await page.click('[data-rt94set]'); await page.waitForSelector('#rtOn');
   await page.uncheck('#rtOn'); await page.click('#rtSave');
   assert(!(await page.locator('#rt94').count()) && !(await page.locator('#paneList .rt94p').count()), 'כיבוי לא מסתיר');
   assert(!errors.length, errors.join(' | '));
