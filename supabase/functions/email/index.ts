@@ -223,8 +223,8 @@ export const QUICK: Record<string, { label: string; icon: string; path: string }
   apk: { label: "האפליקציה לאנדרואיד", icon: "📱", path: "/?apk" },
   offapk: { label: "רשימת קניות אופליין", icon: "📴", path: "/?offapk" },
 };
-// הגרסאות של האפליקציות — מהאתר (download/app-version.json, download/offline-version.json), פעם אחת לכל ריצה
-export type Apps = { app?: string; off?: string };
+// הגרסאות של האפליקציות — מהאתר (download/app-version.json, offline-version.json, next-version.json = מה בגרסה הבאה), פעם אחת לכל ריצה
+export type Apps = { app?: string; off?: string; next?: { version: string; notes: string[] } };
 let appsCache: Promise<Apps> | null = null;
 export function appsInfo(): Promise<Apps> {
   const ver = async (f: string) => {
@@ -234,7 +234,18 @@ export function appsInfo(): Promise<Apps> {
       return /^\d{1,3}(\.\d{1,3}){0,3}$/.test(v) ? v : undefined;
     } catch { return undefined; }
   };
-  return appsCache ||= Promise.all([ver("app-version.json"), ver("offline-version.json")]).then(([app, off]) => ({ app, off }));
+  const next = async () => {
+    try {
+      const r = await fetch(`${SITE}/download/next-version.json?t=${Date.now()}`, { signal: AbortSignal.timeout(8000), headers: { "Cache-Control": "no-cache" } });
+      const a = r.ok ? appVerOf(await r.json()) : null;
+      return a && a.notes.length ? { version: a.version, notes: a.notes.slice(0, 4) } : undefined;
+    } catch { return undefined; }
+  };
+  return appsCache ||= Promise.all([ver("app-version.json"), ver("offline-version.json"), next()]).then(([app, off, nx]) => {
+    // "בקרוב" רק כשהגרסה הבאה עוד לא יצאה
+    const newer = !!nx && !!app && nx.version.split(".").map(Number).reduce((d, n, i) => d || n - (Number(app.split(".")[i]) || 0), 0) > 0;
+    return { app, off, next: newer || (nx && !app) ? nx : undefined };
+  });
 }
 export function quickLink(g: string) {
   const q = QUICK[g];
@@ -309,7 +320,18 @@ ${appRow("offapk", "רשימת קניות אופליין", av.off, "אפליקצ
     "מסתנכרנת עם הטלפון או המחשב של המשפחה בבלוטות', בקוד QR או בקוד שיתוף",
     "לוח עברי ודף יומי, גם בלי חיבור",
   ], true)}
-</table></td></tr></table></td></tr>`;
+</table>${av.next ? `
+<div style="margin:16px 0 0;padding:14px 16px;background:#fff8e6;border:1px solid #f5e1a8;border-radius:10px;text-align:right">
+<div style="font-family:${FONT};font-size:14px;font-weight:700;color:#7a5b00;padding:0 0 4px">🔜 בקרוב בגרסה ${esc(av.next.version)} של האפליקציה</div>
+${av.next.notes.map((x) => `<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054">• ${esc(x)}</div>`).join("")}
+</div>` : ""}
+</td></tr></table></td></tr>
+<tr><td style="padding:0 0 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#eef3fb;border:1px solid #d6e2f3;border-radius:12px"><tr><td style="padding:20px 22px;text-align:right">
+<div style="font-family:${FONT};font-size:17px;line-height:1.45;font-weight:700;color:#101828;padding:0 0 4px">💡 יש לכם רעיון, בקשה או הערה?</div>
+<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054;padding:0 0 12px">אנחנו בונים את רשימת קניות יחד איתכם. ספרו לנו מה להוסיף או מה לשנות, נשמח לשמוע את חוות דעתכם. אפשר גם פשוט להשיב למייל הזה.</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td style="background:${NAVY};border-radius:8px;mso-padding-alt:10px 20px"><a href="mailto:info@yamshopping.com?subject=${encodeURIComponent("הצעה לרשימת קניות")}" style="display:inline-block;padding:10px 20px;font-family:${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">לשליחת הצעה</a></td></tr></table>
+</td></tr></table></td></tr>`;
   const quick = app ? "" : `<tr><td class="px" style="padding:6px 28px 4px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
 ${["list", "prices", "stores"].map((g) => `<td width="33%" align="center" valign="top" style="width:33%;padding:0 4px"><a href="${go(g)}" style="display:block;background:#ffffff;border:1px solid ${LINE};border-radius:10px;padding:12px 4px;font-family:${FONT};font-size:13px;font-weight:700;color:${NAVY};text-decoration:none"><span style="font-size:20px;line-height:28px">${QUICK[g].icon}</span><br>${QUICK[g].label}</a></td>`).join("")}
@@ -373,6 +395,8 @@ ${why}<br>
     ...items.map((i, k) => [(items.length > 1 ? `${k + 1}. ` : "") + (i.title || ""), plain(i.text || "")].filter(Boolean).join("\n")),
     app ? undefined : `🧺 איפה הסל הכי זול השבוע בעיר שלך? ${quickLink("sal")}`,
     app ? undefined : `📱 האפליקציה לאנדרואיד${av.app ? ` (גרסה ${av.app})` : ""}: וידג'ט במסך הבית, התראות על מבצעים, והוספה בקול. ${quickLink("apk")}\n📴 רשימת קניות אופליין${av.off ? ` (גרסה ${av.off})` : ""}: בלי אינטרנט בכלל, גם בטלפון כשר. סנכרון בבלוטות', QR או קוד שיתוף. ${quickLink("offapk")}`,
+    app || !av.next ? undefined : `🔜 בקרוב בגרסה ${av.next.version}:\n${av.next.notes.map((x) => "• " + x).join("\n")}`,
+    app ? undefined : "💡 יש לכם רעיון, בקשה או הערה? ספרו לנו מה להוסיף או לשנות, נשמח לשמוע את חוות דעתכם. אפשר פשוט להשיב למייל הזה.",
     plain(c.outro || ""), `${c.cta || "לכניסה לאתר"}: ${app ? linkFor(c, 1) : SITE + "/?src=mail"}`, "בברכה,\nצוות רשימת קניות\nwww.yamshopping.com",
     "שאלות והערות: אפשר להשיב למייל זה או לכתוב ל-info@yamshopping.com", why,
     `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`,
