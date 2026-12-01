@@ -80,6 +80,14 @@ await test('סידורים דרך יאמי + מלל ארוך לא בורח מה�
   const r = await page.evaluate(() => ({ e: state.errands.map((e) => e.t + (e.done ? '✓' : '')), sw: document.querySelector('#botMsgs').scrollWidth, cw: document.querySelector('#botMsgs').clientWidth }));
   assert(r.e.includes('לעבור אצל התופרת✓') && r.e.includes('לשלוח אישור מחלה'), 'סידורים: ' + r.e.join(','));
   assert(r.sw <= r.cw + 1, 'הצ\'אט רחב מהמסך: ' + r.sw + '>' + r.cw);
+  // ✏️ עריכת תזכורת: הטקסט, המקום והתאריך
+  await page.evaluate(() => { document.querySelector('#botSheet').classList.remove('open'); openErrands(false); });
+  const id = await page.evaluate(() => state.errands.find((e) => e.t === 'לשלוח אישור מחלה').id);
+  await page.click('[data-eedit="' + id + '"]'); await page.waitForSelector('#er17et');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/עריכת-תזכורת.png' });
+  await page.fill('#er17et', 'לשלוח אישור מחלה לגן'); await page.fill('#er17ep', 'הגן של יוסי'); await page.press('#er17et', 'Enter');
+  const ed = await page.evaluate((id) => { const e = state.errands.find((x) => x.id === id); return e.t + '|' + e.place; }, id);
+  assert(ed === 'לשלוח אישור מחלה לגן|הגן של יוסי' && !(await page.locator('.er17edit').count()), 'עריכת תזכורת: ' + ed);
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -1704,6 +1712,11 @@ await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נ�
   const share = await page.evaluate(() => document.querySelector('#srvRes')._share());
   assert(/כמה תעלה הקנייה/.test(share) && /🥇 רשת א/.test(share) && /🥈 רשת ב/.test(share) && /עגבניות 1\.5 ק״ג/.test(share) && /מלפפון 3 יח׳ ≈ 360 גרם \(משוער\)/.test(share) && /המחיר הקובע הוא בקופה/.test(share), 'טקסט השיתוף: ' + share);
   assert(await page.locator('#srvRes [data-srvshare]').isVisible(), 'אין כפתור שיתוף של הסכום');
+  // ✏️ את הטקסט אפשר לשנות לפני השליחה
+  await page.click('#srvRes [data-srvshare]'); await page.waitForSelector('#srvShTxt');
+  assert(/🥇 רשת א/.test(await page.inputValue('#srvShTxt')), 'הטקסט לעריכה ריק');
+  await page.fill('#srvShTxt', 'מי הולך לקנות?\n' + share); await page.click('#srvShGo'); await page.waitForSelector('#shpop18');
+  await page.evaluate(() => closeShare18());
   assert(/7\.00.*לק״ג בקופה · .*3/.test(t), 'מה שאנשים שילמו בפועל לא מוצג: ' + t);
   // המחשבון
   await page.evaluate(() => openWeighCalc({ name: 'מלפפון', n: 4, u: 'u' }));
@@ -1744,9 +1757,15 @@ await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר �
         return P[n] ? { q: n, qty: 1, matches: [{ code: '1', name: n + ' תנובה', price: P[n], cost: P[n], regular: P[n], deal: n === 'ביצים' ? { text: '2 ב-22' } : null }].concat(n === 'ביצים' ? [{ code: '7', name: 'ביצים L חופש', price: 9.9, cost: 9.9, regular: 9.9 }] : []) } : { q: n, qty: 1, matches: [] }; }) }); }
     if (p === '/compare') { const SH = { 'חלב': 5.5, 'לחם': 7.9, 'ביצים': 13 }; const items = (u.searchParams.get('items') || '').split('|');
       const lines = items.map((it) => { const n = it.replace(/[#*].*$/, ''); return n === 'עגבניות' ? { q: n, qty: 1, found: true, code: '8', name: 'עגבניות', price: 7.5, cost: 7.5, kg: 1 } : SH[n] ? { q: n, qty: 1, found: true, code: '3', name: n + ' שופרסל', price: SH[n], cost: SH[n] } : { q: n, qty: 1, found: false }; });
-      return json({ items: [], missing: [], stores: [{ store: '2:2', chain: 'SHUFERSAL', chain_name: 'שופרסל', name: 'דיל', city: 'בני ברק', total: 0, found: 0, lines }] }); }
+      const sh = { store: '2:2', chain: 'SHUFERSAL', chain_name: 'שופרסל', name: 'דיל', city: 'בני ברק', total: 0, found: 0, lines };
+      if (!u.searchParams.get('city')) return json({ items: [], missing: [], stores: [sh] });
+      // כל העיר: גם הסופר הראשי חוזר (לא סופרים אותו פעמיים), ועוד שלושה — אחד זול בביצים, אחד זול רק בעגבניות
+      const ln = (prices) => items.map((it) => { const n = it.replace(/[#*].*$/, ''); return prices[n] ? { q: n, qty: 1, found: true, code: '5', name: n, price: prices[n], cost: prices[n] } : { q: n, qty: 1, found: false }; });
+      return json({ items: [], missing: [], stores: [{ ...S, total: 0, found: 0, lines: ln(P) }, sh,
+        { store: '4:4', chain: 'YOCHANANOF', chain_name: 'יוחננוף', name: 'מרכז', city: 'בני ברק', total: 0, found: 0, lines: ln({ 'ביצים': 7.5, 'חלב': 6.4 }) },
+        { store: '5:5', chain: 'VICTORY', chain_name: 'ויקטורי', name: 'מרכז', city: 'בני ברק', total: 0, found: 0, lines: ln({ 'עגבניות': 6.5 }) }] }); }
     return json({ items: [], missing: [], stores: [] }); };
-  const { ctx, page, errors } = await newPage({ priceApi, scale: process.env.SHOTS ? 2 : 1 });
+  const { ctx, page, errors } = await newPage({ priceApi, scale: process.env.SHOTS ? 2 : 1});
   const shot = async (name, bottom, dark) => { if (!process.env.SHOTS) return; await page.evaluate(([b, d]) => { document.body.classList.toggle('dark', !!d); const p = document.querySelector('#paneList'); p.scrollTop = b ? p.scrollHeight : 0; }, [bottom, dark]); await page.waitForTimeout(3000); await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }); await page.evaluate(() => document.body.classList.remove('dark')); };
   await page.evaluate(() => { applyConfig('collector', { public: true }); curList().items = []; ['חלב', 'לחם'].forEach((n) => addItem(n, '')); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); setTab('list'); render(); });
   // מי שעוד לא הדליק רואה כפתור בפס העליון. אורח מקבל הצעה להירשם (כל שינוי ברשימה הוא חיפוש — לא לשרוף לו את החיפושים לניסיון)
@@ -1798,9 +1817,28 @@ await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר �
   await shot('6-מחלקים-בין-סופרים', true);
   await page.click('#rt94a [data-rt94a="best"]');
   await page.waitForFunction(() => /30\.20/.test(document.querySelector('#rt94').textContent));
-  assert(/רמי לוי.*16\.80.*שופרסל.*13\.40|שופרסל.*13\.40.*רמי לוי.*16\.80/.test(await page.locator('#rt94').innerText()), 'פירוט לפי סופר: ' + await page.locator('#rt94').innerText());
+  const by = await page.locator('#rt94a .rt94by').innerText();
+  assert(/רמי לוי.*16\.80/.test(by) && /שופרסל.*13\.40/.test(by) && /מחולק בין 2 סופרים/.test(await page.locator('#rt94').innerText()), 'פירוט לפי סופר: ' + by);
+  // 📱 מסך של 5 אינץ׳: שום טקסט בפס ובשורה שמעליו לא נחתך
+  await page.setViewportSize({ width: 360, height: 640 }); await page.evaluate(() => { const p = document.querySelector('#paneList'); p.scrollTop = p.scrollHeight; }); await page.waitForTimeout(300);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('#rt94 *, #rt94a *')].filter((e) => e.children.length === 0 && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  assert(!cut.length, 'נחתך במסך קטן: ' + cut.join(' | '));
+  await shot('7-מסך-קטן-חלוקה-בין-סופרים', true);
   await page.click('#rt94a [data-rt94a="home"]');
   await page.waitForFunction(() => /31\.90/.test(document.querySelector('#rt94').textContent));
+  // 🏙️ כל הסופרים בעיר: בקשה אחת לפי העיר של הסופר הראשי, והחלוקה לכל היותר ל-3 סופרים
+  await page.click('#rt94'); await page.waitForSelector('#rtAll');
+  assert(/כל הסופרים בבני ברק/.test(await page.locator('label:has(#rtAll)').innerText()), 'אין אפשרות לכל העיר');
+  await page.check('#rtAll'); assert(await page.locator('#rtMore').isHidden(), 'בכל העיר לא צריך לבחור סופרים');
+  await page.click('#rtSave');
+  await page.waitForFunction(() => /מול 3 סופרים בבני ברק/.test((document.querySelector('#rt94a') || {}).textContent || ''), null, { timeout: 5000 });
+  assert(asked.some((x) => x.startsWith('/compare') && /city=בני[+ ]ברק/.test(x) && /online=0/.test(x)), 'לא השווה לפי עיר: ' + asked.filter((x) => x.startsWith('/compare')).join(' ; '));
+  await page.waitForSelector('#paneList [data-rt94mv^="ביצים|4:4"]');
+  await shot('8-כל-הסופרים-בעיר', true); await shot('9-מסך-קטן-מחירים-ליד-המוצרים');
+  await page.click('#rt94a [data-rt94a="best"]');
+  await page.waitForFunction(() => document.querySelectorAll('#rt94a .rt94bys').length >= 2);
+  assert(await page.locator('#rt94a .rt94bys').count() <= 3, 'חילק ליותר מ-3 סופרים');
+  await page.click('#rt94a [data-rt94a="home"]');
   // כיבוי — הכל נעלם
   await page.click('#rt94'); await page.waitForSelector('#rtOn');
   await page.uncheck('#rtOn'); await page.click('#rtSave');

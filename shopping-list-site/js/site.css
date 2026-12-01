@@ -1265,6 +1265,7 @@ body.dark .errstrip17 .eh17{color:#f3e3b0}
 .err17.edragging{position:relative;z-index:5;background:var(--recv);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.18)}
 .err17.ebefore{box-shadow:inset 0 3px 0 var(--hdr2)}.err17.eafter{box-shadow:inset 0 -3px 0 var(--hdr2)}
 .er17tip{margin:-2px 0 4px;font-size:13px}
+.er17edit{display:flex;flex-direction:column;gap:8px;padding:10px;margin:6px 0;border:1px solid var(--hdr2);border-radius:12px;background:var(--panel)}.er17edit #er17et{font-size:16px}
 body.ebusy,body.ebusy *{cursor:grabbing!important;user-select:none!important}
 .er17more,.er17done{margin:6px 0}.er17more summary,.er17done summary{cursor:pointer;color:var(--hdr2);font-size:14px;padding:4px 0}
 
@@ -2886,7 +2887,9 @@ body.dark .rt94p.deal{background:#3a2a14;color:#ffbf73}
 #v8SheetBody button.rt94st.on{border-color:#2e7d32!important;background:#e8f3ea!important}
 body.dark #v8SheetBody button.rt94st.on{background:#1d3a26!important}
 /* בטלפון: הכפתורים הצפים (ימי, נגישות) יושבים בפינות התחתונות — הפס משאיר להם מקום */
-@media (max-width:700px){#paneList button.rt94{padding-inline:62px;min-height:64px}.rt94b{min-width:96px}}
+@media (max-width:700px){#paneList button.rt94{padding-inline:62px;min-height:64px}.rt94b{min-width:96px}.rt94t small{white-space:normal}}
+/* 📱 5 אינץ׳ ומטה: פס נמוך יותר שלא מכסה את הרשימה, ובלי שם הסניף (רואים אותו בהגדרות) */
+@media (max-width:400px){#paneList button.rt94{padding:6px 48px 6px 66px;padding-inline:48px 66px;gap:6px;min-height:0}.rt94t{line-height:1.25}.rt94l{font-size:13px}.rt94l b{font-size:17px}.rt94b{min-width:84px}.rt94b b{font-size:13px}.rt94br{display:none}.rt94a button{flex:1 1 auto}}
 /* ⚠️ מוצר שהעביר את הקנייה מעל התקציב — הודעה עדינה מעל הפס */
 .rt94w{position:relative;margin:12px 0 0;padding:12px 14px 10px;border:1px solid #f0c9a0;border-radius:16px;background:#fff8ef;color:var(--text);font-size:14px;line-height:1.45}
 body.dark .rt94w{background:#2a2114;border-color:#6b4f2a}
@@ -2915,6 +2918,14 @@ body.dark .rt94a button.rt94sw{background:#3f9d4a;border-color:#3f9d4a}
 .rt94a .sec{background:var(--panel);color:var(--text);border:1px solid var(--line)}
 .rt94row{display:flex;gap:6px;align-items:stretch}
 .rt94row .rt94st{flex:1;min-width:0}
+.rt94list.noX .rt94x{display:none}
+.rt94cur{display:flex;gap:8px;align-items:stretch}.rt94cur .wg93hint{flex:1 1 10em;margin:0}.rt94cur .mini{flex:none}
+/* כמה יוצא בכל סופר — שורה מעל הפס, נשברת ולא נחתכת (במסך קטן הפס עצמו צר בגלל הכפתורים הצפים) */
+.rt94c{flex-basis:100%;color:var(--muted);font-size:12px}
+.rt94by{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.rt94bys{display:inline-block;padding:3px 10px;border-radius:999px;background:#e6eefb;color:#1d4f91;font-size:12.5px;line-height:1.4}
+.rt94bys.main{background:#e8f3ea;color:#1b5e20}
+body.dark .rt94bys{background:#1b2a40;color:#9cc2ff}body.dark .rt94bys.main{background:#1d3a26;color:#8fe0a0}
 #v8SheetBody button.rt94x{flex:none;width:auto!important;padding:6px 10px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--panel)!important;color:var(--text)!important;font:inherit!important;font-size:12px!important;cursor:pointer;min-height:auto!important;margin:0!important}
 #v8SheetBody button.rt94x.on{border-color:#2e7d32!important;background:#e8f3ea!important;color:#1b5e20!important}
 body.dark #v8SheetBody button.rt94x.on{background:#1d3a26!important;color:#8fe0a0!important}

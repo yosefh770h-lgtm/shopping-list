@@ -408,8 +408,13 @@ function srvBasketMount(box,itemsArg){
   let where='';
   const run=async p=>{res.innerHTML='<p class="muted-note">'+T('מחשבת... 🧮','Calculating... 🧮')+'</p>';where=p.city||T('קרוב אליי','near me');
     try{draw(await priceApi('/compare',Object.assign({items:param,limit:40,exclude:hid.join(',')},p)));if(window.weighAfter)weighAfter(res);}catch(e){res.innerHTML='<p class="muted-note">⚠️ '+esc(e.message||'')+'</p>';}};
-  res.addEventListener('click',e=>{if(!e.target.closest('[data-srvshare]')||!res._share)return;const t=res._share();
-    if(typeof openShare18==='function')openShare18({what:T('כמה תעלה הקנייה','Shopping cost'),title:T('כמה תעלה הקנייה','What the shopping will cost'),text:t});else copyText(t);});
+  /* ✏️ לפני השליחה רואים את הטקסט ואפשר לשנות או להוסיף (למשל "מי הולך לקנות?") */
+  res.addEventListener('click',e=>{if(!e.target.closest('[data-srvshare]')||!res._share)return;
+    const b=openSheet('📤 '+T('כמה תעלה הקנייה','What the shopping will cost'),'<div class="wg93f"><label class="il" for="srvShTxt">'+T('אפשר לשנות או להוסיף לפני השליחה','You can edit or add before sending')+'</label>'+
+      '<textarea id="srvShTxt" rows="11" maxlength="3000" style="width:100%;box-sizing:border-box;font:inherit;font-size:15px;line-height:1.5">'+esc(res._share())+'</textarea>'+
+      '<button type="button" id="srvShGo" class="wg93btn">📤 '+T('לשתף','Share')+'</button></div>');
+    b.querySelector('#srvShGo').onclick=()=>{const t=b.querySelector('#srvShTxt').value.trim();if(!t)return;closeSheet();
+      if(typeof openShare18==='function')openShare18({what:T('כמה תעלה הקנייה','Shopping cost'),title:T('כמה תעלה הקנייה','What the shopping will cost'),text:t});else copyText(t);};});
   wrap.querySelector('#srvGo').onclick=()=>{const c=cityIn.value.trim();if(c)run({city:c});};
   cityIn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();wrap.querySelector('#srvGo').click();}};
   let tmr=0;cityIn.oninput=()=>{clearTimeout(tmr);const q=cityIn.value.trim();if(q.length<2)return;tmr=setTimeout(async()=>{try{const cs=await priceApi('/cities',{q});wrap.querySelector('#srvCities').innerHTML=cs.map(c=>'<option value="'+esc(c.city)+'">'+c.stores+' '+T('סניפים','branches')+'</option>').join('');}catch(e){}},250);};

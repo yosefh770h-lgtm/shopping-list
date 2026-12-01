@@ -64,6 +64,7 @@ function errRow(e,compact){
     '<button class="ck17" data-edone="'+esc(e.id)+'" aria-label="'+(e.done?T('להחזיר','Undo'):T('בוצע','Done'))+'">'+(e.done?'✓':'')+'</button>'+
     '<span class="et17"><b>'+esc(e.t)+'</b>'+((e.place||e.due)&&!compact?'<small>'+(e.place?'📍 '+esc(e.place):'')+(e.place&&e.due?' · ':'')+(e.due?'🗓️ '+esc(errDueText(e.due)):'')+'</small>':'')+(compact&&e.due?' <small class="due17">'+esc(errDueText(e.due))+'</small>':'')+'</span>'+
     (e.place&&!e.done?'<button class="mini" data-ewaze="'+esc(e.id)+'" aria-label="'+T('ניווט','Navigate')+'">🧭</button>':'')+
+    (compact||e.done?'':'<button class="mini" data-eedit="'+esc(e.id)+'" aria-label="'+esc(T('עריכת '+e.t,'Edit '+e.t))+'">✏️</button>')+
     (compact?'':'<button class="mini" data-edel="'+esc(e.id)+'" aria-label="'+T('מחיקה','Delete')+'">✕</button>')+'</div>';}
 /* פס קטן בראש הרשימה — מופיע רק כשיש סידורים פתוחים */
 function errStrip(){const o=errOpen();if(!o.length)return '';
@@ -92,9 +93,22 @@ function openErrands(focus){
     const idea=e.target.closest('[data-eidea]');if(idea){$17('#er17t').value=idea.dataset.eidea;$17('#er17t').focus();return;}
     const dn=e.target.closest('[data-edone]');if(dn){const x=state.errands.find(y=>y.id===dn.dataset.edone);if(x){errSet(x.id,{done:!x.done});if(x.done)flash('✓ '+T('כל הכבוד!','Nice!'));}draw();return;}
     const dl=e.target.closest('[data-edel]');if(dl){errSet(dl.dataset.edel,{del:true});draw();return;}
+    /* ✏️ עריכה: לחיצה על העיפרון או על הטקסט — משנים את הטקסט, המקום והתאריך במקום */
+    const ed=e.target.closest('[data-eedit]')||(e.target.closest('.er17list .et17')&&e.target.closest('.err17'));
+    if(ed){const id=ed.dataset.eedit||ed.dataset.eid,x=state.errands.find(y=>y.id===id),row=b.querySelector('.err17[data-eid="'+CSS.escape(id)+'"]');if(!x||!row||x.done)return;
+      row.outerHTML='<div class="er17edit" data-eeid="'+esc(id)+'"><input id="er17et" maxlength="120" value="'+esc(x.t)+'" aria-label="'+T('מה צריך לעשות','What to do')+'">'+
+        '<div class="grid2"><div><label class="il" for="er17ep">📍 '+T('איפה','Where')+'</label><input id="er17ep" maxlength="80" value="'+esc(x.place||'')+'"></div><div><label class="il" for="er17ed">🗓️ '+T('עד מתי','By when')+'</label><input id="er17ed" type="date" value="'+esc(x.due||'')+'"></div></div>'+
+        '<div class="row2"><button type="button" data-eesave="1">💾 '+T('שמירה','Save')+'</button><button type="button" class="sec" data-eecancel="1">'+T('ביטול','Cancel')+'</button></div></div>';
+      const i=b.querySelector('#er17et');i.focus();i.setSelectionRange(i.value.length,i.value.length);return;}
+    if(e.target.closest('[data-eecancel]')){draw();return;}
+    if(e.target.closest('[data-eesave]')){saveEdit();return;}
     const wz=e.target.closest('[data-ewaze]');if(wz){const x=state.errands.find(y=>y.id===wz.dataset.ewaze);if(x&&x.place)openWaze(x.place);return;}
     if(e.target.closest('[data-eclear]')){errDone().forEach(x=>{x.del=true;x.ts=Date.now();});save();render();draw();}};
-  b.onkeydown=e=>{if(e.target.id==='er17t'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();add();}};
+  const saveEdit=()=>{const f=b.querySelector('.er17edit');if(!f)return;const t=b.querySelector('#er17et').value.replace(/\s+/g,' ').trim().slice(0,120);
+    if(!t){b.querySelector('#er17et').focus();return;}if(hasProfanity(t)){flash('🙏');return;}const due=b.querySelector('#er17ed').value;
+    errSet(f.dataset.eeid,{t,place:b.querySelector('#er17ep').value.trim().slice(0,80),due:/^\d{4}-\d{2}-\d{2}$/.test(due)?due:''});flash('✏️ '+T('עודכן','Updated'));draw();};
+  b.onkeydown=e=>{if(e.target.id==='er17t'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();add();}
+    if(e.target.closest('.er17edit')&&!e.isComposing){if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();saveEdit();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();draw();}}};
 }
 document.addEventListener('click',e=>{
   const op=e.target.closest('[data-eopen]');if(op){e.stopPropagation();openErrands();return;}
