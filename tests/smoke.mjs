@@ -80,6 +80,14 @@ await test('סידורים דרך יאמי + מלל ארוך לא בורח מה�
   const r = await page.evaluate(() => ({ e: state.errands.map((e) => e.t + (e.done ? '✓' : '')), sw: document.querySelector('#botMsgs').scrollWidth, cw: document.querySelector('#botMsgs').clientWidth }));
   assert(r.e.includes('לעבור אצל התופרת✓') && r.e.includes('לשלוח אישור מחלה'), 'סידורים: ' + r.e.join(','));
   assert(r.sw <= r.cw + 1, 'הצ\'אט רחב מהמסך: ' + r.sw + '>' + r.cw);
+  // ✏️ עריכת תזכורת: הטקסט, המקום והתאריך
+  await page.evaluate(() => { document.querySelector('#botSheet').classList.remove('open'); openErrands(false); });
+  const id = await page.evaluate(() => state.errands.find((e) => e.t === 'לשלוח אישור מחלה').id);
+  await page.click('[data-eedit="' + id + '"]'); await page.waitForSelector('#er17et');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/עריכת-תזכורת.png' });
+  await page.fill('#er17et', 'לשלוח אישור מחלה לגן'); await page.fill('#er17ep', 'הגן של יוסי'); await page.press('#er17et', 'Enter');
+  const ed = await page.evaluate((id) => { const e = state.errands.find((x) => x.id === id); return e.t + '|' + e.place; }, id);
+  assert(ed === 'לשלוח אישור מחלה לגן|הגן של יוסי' && !(await page.locator('.er17edit').count()), 'עריכת תזכורת: ' + ed);
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
