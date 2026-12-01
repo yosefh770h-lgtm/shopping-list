@@ -2662,7 +2662,9 @@ details.ways66 .btn,details.ways66 .apkdl53{display:block;width:100%;margin-top:
 :is(#bo,body) .bar43 .it43{display:flex;align-items:center;gap:8px;background:var(--c-panel);border:1px solid var(--c-line);border-inline-start:3px solid var(--c-acc);border-radius:12px;padding:6px 10px;margin:0 0 6px;font-size:13px}
 :is(#bo,body) .bar43 .it43 span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}:is(#bo,body) .bar43 img{width:44px;height:44px;object-fit:cover;border-radius:8px}
 :is(#bo,body) .bar43 button{border:0;background:none;font-size:16px;cursor:pointer;color:inherit;padding:2px 6px;min-height:0;min-width:0;width:auto}
-:is(#bo,body) .lb43{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}:is(#bo,body) .lb43 img{max-width:100%;max-height:100%;border-radius:8px}
+:is(#bo,body) .lb43{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;cursor:zoom-out}:is(#bo,body) .lb43 img{max-width:100%;max-height:calc(100% - 64px);border-radius:8px;cursor:default}
+:is(#bo,body) .lbt96{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}:is(#bo,body) .lbt96 button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#fff;color:#0f172a;font:inherit;font-weight:600;cursor:pointer}:is(#bo,body) .lbt96 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:is(#bo,body) .more96{display:block;margin:4px auto 10px;padding:6px 14px;min-height:36px;border:1px solid var(--c-line);border-radius:999px;background:var(--c-panel);color:var(--c-text);font:inherit;font-size:13px;cursor:pointer}
 :is(#bo,body) .hi96{margin:auto;text-align:center;color:var(--c-muted);font-size:14px;padding:24px 12px;background:var(--c-panel);border-radius:14px;max-width:320px}
 /* נושאים / תשובות מוכנות */
 :is(#bo,body) .qr96{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}

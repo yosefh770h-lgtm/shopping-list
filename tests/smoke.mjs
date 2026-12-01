@@ -1308,9 +1308,9 @@ await test('💬 צ׳אט עם האתר: תגובה להודעה מסוימת, �
   ];
   await page.evaluate((M) => { sb = __stub({ support_messages: M }); authUser = { id: 'me', email: 'x@y.z' }; openChat(); }, M);
   await page.waitForTimeout(500);
-  const u = await page.evaluate(() => ({ rows: document.querySelectorAll('#chatBox [data-mid]').length, quote: document.querySelector('#m43-c2 .q43') && document.querySelector('#m43-c2 .q43').textContent,
+  const u = await page.evaluate(() => { document.querySelectorAll('.box43 .r43').forEach(r => r.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return { rows: document.querySelectorAll('#chatBox [data-mid]').length, quote: document.querySelector('#m43-c2 .q43') && document.querySelector('#m43-c2 .q43').textContent,
     img: document.querySelectorAll('#chatBox .img43').length, html: !!document.querySelector('#chatBox b:not(.nm43):not(.q43 b)'), edited: !!(document.querySelector('#m43-c2 .t43 i') || {}).textContent, re: document.querySelector('#m43-c1 .re43 svg[data-n="thumbs-up"]') ? '👍' : (document.querySelector('#m43-c1 .re43') || {}).textContent,
-    editMine: !!document.querySelector('#m43-c1 [data-c43="edit"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), pic: !!document.querySelector('[data-c43="pic"]') }));
+    editMine: !!document.querySelector('#m43-c1 [data-c43="edit"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), pic: !!document.querySelector('[data-c43="pic"]') }; });
   assert(u.rows === 3, 'הודעות: ' + u.rows);
   assert(u.quote && u.quote.includes('שלום, שאלה'), 'אין ציטוט של ההודעה שעליה ענו');
   assert(u.img === 1, 'רק תמונה תקינה (לא SVG) מוצגת: ' + u.img);
@@ -1328,9 +1328,45 @@ await test('💬 צ׳אט עם האתר: תגובה להודעה מסוימת, �
   assert((await page.inputValue('#chatText')) === 'שלום, שאלה', 'העריכה לא ממלאת את ההודעה');
   await page.evaluate((M) => { authUser = { id: 'adm', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openAdminChat161('me'); }, M);
   await page.waitForTimeout(600);
-  const a = await page.evaluate(() => ({ pic: !!document.querySelector('#adm161 [data-c43="pic"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), editUser: !!document.querySelector('#m43-c1 [data-c43="edit"]') }));
+  const a = await page.evaluate(() => { document.querySelectorAll('.box43 .r43').forEach(r => r.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return { pic: !!document.querySelector('#adm161 [data-c43="pic"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), editUser: !!document.querySelector('#m43-c1 [data-c43="edit"]') }; });
   assert(a.pic, 'למנהל יש כפתור תמונה');
   assert(a.editStaff && !a.editUser, 'המנהל עורך רק את הודעות הצוות');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('💬 צ׳אט מהיר: רק 60 הודעות אחרונות + "הודעות קודמות"; הורדה והעתקה של תמונה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const at = (m) => new Date(Date.now() - m * 60000).toISOString();
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const M = Array.from({ length: 150 }, (_, i) => ({ id: 'F' + i, user_id: 'me', from_staff: i % 2 === 1, author_name: 'x', body: 'הודעה ' + i, created_at: at(300 - i), read_by_staff: true, read_by_user: true, topic: '', reply_to: i === 149 ? 'F3' : null, edited_at: null, react_user: '', react_staff: '', image: i === 148 ? PNG : '' }));
+  await page.evaluate((M) => { sb = __stub({ support_messages: M }); authUser = { id: 'me', email: 'x@y.z' }; openChat(); }, M);
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => ({ rows: document.querySelectorAll('#chatBox [data-mid]').length, more: !!document.querySelector('#chatBox [data-c43="more"]'), tools: document.querySelectorAll('#chatBox .tool43 button').length }));
+  assert(r.rows === 60 && r.more, 'צריכות להיות 60 הודעות וכפתור "הודעות קודמות": ' + JSON.stringify(r));
+  assert(r.tools === 0, 'הסרגלים לא אמורים להיבנות מראש: ' + r.tools);
+  await page.click('#chatBox [data-c43="more"]');
+  assert(await page.evaluate(() => document.querySelectorAll('#chatBox [data-mid]').length) === 150, 'אחרי "הודעות קודמות" כל ההודעות מוצגות');
+  // קפיצה להודעה ישנה שלא מוצגת (F3) — מרחיבים ומגיעים אליה
+  await page.evaluate((M) => { sb = __stub({ support_messages: M }); openChat(); }, M);
+  await page.waitForTimeout(500);
+  await page.click('#m43-F149 .q43');
+  assert(await page.evaluate(() => !!document.getElementById('m43-F3')), 'הקפיצה להודעה ישנה לא הציגה אותה');
+  // תמונה: בסרגל כפתור שמירה, ובתמונה מוגדלת — הורדה + העתקה
+  await page.click('#m43-F148 .t43');
+  assert(await page.evaluate(() => !!document.querySelector('#m43-F148 [data-c43="save"]')), 'אין כפתור שמירת תמונה בסרגל');
+  const dl = page.waitForEvent('download');
+  await page.click('#m43-F148 [data-c43="save"]');
+  const d = await dl;
+  assert(/^chat-\d{8}-\d{6}\.png$/.test(d.suggestedFilename()), 'שם קובץ: ' + d.suggestedFilename());
+  await page.click('#m43-F148 .img43');
+  assert(await page.evaluate(() => document.querySelectorAll('.lb43 [data-lb]').length) === 3, 'אין כפתורי הורדה / העתקה בתמונה המוגדלת');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.click('.lb43 [data-lb="copy"]');
+  await page.waitForTimeout(400);
+  assert(await page.evaluate(async () => { try { const it = await navigator.clipboard.read(); return it[0].types.includes('image/png'); } catch (e) { return 'err ' + e.message; } }) === true, 'התמונה לא הועתקה ללוח');
+  await page.click('.lb43 [data-lb="x"]');
+  assert(!(await page.$('.lb43')), 'סגירה לא סגרה את התמונה');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
