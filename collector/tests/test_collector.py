@@ -338,14 +338,16 @@ def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
     add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
 <Item><ItemCode>7290009000122</ItemCode><ItemName>עגבניה</ItemName><ItemPrice>8.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
 <Item><ItemCode>8005110170300</ItemCode><ItemName>עגבניות חתוכות דק 3*400</ItemName><ItemPrice>19.9</ItemPrice></Item>
-<Item><ItemCode>402</ItemCode><ItemName>עגבניה..</ItemName><ItemPrice>7.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>""" + canned + "</Items></root>")
+<Item><ItemCode>402</ItemCode><ItemName>עגבניה..</ItemName><ItemPrice>7.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290009000115</ItemCode><ItemName>עגבניות שרי</ItemName><ItemPrice>20.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>""" + canned + "</Items></root>")
     add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
 <product><itemcode>402</itemcode><itemname>עמלת החזרת צק</itemname><itemprice>28</itemprice><bisweighted>1</bisweighted></product>
 </products></prices>""")
+    con.execute("insert or replace into item_pop(code, stores, chains) values ('7290009000115', 900, 12)")  # שרי פופולרית מאוד
     con.commit()
     c = TestClient(api.app)
     m = c.get("/prices", params={"store": "7290027600007:202", "items": "עגבניות*1k"}).json()["items"][0]["matches"]
-    assert m[0]["weighted"] and m[0]["name"].startswith("עגבני") and not any("קוביות" in x["name"] or "חתוכות" in x["name"] for x in m)
+    assert m[0]["weighted"] and m[0]["name"].startswith("עגבני") and "שרי" not in m[0]["name"] and not any("קוביות" in x["name"] or "חתוכות" in x["name"] for x in m)
     body = c.get("/compare", params={"items": "עגבניות*1k", "city": "בני ברק"}).json()
     rami = next(s for s in body["stores"] if s["chain"] == "RAMI_LEVY")
     assert not rami["lines"][0]["found"]  # לא "עמלת החזרת צ'ק" במקום עגבניות

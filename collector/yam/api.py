@@ -497,13 +497,14 @@ def fresh_candidates(c, q, k=16, stores=None):
     groups = ["(" + " OR ".join('"' + x.replace('"', "") + '"*' for x in _stems(t)) + ")" for t in toks]
     heads = _stems(toks[0])
     rows = _fts_in(c, " AND ".join(groups), stores) if stores else _fts(c, " AND ".join(groups))
-    strict, loose = {}, {}
+    strict, loose, other = {}, {}, set()
     for r in rows:
         name = norm(r["name"])
         if PROCESSED.search(name) and not PROCESSED.search(nq):
             continue
         if OTHER_KIND.search(name) and not OTHER_KIND.search(nq):  # "תפוחים" ≠ תפוח אדמה, "עגבניות" ≠ שרי / תמר
             extra = 1
+            other.add(r["code"])
         else:
             extra = 0
         words = name.split()
@@ -516,7 +517,8 @@ def fresh_candidates(c, q, k=16, stores=None):
         else:
             loose[r["code"]] = max(score, loose.get(r["code"], -1e9))
     pick = strict or loose
-    ranked = [code for code, _ in sorted(pick.items(), key=lambda kv: -kv[1])][:k]
+    # סוג אחר (שרי, תמר, אדמה...) תמיד אחרי הרגיל — גם כשהוא פופולרי יותר ("עגבניה" 8.90 לפני "עגבניות שרי" 20.90 באושר עד)
+    ranked = [code for code, _ in sorted(pick.items(), key=lambda kv: (kv[0] in other, -kv[1]))][:k]
     if ranked:
         return ranked
     # אין בכלל טרי — החיפוש הרגיל, עדיין בלי מעובדים
