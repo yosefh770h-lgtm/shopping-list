@@ -1951,7 +1951,7 @@ body.r2 #paneList .r2card{background:var(--recv);border-radius:20px;padding:4px 
 body.r2 #paneList .r2card>.row{margin:0;display:block}
 body.r2 #paneList .r2card>.row+.row{border-top:1px solid var(--line)}
 body.r2 #paneList .r2card .bub{max-width:none!important;width:100%!important;background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;padding:14px 0!important;display:flex!important;align-items:center;gap:10px;flex-direction:row!important}
-body.r2 #paneList .r2card .bl1{flex:1;display:flex;align-items:center;gap:12px;min-width:0}
+body.r2 #paneList .r2card .bl1{flex:999 1 10em;display:flex;align-items:center;gap:12px;min-width:0}
 body.r2 #paneList .r2card .bl2{display:flex;align-items:center;gap:6px;margin:0!important;padding:0!important;border:0!important}
 body.r2 #paneList .r2card :is(.em:not(.hasimg),.t,.tick,.hint,.qty>button[data-qm],.qty>button[data-qp],.pk17,.tags15){display:none!important}
 body.r2 #paneList .r2card .em img{width:34px;height:34px;border-radius:8px;object-fit:cover}
@@ -1972,10 +1972,12 @@ body.r2 #paneList .r2card .row.me .q{text-decoration:line-through;opacity:.7}
 /* המוצר המדויק שנבחר (pk53ch) יורד לשורה משלו מתחת לשם, כדי שלא יידחוס את שם הפריט לאות אחת בכל שורה במסך צר */
 body.r2 #paneList .r2card .bub.pkh{flex-wrap:wrap!important;row-gap:2px}
 body.r2 #paneList .r2card .bub.pkh::after{content:'';order:8;flex-basis:100%;height:0}
-body.r2 #paneList .r2card .nm{min-width:3em}
 body.r2 #paneList .r2card .bub>.pk53ch{order:9;flex:0 1 auto;min-width:0;max-width:calc(100% - 36px);margin:0;margin-inline-start:36px}
-body.r2 #paneList .r2card .bl1{flex-basis:0}
-body.r2 #paneList .r2card .nm{overflow-wrap:anywhere}
+/* שם המוצר לא נשבר באמצע מילה ("עגבניו/ת"): לשם יש לפחות 10em, וכשהכמות + המחיר + "↩️ סופר" לא נכנסים לידו — הם יורדים לשורה משלהם בצד שמאל */
+body.r2 #paneList .r2card .bub{flex-wrap:wrap!important;justify-content:flex-end;row-gap:4px}
+body.r2 #paneList .r2card .bl2{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+body.r2 #paneList .r2card .nm,body.d2 #paneList .bub .nm{overflow-wrap:break-word;word-break:normal;hyphens:none}
+body.d2 #paneList .bub .bl2{flex-wrap:wrap;justify-content:flex-end;row-gap:4px}
 body.r2.dark #paneList .r2card .qty .qv,body.r2.dark #paneList .r2card .q{color:var(--pink)!important}
 body.r2 #paneList .row.me .bub .nm{text-decoration-color:currentColor}
 /* מה שלא בהדמיה של הרשימה: שורת המוצרים המהירים, כפתורי הצד (מלאי/לבית/קבלה) — עברו ל"הבית שלי" */
@@ -2946,8 +2948,6 @@ body.dark .rt94bys{background:#1b2a40;color:#9cc2ff}body.dark .rt94bys.main{back
 #v8SheetBody button.rt94x{flex:none;width:auto!important;padding:6px 10px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--panel)!important;color:var(--text)!important;font:inherit!important;font-size:12px!important;cursor:pointer;min-height:auto!important;margin:0!important}
 #v8SheetBody button.rt94x.on{border-color:#2e7d32!important;background:#e8f3ea!important;color:#1b5e20!important}
 body.dark #v8SheetBody button.rt94x.on{background:#1d3a26!important;color:#8fe0a0!important}
-/* מוצר עם הצעה לסופר אחר: השם לא נדחס — ההצעה יורדת שורה */
-body.r2 #paneList .r2card:has(.rt94mv) .bl2,body.d2 #paneList .bub:has(.rt94mv) .bl2{flex-wrap:wrap;justify-content:flex-end;max-width:62%;row-gap:4px}
 /* 🕘 עדכוני מחירים מהרשתות (js/095-updates.js) */
 .upd95f select,.upd95f input{flex:1 1 9em;min-width:0;width:auto}
 .upd95c{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:4px 0;scrollbar-width:thin}
