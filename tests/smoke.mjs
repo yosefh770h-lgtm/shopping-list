@@ -1524,6 +1524,19 @@ await test('🗑️ מחיקת מוצר מהרשימה: במחשב ✕ שמופ�
   }
 });
 
+await test('🍅 שם מוצר לא נשבר באמצע מילה ("עגבניו/ת") כשליד הכמות יש מחיר ו"↩️ סופר" — הם יורדים שורה', async () => {
+  for (const width of [320, 427]) {
+    const { ctx, page, errors } = await newPage({ viewport: { width, height: 844 } });
+    await page.evaluate(() => { addItem('חלב', ''); addItem('עגבניות', '1 ק״ג'); document.querySelectorAll('#v8Sheet.open').forEach((x) => x.classList.remove('open')); });
+    /* כמו ש-094-runtotal.js מוסיף ליד המוצר: מחיר ו"להחזיר לסופר" */
+    await page.evaluate(() => document.querySelectorAll('#paneList .bub .bl2').forEach((b) => { const t = document.createElement('span'); t.className = 'rt94p'; t.textContent = '≈ 5.90 ₪ · שוק העיר'; const m = document.createElement('button'); m.className = 'rt94mv back'; m.textContent = '↩️ אושר עד'; b.append(t, m); }));
+    const lines = await page.evaluate(() => { const n = [...document.querySelectorAll('#paneList .nm')].find((e) => e.textContent === 'עגבניות'); const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    assert(lines === 1, width + ': "עגבניות" נשבר ל-' + lines + ' שורות');
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+});
+
 await test('↕️ גרירה לשינוי סדר המוצרים (עכבר + מקלדת), הסדר נשמר גם אחרי סנכרון; תמונה למוצר מהגלריה; הערה מוצגת', async () => {
   const { ctx, page, errors } = await newPage();
   await page.evaluate(() => ['חלב טרה', 'לחם', 'ביצים', 'גבינה', 'עגבניות'].forEach((n) => addItem(n)));

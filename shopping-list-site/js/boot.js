@@ -30,7 +30,11 @@ document.addEventListener('DOMContentLoaded',done);setTimeout(done,15000);})();
 })();
 /* 🧩 קובץ קוד שלא נטען (קליטה חלשה / סינון) נרשם כאן — כדי שיומן התקלות יראה תקלה אחת ברורה ("קובץ js/009.js לא נטען"),
    ולא עשר תקלות "חסר רכיב בקוד" שכולן נובעות ממנו, ושהמשתמש יקבל כפתור לטעון מחדש (ראו 026.js) */
-window.__jsFail=[];window.addEventListener('error',function(e){var t=e&&e.target;if(t&&t.tagName==='SCRIPT'&&/\/js\/[^\/?]+\.js/.test(t.src||''))window.__jsFail.push(String(t.src).replace(location.origin,'').replace(/\?.*$/,''));},true);
+/* דצמבר 2026: גם קובץ שהגיע אבל לא רץ בכלל — סינון שהחזיר דף HTML במקום הקוד, או קובץ שנקטע באמצע (SyntaxError בקובץ שלנו).
+   קודם זה לא נתפס, וביומן הופיעו רק התוצאות: "onLogout / cfgPick / openChat is not defined" מכמה קבצים באותה דקה */
+window.__jsFail=[];window.addEventListener('error',function(e){var t=e&&e.target,f;if(t&&t.tagName==='SCRIPT'&&/\/js\/[^\/?]+\.js/.test(t.src||''))f=t.src;
+  else if(e&&e.error&&e.error.name==='SyntaxError'&&/^[^?#]*\/js\/[^\/?]+\.js/.test(String(e.filename||'').replace(location.origin,'')))f=e.filename;
+  if(f)window.__jsFail.push(String(f).replace(location.origin,'').replace(/\?.*$/,''));},true);
 /* 🛡️ כפתורים ותמונות בלי קוד בתוך ה-HTML (onclick=/onerror= נחסמים ב-CSP): במקום זה data-ui="<פעולה>" / data-gone, ומאזין אחד לכל הדף */
 document.addEventListener('click',function(e){var t=e.target&&e.target.closest&&e.target.closest('[data-ui]');if(!t)return;var a=t.getAttribute('data-ui');
   if(a==='unblur')t.style.filter='none';else if(a==='openBO'){if(window.openBO)window.openBO();}else if(a==='pro2'){if(window.pro2)window.pro2.open();}},true);
