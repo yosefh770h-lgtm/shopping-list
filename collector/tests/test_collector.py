@@ -359,6 +359,23 @@ def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
     con.commit()
     g = c.get("/prices", params={"store": "7290027600007:202", "items": "גמבה*0.6k"}).json()["items"][0]["matches"]
     assert g[0]["name"] == "פלפל אדום"
+    # אותו ברקוד, שם אחר בכל רשת: ברמי לוי "עגבניה", בסניף הזה "עגבניות קוביות" — לא נבחר כאן. ו"אשכולות" רק אחרי הרגילה
+    add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>7290000207438</itemcode><itemname>עגבניה</itemname><itemprice>6.9</itemprice><bisweighted>1</bisweighted></product>
+</products></prices>""")
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>7290000207438</ItemCode><ItemName>עגבניות קוביות A2.5 יכין</ItemName><ItemPrice>9.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290000999901</ItemCode><ItemName>עגבניה אשכולות</ItemName><ItemPrice>15.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+</Items></root>""")
+    con.execute("insert or replace into item_pop(code, stores, chains) values ('7290000207438', 950, 14), ('7290000999901', 940, 13)")
+    con.commit()
+    for q in ("עגבניות*1k", "עגבינה*1k", "עגבניה*2k"):
+        m = c.get("/prices", params={"store": "7290027600007:202", "items": q}).json()["items"][0]["matches"]
+        assert m[0]["name"].startswith("עגבני") and not any(w in m[0]["name"] for w in ("שרי", "אשכולות")) and not any("קוביות" in x["name"] for x in m), (q, m)
+        body = c.get("/compare", params={"items": q, "city": "בני ברק"}).json()
+        for st in body["stores"]:
+            ln = st["lines"][0]
+            assert not ln["found"] or (ln["name"].startswith("עגבני") and "קוביות" not in ln["name"] and "אשכולות" not in ln["name"]), (q, st["chain"], ln)
 
 
 def test_rate_limit(built, monkeypatch):
