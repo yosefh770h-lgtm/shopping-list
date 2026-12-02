@@ -522,7 +522,7 @@ await test('⌨️ הקלדה חכמה: אות אחת פותחת הצעות (מ�
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   const c = await page.evaluate(() => ({ v: document.querySelector('#inCatSearch').value, list: document.querySelector('#catList').textContent }));
   assert(c.v.startsWith('עגבני'), 'נבחר: ' + c.v);
-  assert(c.list.includes('עגבניות') && !c.list.includes('חלב סויה'), 'רשימת המוצרים לא הסתננה');
+  assert(c.list.includes(c.v) && !c.list.includes('חלב סויה'), 'רשימת המוצרים לא הסתננה'); // "עגבניה" או "עגבניות" — שתיהן במאגר
   // אות באמצע מילה: "שרי" מוצא "עגבניות שרי" (מילה שנייה)
   await page.fill('#inCatSearch', ''); await page.keyboard.type('שרי');
   await page.waitForSelector('#smartAc:not([hidden]) li');
