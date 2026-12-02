@@ -122,7 +122,8 @@ function bdHtml(){const b=B(),cur=myCurrency(),m=bdM=bdM||mk(nowTs()),now=mk(now
   h+='<div class="mecard"><h4>📈 '+T('6 החודשים האחרונים','Last 6 months')+'</h4><div class="bd50bars" role="img" aria-label="'+esc(ms.map((x,i)=>mName26(x)+': '+fmtPrice(vals[i],cur)).join(', '))+'">'+
     (b.limit?'<u style="bottom:'+(18+Math.round(80*b.limit/top))+'px" title="'+T('התקציב','Budget')+'"></u>':'')+
     ms.map((x,i)=>'<button type="button" data-bd="m" data-m="'+x+'" class="'+(x===m?'on':'')+'" aria-label="'+esc(mName26(x))+'"><span>'+(vals[i]?Math.round(vals[i]):'')+'</span><i style="height:'+Math.round(80*vals[i]/top)+'px"'+(b.limit&&vals[i]>b.limit?' class="bad"':'')+'></i><span>'+shortM(x)+'</span></button>').join('')+'</div>'+
-    '<div class="row2" style="margin-top:8px"><button class="btn sec" data-bd="share">📤 '+T('שיתוף סיכום החודש','Share month summary')+'</button><button class="btn sec" data-bd="savings">💚 '+T('כמה חסכתי','My savings')+'</button></div></div>';
+    '<div class="row2" style="margin-top:8px"><button class="btn sec" data-bd="share">📤 '+T('שיתוף סיכום החודש','Share month summary')+'</button><button class="btn sec" data-bd="savings">💚 '+T('כמה חסכתי','My savings')+'</button></div>'+
+    '<button class="btn sec" data-bd="xls" style="width:100%;margin-top:8px">📥 '+T('ייצוא שנה של הוצאות לאקסל','Export a year of expenses to Excel')+' <span class="pro2tag">PRO</span></button></div>';
   h+='<p class="muted-note">🔒 '+T('התקציב משותף רק עם מי שמחובר לרשימות המשפחתיות שלכם, ומתעדכן בכל המכשירים.','Shared only with your family list members, synced on all devices.')+'</p></div>';
   return h;}
 function fmtDateShort(ts){try{return new Intl.DateTimeFormat(prefs.lang==='en'?'en-US':'he-IL',{day:'numeric',month:'short'}).format(new Date(ts));}catch(e){return dayKey(ts);}}
@@ -158,6 +159,15 @@ document.addEventListener('click',async e=>{const t=e.target.closest('#meBody [d
     b.fixed.push({id:uid(),n,amt:r2(v),cat:$b('#bdFxC').value,from:mk(nowTs()),to:'',mt:nowTs()});bdFormOpen=false;bdSave();flash('🔁 '+T('נוסף — ייכנס לבד כל חודש','Added — counted every month'));bdRender();return;}
   if(a==='fxdel'){const f=b.fixed.find(x=>x.id===id);if(!f||!(await uiConfirm(T('להפסיק את "'+f.n+'" מהחודש הבא? (החודשים שעברו נשארים)','Stop this from next month?'))))return;
     const n=new Date();f.to=mk(new Date(n.getFullYear(),n.getMonth()+1,1));if(f.from>=f.to)f.to=f.from;f.mt=nowTs();bdSave();bdRender();return;}
+  /* 📥 ייצוא לאקסל — תוספת לפרו (כל השאר נשאר לכולם): 12 החודשים האחרונים, קובץ CSV שנפתח באקסל בעברית */
+  if(a==='xls'){if(!(window.pro2&&pro2.isPro())){flash('⭐ '+T('ייצוא לאקסל זמין למשתמשי פרו','Excel export is for Pro users'));if(window.pro2)pro2.open();return;}
+    const cur=myCurrency(),q=x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"',lines=[[T('חודש','Month'),T('תאריך','Date'),T('קטגוריה','Category'),T('תיאור','Description'),T('מי','By'),T('סכום','Amount')+' ('+cur+')']];
+    for(let i=11;i>=0;i--){const x=mk(new Date(new Date().getFullYear(),new Date().getMonth()-i,1));
+      bdMonth(x).rows.filter(r=>!r.unknown).forEach(r=>{const c=BD_CAT[r.cat]||BD_CAT.other;lines.push([mName26(x),dayKey(new Date(r.ts)),T(c[2],c[3]),r.note+(r.sub?' · '+r.sub:''),r.by||'',r2(r.amt)]);});}
+    if(lines.length<2){flash(T('אין עדיין הוצאות לייצא','No expenses to export yet'));return;}
+    const csv='\ufeff'+lines.map(l=>l.map(q).join(',')).join('\r\n'),el=document.createElement('a');
+    el.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));el.download='yam-budget-'+mk(nowTs())+'.csv';document.body.appendChild(el);el.click();el.remove();
+    flash('📥 '+T('הקובץ הורד — נפתח באקסל','Downloaded — opens in Excel'));return;}
   if(a==='share'){const txt=bdShareText();if(navigator.share)navigator.share({text:txt}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');return;}
   if(a==='savings'){$b('#meOverlay').classList.remove('open');openSavings26();return;}
 },true);

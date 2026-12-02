@@ -9108,7 +9108,7 @@ begin
   if not public.is_owner() then raise exception 'forbidden' using errcode = '42501'; end if;
   update public.profiles set pro_manual = p_val where id = p_user;
   if found and p_val is true then
-    perform public.push_enqueue(p_user, 'info', '⭐ קיבלת Yam shopping PRO!', 'עכשיו אפשר לבחור ערכת צבעים לאתר, לאפליקציה ולאייקון — בהגדרות ← ערכת צבעים', '/#pro', 'pro:' || p_user || ':' || extract(epoch from now())::bigint);
+    perform public.push_enqueue(p_user, 'info', '⭐ קיבלת Yam shopping PRO!', 'עכשיו יש לך מתכונים מיאמי, ייצוא התקציב לאקסל, תג PRO וערכות צבעים — הכל במסך PRO באזור האישי', '/#pro', 'pro:' || p_user || ':' || extract(epoch from now())::bigint);
   end if;
   return found;
 end $$;
@@ -9130,10 +9130,11 @@ create trigger profiles_pro_guard before insert or update of pro_manual on publi
 -- 🏅 דירוג המדווחים / התגים ליד השם: אותו מוניטין בדיוק כמו בפרו (pro_calc), במקום החישוב הישן.
 -- כל משתמש מחובר מקבל את המספר (לתג), אבל השם רק לפי ההרשאות כמו קודם.
 drop function if exists public.reporter_scores();
-create function public.reporter_scores() returns table(user_id uuid, name text, reports int, confirms int, bonus int, score int, photos int)
+-- pro: תג PRO ליד השם (2026-12) — רק אם הוא פרו, בלי הסיבה
+create function public.reporter_scores() returns table(user_id uuid, name text, reports int, confirms int, bonus int, score int, photos int, pro boolean)
 language sql stable security definer set search_path = public as $$
   select x.user_id, case when public.is_staff() or x.user_id = auth.uid() or public.credit_default('prices') then p.name else '' end,
-         x.prices, x.confirms, x.bonus, x.points, x.photos
+         x.prices, x.confirms, x.bonus, x.points, x.photos, x.pro
   from public.pro_calc(null) x join public.profiles p on p.id = x.user_id
   where auth.uid() is not null and x.points > 0
   order by x.points desc limit 500;

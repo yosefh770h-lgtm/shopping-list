@@ -55,7 +55,7 @@ async function open(){
        ['✅',T('מישהו אישר שהמחיר שלך נכון','Someone confirmed your price'),N(c,'pts_confirm')],
        ['🛒',T('רשימה או טיפ לקהילה','A list or tip for the community'),N(c,'pts_shared')]]
        .filter(r=>r[2]>0).map(r=>'<div><span>'+r[0]+' '+r[1]+'</span><b>+'+r[2]+'</b></div>').join('')+'</div>'+
-    '<p class="muted-note" style="margin-top:10px">'+T('כל מה שחינם נשאר חינם. פרו רק מוסיף: ערכות צבעים לאתר, לאפליקציה, ללוגו ולאייקון.','Everything free stays free. Pro adds color themes for the site, app, logo and icon.')+'</p>';
+    '<p class="muted-note" style="margin-top:10px">'+T('כל מה שחינם נשאר חינם. פרו רק מוסיף: 🍲 מתכונים מיאמי, 📥 ייצוא התקציב לאקסל, ⭐ תג PRO ליד השם, וערכות צבעים לאתר, לאפליקציה, ללוגו ולאייקון.','Everything free stays free. Pro adds: recipes from Yami, budget export to Excel, a PRO badge, and color themes for the site, app, logo and icon.')+'</p>';
   const url='https://www.yamshopping.com/?ref='+code;
   b.onclick=async e=>{
     if(e.target.closest('[data-pro2theme]')){openTheme36();return;}
@@ -89,7 +89,7 @@ window.boView&&window.boView('pro2',async function(){const m=document.querySelec
   const F=[['h','🛤️ המסלול לפרו (כל השלושה יחד)'],['min_points','🏅 מוניטין'],['min_photos','📷 תמונות מוצרים'],['min_shared','🤝 שיתוף בקהילה'],['h','💯 מוניטין בלבד'],['solo_points','מוניטין = פרו גם בלי המסלול (0 = כבוי)'],['h','🚀 מסלול מהיר'],['fast_friends','חברים שנרשמו מהקישור = פרו מיד (0 = כבוי)'],
     ['h','🏅 מוניטין על כל פעולה (אותו מוניטין בכל האתר)'],['pts_friend','🤝 חבר שהצטרף מהקישור'],['pts_friend2','🔁 החבר הביא חבר (תוספת)'],['pts_share','📣 שיתוף שמשתמש חדש נרשם ממנו'],['share_day_max','📣 עד כמה שיתופים ביום'],['pts_photo','📷 תמונת מוצר שאושרה'],['pts_price','🏷️ דיווח מחיר שאושר'],['pts_shared','🛒 רשימה / טיפ לקהילה'],['pts_confirm','✅ מישהו אישר שהמחיר נכון'],['pts_bonus','⭐ שווי יחידת בונוס מהמנהל']];
   m.querySelector('#pro2cfgc').innerHTML='<h2>הגדרות</h2><div class="pro2cfg">'+F.map(([k,l])=>k==='h'?'<b style="grid-column:1/-1;margin-top:8px">'+l+'</b>':'<label for="pc_'+k+'">'+l+'</label><input id="pc_'+k+'" type="number" min="0" max="100000" inputmode="numeric" value="'+(+c[k]||0)+'">').join('')+'</div>'+
-    '<p class="muted" style="margin-top:10px">מספיקה אחת משלוש הדרכים. חבר נחשב רק כשנרשם בפועל דרך הקישור. מנהלים וצוות מקבלים פרו אוטומטית. הנקודות מחושבות מהמסד, כך שאי אפשר לזייף אותן. מה שפרו מקבל: ערכות צבע לאתר, לאפליקציה, ללוגו ולאייקון.</p><button class="btn" id="pro2save" style="margin-top:6px">💾 שמירה</button>';
+    '<p class="muted" style="margin-top:10px">מספיקה אחת משלוש הדרכים. חבר נחשב רק כשנרשם בפועל דרך הקישור. מנהלים וצוות מקבלים פרו אוטומטית. הנקודות מחושבות מהמסד, כך שאי אפשר לזייף אותן. מה שפרו מקבל: מתכונים מיאמי (הבינה המלאכותית), ייצוא התקציב לאקסל, תג PRO ליד השם, וערכות צבע לאתר, לאפליקציה, ללוגו ולאייקון.</p><button class="btn" id="pro2save" style="margin-top:6px">💾 שמירה</button>';
   m.querySelector('#pro2save').onclick=async()=>{const v={};F.forEach(([k])=>{if(k!=='h'){const x=Math.max(0,Math.min(100000,Math.round(+m.querySelector('#pc_'+k).value||0)));v[k]=x;}});
     const {error}=await sb.from('site_config').upsert({key:'rep',value:v,updated_at:new Date().toISOString()});flash(error?'⚠️ '+error.message:'✅ נשמר');if(!error)window.boShow('pro2');};
   const uc=m.querySelector('#pro2usersc');
