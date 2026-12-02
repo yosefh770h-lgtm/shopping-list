@@ -9,6 +9,7 @@
     GET /products?q=חלב תנובה        המוצרים שמתאימים לטקסט, לבחירת מוצר מדויק לפני ההשוואה
     GET /deals?stores=k1,k2&per=12   המבצעים הפעילים בסניפים (לכל הלקוחות, לא רק מועדון), הכי משתלמים קודם
     GET /history?code=7290004131074  איך המחיר של מוצר השתנה בימים האחרונים (הכי זול וחציון בכל יום), לגרף מחיר
+    GET /updates?city=&chain=&store=  שינויי המחיר האחרונים שהרשתות העלו, החדשים קודם (סינון, מיון, ו-since= למעקב)
     GET /mechir/...                  דפי מחיר פתוחים לגוגל (HTML, ב-seo.py)
 
 items: מוצרים מופרדים ב-| (או בשורה חדשה). כמות: "חלב*2". ברקוד: מספר של 7 ספרות ומעלה.
@@ -1130,3 +1131,155 @@ def history(code: str = Query(..., pattern=r"^\d{5,14}$"), days: int = Query(HIS
         out.append({"day": d.isoformat(), "n": len(ps), "min": ps[0], "median": ps[len(ps) // 2], "max": ps[-1],
                     "min_chain": C.hebrew(vals[0][1])})
     return {"code": code, "name": max(names, key=names.get), "days": out}
+
+
+# ---------- 🕘 עדכוני מחירים: מה כל רשת העלתה לאחרונה ----------
+UPD_SCAN = int(os.environ.get("UPDATES_SCAN", "60000"))  # כמה שינויים לכל היותר נקראים לבקשה אחת (כל הארץ = הרבה מאוד)
+UPD_TTL = 300  # אותה בקשה בדיוק בתוך 5 דקות ← מהזיכרון (המחירים מתעדכנים פעם בשעה)
+_upd_cache, _upd_lock = {}, threading.Lock()
+
+
+def _csv(raw, n, rx=None):
+    out = []
+    for x in (raw or "").split(","):
+        x = x.strip()
+        if x and (not rx or re.fullmatch(rx, x)) and x not in out:
+            out.append(x)
+    return out[:n]
+
+
+@app.get("/updates")
+def updates(req: Request, store: str = Query("", max_length=1000), city: str = Query("", max_length=40),
+            chain: str = Query("", max_length=400), code: str = Query("", max_length=600), q: str = Query("", max_length=60),
+            direction: str = Query("all", alias="dir", pattern="^(all|up|down)$"), sort: str = Query("new", pattern="^(new|down|up)$"),
+            hours: int = Query(24, ge=1, le=24 * 14), since: int = Query(0, ge=0), limit: int = Query(40, ge=1, le=60),
+            offset: int = Query(0, ge=0, le=600), exclude: str = Query("", max_length=1000)):
+    """שינויי המחיר האחרונים שהרשתות העלו (מקבצי שקיפות המחירים), החדשים קודם.
+    סינון: store=k1,k2 (סניפים) · city= · chain=SHUFERSAL,RAMI_LEVY · code=ברקודים · q=טקסט חופשי של מוצר.
+    dir=up/down: רק התייקרויות / רק הוזלות. sort=new (החדשים) / down (הכי הוזל) / up (הכי התייקר).
+    hours: כמה שעות אחורה (עד 14 יום). since=זמן יוניקס: רק מה שהשתנה אחריו (למעקב — "מה חדש מאז שבדקתי").
+    שינוי זהה (אותו מוצר, אותו מחיר לפני ואחרי) בכמה סניפים של אותה רשת מוצג פעם אחת, עם מספר הסניפים."""
+    key = str(sorted(req.query_params.multi_items()))
+    t = time.monotonic()
+    with _upd_lock:
+        hit = _upd_cache.get(key)
+        if hit and t - hit[0] < UPD_TTL:
+            return hit[1]
+    out = _updates(con(), store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude)
+    with _upd_lock:
+        if len(_upd_cache) > 400:
+            for k in [k for k, v in _upd_cache.items() if t - v[0] >= UPD_TTL] or list(_upd_cache)[:200]:
+                _upd_cache.pop(k, None)
+        _upd_cache[key] = (t, out)
+    return out
+
+
+def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude):
+    skip = excluded(exclude)
+    keys = _csv(store, 20, r"[\w.-]{1,20}:[\w.-]{1,20}")
+    chains = [x for x in _csv(chain, 10, r"[A-Z0-9_]{2,40}") if x not in skip]
+    where, args = ["h.at > ?"], []
+    t0 = max(since, db.now() - hours * 3600)
+    args.append(t0)
+    if keys or city:
+        sq, sa = "select id from stores where ", []
+        if keys:
+            sq += f"key in ({','.join('?' * len(keys))})"
+            sa += keys
+        else:
+            sq += "ncity(city) = ?"
+            sa.append(norm_city(city))
+        if chains:
+            sq += f" and chain in ({','.join('?' * len(chains))})"
+            sa += chains
+        ids = [r[0] for r in c.execute(sq, sa)]
+        if not ids:
+            return {"since": t0, "total": 0, "items": [], "chains": [], "capped": False}
+        where.append(f"h.store in ({','.join('?' * len(ids))})")
+        args += ids
+    elif chains:
+        where.append(f"h.store in (select id from stores where chain in ({','.join('?' * len(chains))}))")
+        args += chains
+    codes = _csv(code, 30, r"\d{5,14}")
+    if q.strip():
+        codes += [x for x in candidates(c, q, k=12) if x not in codes]
+    if codes or q.strip():
+        iids = [r[0] for r in c.execute(f"select id from items where code in ({','.join('?' * len(codes))})", codes)] if codes else []
+        if not iids:
+            return {"since": t0, "total": 0, "items": [], "chains": [], "capped": False}
+        where.append(f"h.item in ({','.join('?' * len(iids))})")
+        args += iids
+    rows = c.execute(f"select h.store, h.item, h.price, h.at from price_history h where {' and '.join(where)} order by h.at desc limit ?",
+                     (*args, UPD_SCAN + 1)).fetchall()
+    capped = len(rows) > UPD_SCAN
+    rows = rows[:UPD_SCAN]
+    # המחיר החדש של כל שינוי: המחיר "הקודם" של השינוי הבא באותו מוצר ובאותו סניף, ובשינוי האחרון — המחיר של עכשיו
+    later, changes, need = {}, [], {}
+    for s, i, prev, at in rows:
+        k = (s, i)
+        changes.append([s, i, prev, later.get(k), at])
+        if k not in later:
+            need.setdefault(s, []).append(i)
+        later[k] = prev
+    cur = {}
+    for s, items in need.items():
+        for n in range(0, len(items), 500):
+            part = items[n:n + 500]
+            for r in c.execute(f"select item, price from prices where store = ? and item in ({','.join('?' * len(part))})", (s, *part)):
+                cur[(s, r[0])] = r[1]
+    for ch in changes:
+        if ch[3] is None:
+            ch[3] = cur.get((ch[0], ch[1]))
+    changes = [ch for ch in changes if ch[3] is not None and ch[2] > 0 and ch[3] > 0 and abs(ch[3] - ch[2]) >= 0.005]
+    st = _rows_by_id(c, "stores", {ch[0] for ch in changes})
+    it = _rows_by_id(c, "items", {ch[1] for ch in changes})
+    one_store = len(keys) == 1
+    groups, summary = {}, {}
+    for s, i, prev, new, at in changes:
+        sr, ir = st.get(s), it.get(i)
+        if not sr or not ir or sr["chain"] in skip:
+            continue
+        cn = shown_chain(sr["chain"], sr["sub_chain"], sr["name"])
+        sm = summary.setdefault(cn, {"chain": sr["chain"], "name": cn, "changes": 0, "up": 0, "down": 0, "last": at})
+        sm["changes"] += 1
+        sm["up" if new > prev else "down"] += 1
+        if (direction == "up" and new < prev) or (direction == "down" and new > prev):
+            continue
+        g = groups.get((cn, ir["code"], prev, new, s if one_store else 0))
+        if not g:
+            g = groups[(cn, ir["code"], prev, new, s if one_store else 0)] = {
+                "chain": sr["chain"], "chain_name": cn, "code": ir["code"], "name": ir["name"], "old": prev, "new": new,
+                "pct": round((new - prev) / prev * 100, 1), "at": at, "stores": 0, "_st": []}
+        g["stores"] += 1
+        if len(g["_st"]) < 3:
+            g["_st"].append(sr)
+    items = list(groups.values())
+    if sort == "down":
+        items.sort(key=lambda g: (g["pct"], -g["at"]))
+    elif sort == "up":
+        items.sort(key=lambda g: (-g["pct"], -g["at"]))
+    else:
+        items.sort(key=lambda g: (-g["at"], -g["stores"]))
+    page = items[offset:offset + limit]
+    for g in page:
+        ss = g.pop("_st")
+        if g["stores"] == 1:
+            g["store"] = store_json(ss[0])
+        else:
+            g["cities"] = list(dict.fromkeys(r["city"] for r in ss if r["city"]))
+    for g in items[offset + limit:]:
+        g.pop("_st", None)
+    last = {r["chain"]: r["last_ok"] for r in c.execute("select chain, last_ok from chain_status")}
+    chs = sorted(summary.values(), key=lambda x: -x["last"])
+    for x in chs:
+        x["updated"] = last.get(x["chain"])
+    return {"since": t0, "total": len(items), "items": page, "chains": chs[:40], "capped": capped}
+
+
+def _rows_by_id(c, table, ids):
+    ids, out = list(ids), {}
+    for n in range(0, len(ids), 500):
+        part = ids[n:n + 500]
+        for r in c.execute(f"select * from {table} where id in ({','.join('?' * len(part))})", part):
+            out[r["id"]] = r
+    return out

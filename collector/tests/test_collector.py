@@ -1607,3 +1607,34 @@ def test_gentle_http_pauses_between_requests(monkeypatch):
     h._wait()
     assert waits and waits[-1] > 1.0
     assert "SUPER_PHARM" in __import__("yam.chains", fromlist=["GENTLE"]).GENTLE
+
+
+def test_api_updates_latest_changes(built, monkeypatch):
+    """🕘 עדכוני מחירים: השינוי האחרון בכל סניף, לפני ← אחרי, החדשים קודם; סינון לפי סניף/רשת/מוצר, הוזלות בלבד, ו-since למעקב."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    store = con.execute("select id from stores where key='7290027600007:202'").fetchone()[0]
+    cache = db.ItemCache(con, "SHUFERSAL")
+    t = db.now()
+    monkeypatch.setattr(db, "now", lambda: t - 7200)
+    db.save_prices(con, cache, store, [{"code": "7290004131074", "name": "חלב", "price": 6.5}], full=False)  # 7.1 ← 6.5
+    monkeypatch.setattr(db, "now", lambda: t - 3600)
+    db.save_prices(con, cache, store, [{"code": "7290004131074", "name": "חלב", "price": 6.9}], full=False)  # 6.5 ← 6.9
+    db.save_prices(con, cache, store, [{"code": "7290000066318", "name": "במבה", "price": 4.9}], full=False)
+    con.commit()
+    monkeypatch.setattr(db, "now", lambda: t)
+    api._upd_cache.clear()
+    c = TestClient(api.app)
+    r = c.get("/updates", params={"chain": "SHUFERSAL"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    milk = [g for g in body["items"] if g["code"] == "7290004131074"]
+    assert [(g["old"], g["new"]) for g in milk] == [(6.5, 6.9), (7.1, 6.5)]  # החדש קודם, והמחיר "אחרי" נכון בכל שלב
+    assert milk[0]["store"]["store"] == "7290027600007:202" and milk[0]["stores"] == 1
+    assert body["chains"][0]["chain"] == "SHUFERSAL" and body["chains"][0]["changes"] == 3
+    down = c.get("/updates", params={"store": "7290027600007:202", "dir": "down", "sort": "down"}).json()["items"]
+    assert down and all(g["new"] < g["old"] for g in down) and down[0]["pct"] <= down[-1]["pct"]
+    assert [g["new"] for g in c.get("/updates", params={"chain": "SHUFERSAL", "code": "7290004131074", "since": t - 5000}).json()["items"]] == [6.9]
+    assert c.get("/updates", params={"chain": "SHUFERSAL", "exclude": "SHUFERSAL"}).json()["items"] == []
+    assert c.get("/updates", params={"city": "עיר שלא קיימת"}).json()["total"] == 0
+    assert c.get("/updates", params={"dir": "sideways"}).status_code == 422
