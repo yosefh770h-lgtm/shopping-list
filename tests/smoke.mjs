@@ -2105,7 +2105,7 @@ await test('👁️ בק אופיס שולט מה המשתמשים רואים: �
   assert(saved.v && saved.v.public === true && JSON.stringify(saved.v.hidden) === '["SHUFERSAL"]' && JSON.stringify(saved.v.stores_off) === '["feed","dir"]' && saved.v.promo_off === false && saved.v.promo_until === '2026-11-01', 'השמירה: ' + JSON.stringify(saved.v));
   // מה שהמנהל הסתיר לא מופיע בלשונית החנויות; ביגוד וחתונה נשאר
   const segs = await page.evaluate(() => { document.querySelector('#bo').classList.add('hidden'); applyConfig('collector', { public: true, stores_off: ['feed', 'dir'] }); setTab('stores'); return Array.from(document.querySelectorAll('#paneStores .seg [data-sview]')).map((b) => b.dataset.sview).join(','); });
-  assert(segs === 'cmp,prices,branches,clothing', 'הכפתורים בלשונית החנויות: ' + segs);
+  assert(segs === 'cmp,prices,upd,branches,clothing', 'הכפתורים בלשונית החנויות: ' + segs);
   // לשונית אחת "מחירים וחנויות": מעבר בין דיווחי המחירים לחלקי החנויות בשורת כפתורים אחת; ♿ נשארת צפה (חובה)
   const mg = await page.evaluate(() => {
     const tabs = Array.from(document.querySelectorAll('.tabs .tab[data-t]')).filter((b) => !b.hidden).map((b) => b.dataset.t).join(','); // כפתור הקבלה (data-x) הוא פעולה, לא לשונית
@@ -3268,6 +3268,53 @@ await test('📷 תמונות מוצרים בבק אופיס: מי צילם, מ�
     assert(!errors.length, errors.join(' | '));
     await ctx.close();
   }
+});
+
+await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינון ומיון שנשמרים, ומעקב שמביא עדכונים חדשים לפעמון', async () => {
+  const asked = [];
+  const now = Math.floor(Date.now() / 1000);
+  const G = [{ chain: 'SHUFERSAL', chain_name: 'שופרסל', code: '7290004131074', name: 'חלב תנובה 3% 1 ליטר', old: 7.1, new: 6.5, pct: -8.5, at: now - 600, stores: 12, cities: ['בני ברק'] },
+    { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '7290000066318', name: 'במבה 80 גרם', old: 4.9, new: 5.4, pct: 10.2, at: now - 4000, stores: 1, store: { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'השומר', city: 'בני ברק' } }];
+  const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
+    const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    if (p === '/chains') return json([{ chain: 'RAMI_LEVY', name: 'רמי לוי' }, { chain: 'SHUFERSAL', name: 'שופרסל' }]);
+    if (p === '/cities') return json([{ city: 'בני ברק', stores: 40 }]);
+    if (p === '/updates') { const d = u.searchParams.get('dir'); const items = G.filter((g) => d === 'down' ? g.new < g.old : d === 'up' ? g.new > g.old : true);
+      return json({ since: now - 86400, total: items.length, capped: false, items, chains: [{ chain: 'SHUFERSAL', name: 'שופרסל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 }] }); }
+    return json([]); };
+  const { ctx, page, errors } = await newPage({ priceApi });
+  await page.evaluate(() => { applyConfig('collector', { public: true }); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); storesView = 'upd'; setTab('stores'); });
+  await page.waitForSelector('#u95Out .upd95r');
+  assert(asked.some((q) => q.startsWith('/updates') && /city=בני[+ ]ברק/.test(q)), 'לא ביקשנו עדכונים בעיר של המשתמש: ' + asked.join(' , '));
+  const txt = await page.locator('#upd95').innerText();
+  assert(/חלב תנובה/.test(txt) && /12 סניפים/.test(txt) && /שופרסל/.test(txt) && /340 שינויים/.test(txt), 'הרשימה או סיכום הרשתות: ' + txt);
+  // רק הוזלות, והבחירה נשמרת
+  await page.selectOption('#u95Dir', 'down'); await page.waitForTimeout(300);
+  assert(asked.some((q) => q.startsWith('/updates') && /dir=down/.test(q)), 'הסינון לא נשלח לשרת');
+  assert(!/במבה/.test(await page.locator('#u95Out').innerText()), 'התייקרות הופיעה ב"רק הוזלות"');
+  assert(await page.evaluate(() => meData().upd95.p.dir === 'down'), 'הבחירה לא נשמרה');
+  // לחיצה על רשת בסיכום = סינון לפי הרשת
+  await page.click('[data-u95chain="SHUFERSAL"]'); await page.waitForTimeout(300);
+  assert(asked.some((q) => q.startsWith('/updates') && /chain=SHUFERSAL/.test(q)), 'לחיצה על רשת לא סיננה');
+  // מעקב: שומרים את התצוגה, והבדיקה מביאה מה שחדש לפעמון
+  await page.click('#u95Watch');
+  assert(await page.evaluate(() => meData().upd95.watch.length === 1), 'המעקב לא נשמר');
+  asked.length = 0;
+  const bell = await page.evaluate(async () => { meData().upd95.watch[0].seen = 1; inbox = []; prefs.nOff = {}; await new Promise((r) => setTimeout(r, 30)); return true; });
+  await page.evaluate(() => { const ev = new Event('visibilitychange'); document.dispatchEvent(ev); });
+  await page.waitForFunction(() => inbox.some((x) => x.id.startsWith('upd:')), null, { timeout: 8000 });
+  assert(asked.some((q) => q.startsWith('/updates') && /since=/.test(q)), 'בדיקת המעקב לא שאלה "מה חדש מאז"');
+  const it = await page.evaluate(() => inbox.find((x) => x.id.startsWith('upd:')));
+  assert(/עדכוני מחיר חדשים/.test(it.title) && /חלב תנובה/.test(it.body), 'ההתראה בפעמון: ' + JSON.stringify(it));
+  // מעקב אחרי מוצר אחד: 🔔 ליד המוצר
+  await page.evaluate(() => renderStores()); await page.waitForSelector('[data-u95code="7290004131074"]');
+  await page.click('[data-u95code="7290004131074"]');
+  assert(await page.evaluate(() => meData().upd95.watch.some((w) => w.p.code === '7290004131074')), 'מעקב אחרי מוצר לא נשמר');
+  // המנהל יכול להסתיר את הכפתור, וכשמחירי השרת כבויים למשתמשים — לא מוצג
+  const segs = await page.evaluate(() => { const a = storeSegsOn().includes('upd'); applyConfig('collector', { public: true, stores_off: ['upd'] }); const b = storeSegsOn().includes('upd'); applyConfig('collector', { public: false }); const c = storeSegsOn().includes('upd'); applyConfig('collector', { public: true }); return [a, b, c]; });
+  assert(segs[0] && !segs[1] && !segs[2], 'הכפתור: ' + segs);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
 });
 
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });

@@ -2948,3 +2948,21 @@ body.dark .rt94bys{background:#1b2a40;color:#9cc2ff}body.dark .rt94bys.main{back
 body.dark #v8SheetBody button.rt94x.on{background:#1d3a26!important;color:#8fe0a0!important}
 /* מוצר עם הצעה לסופר אחר: השם לא נדחס — ההצעה יורדת שורה */
 body.r2 #paneList .r2card:has(.rt94mv) .bl2,body.d2 #paneList .bub:has(.rt94mv) .bl2{flex-wrap:wrap;justify-content:flex-end;max-width:62%;row-gap:4px}
+/* 🕘 עדכוני מחירים מהרשתות (js/095-updates.js) */
+.upd95f select,.upd95f input{flex:1 1 9em;min-width:0;width:auto}
+.upd95c{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:4px 0;scrollbar-width:thin}
+.upd95chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:var(--chipbg);color:var(--text);border:1px solid var(--chipbr);border-radius:12px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;width:auto;margin:0;text-align:start}
+.upd95chip small{color:var(--muted);font-size:11px;white-space:nowrap}
+.upd95chip.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.upd95r{flex-wrap:nowrap}
+.upd95r .grow{flex:1 1 auto;min-width:0}
+.upd95r .grow small{display:block;color:var(--muted);font-size:12px}
+.upd95p{white-space:nowrap;text-align:end;font-size:14px}
+.upd95p i{font-style:normal;font-size:12px;font-weight:700;border-radius:8px;padding:1px 5px}
+.upd95p i.dn{color:#17703a;background:#dff5e6}
+.upd95p i.up{color:#a32b2b;background:#fde4e4}
+.upd95a{display:flex;gap:4px;flex:0 0 auto}
+.upd95w{margin:6px 0}
+@media (max-width:520px){.upd95r{flex-wrap:wrap}.upd95p{order:3;flex:1 1 auto;text-align:start}.upd95a{order:4}}
+body.dark .upd95p i.dn{color:#8be0a8;background:#173a24}
+body.dark .upd95p i.up{color:#ffaaaa;background:#4a1d1d}
