@@ -469,7 +469,7 @@ def candidates(c, q, k=8, stores=None):
 
 
 # פירות, ירקות ובשר לפי משקל: בלי מוצרים מעובדים (חמוצים, מרוסק, קפוא...) — אלא אם ביקשו אותם במפורש
-PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ|חתוכות|קצוצ|מוחמצ|לקוביות|עגבני.*קוביות|קוביות עגבני|פולפה|פלופה|בבקבוק|\bמלח\b)")
+PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ|חתוכות|קצוצ|מוחמצ|לקוביות|מקולפ|פאסאטה|מחית|עגבני\w* שלמ|A2\.?5|עגבני.*קוביות|קוביות עגבני|פולפה|פלופה|בבקבוק|\bמלח\b)")
 # סוג אחר של אותו פרי/ירק — לא מה שמתכוונים כשכותבים רק "עגבניות" או "תפוחים"
 OTHER_KIND = re.compile(r"(שרי|אדמה|תמר|מיני|בייבי|אורגני|גמדי|ננסי|קורניש|סגול|צהוב|ליים|פומלה|פומלית|קלמנטינ|ספירה|אשכולות)")
 PACKED = re.compile(r"(\d|גרם|גר'|ק\"ג|ק״ג|קג|ליטר|מ\"ל|יח'|יחידות|מארז|חבילה|שקית)")
@@ -487,6 +487,26 @@ def _fts_in(c, match, stores, limit=600):
 FRESH_ALIAS = {"גמבה": "פלפל אדום", "גמבות": "פלפל אדום", "עגבינה": "עגבניה", "עגבינות": "עגבניות"}
 
 
+def _fresh_match(toks):
+    return " AND ".join("(" + " OR ".join('"' + x.replace('"', "") + '"*' for x in _stems(t)) + ")" for t in toks)
+
+
+def fresh_by_store(c, q, stores):
+    """לכל סניף — המוצר הטרי שלו לפי השם שלו בסניף (שאילתה אחת לכל הסניפים). כשברשימה של כל העיר
+    העגבניה של סניף מסוים לא נכנסה (אושר עד חיפה: "עגבניה" 6.90, אבל יצא "לא נמצא")."""
+    toks = _toks(FRESH_ALIAS.get(norm(q), q))
+    if not toks or not stores:
+        return {}
+    out = {}
+    for r in c.execute(f"""select p.store, i.code, i.name, coalesce(pp.stores, 0) pop from items_fts join items i on i.id = items_fts.rowid
+                           join prices p on p.item = i.id left join item_pop pp on pp.code = i.code
+                           where items_fts match ? and p.store in ({','.join('?' * len(stores))})""", (_fresh_match(toks), *stores)):
+        fr = fresh_rank(q, r["name"])
+        if fr:
+            out.setdefault(r["store"], []).append((fr, len(r["name"]) < 30, r["pop"], r["code"]))
+    return {st: [x[3] for x in sorted(v, reverse=True)[:12]] for st, v in out.items()}
+
+
 def fresh_candidates(c, q, k=16, stores=None):
     """מוצר טרי לפי משקל ("עגבניות", "חזה עוף"): גם ביחיד/ברבים, בלי מעובדים (חמוצים, מרוסק, קפוא, מיץ...),
     השם צריך להתחיל במוצר עצמו ("עגבניה" כן, "שוופס תפוח" לא), והשם הקצר והפשוט קודם ("עגבניה" לפני "עגבניות שרי")."""
@@ -495,9 +515,8 @@ def fresh_candidates(c, q, k=16, stores=None):
     if not toks:
         return []
     nq = norm(q)
-    groups = ["(" + " OR ".join('"' + x.replace('"', "") + '"*' for x in _stems(t)) + ")" for t in toks]
     heads = _stems(toks[0])
-    rows = _fts_in(c, " AND ".join(groups), stores) if stores else _fts(c, " AND ".join(groups))
+    rows = _fts_in(c, _fresh_match(toks), stores) if stores else _fts(c, _fresh_match(toks))
     strict, loose, other = {}, {}, set()
     for r in rows:
         name = norm(r["name"])
@@ -885,37 +904,53 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
     for w in wanted:
         if w.get("code"):  # מוצר שנבחר מדויק — רק הוא, בכל הסניפים
             codes = [w["code"]]
-        else:  # לפי משקל: הרבה אפשרויות, כי לכל רשת קוד פנימי משלה לעגבניה בשקילה (עם 40 בחיפה נבחרה שרי באושר עד)
-            codes = fresh_candidates(c, w["q"], k=200, stores=sid) if w.get("kg") else candidates(c, w["q"], stores=sid)
+        else:  # לפי משקל: יותר אפשרויות, כי לכל רשת קוד פנימי משלה לעגבניה בשקילה (ומה שחסר — בסניף עצמו, למטה)
+            codes = fresh_candidates(c, w["q"], k=60, stores=sid) if w.get("kg") else candidates(c, w["q"], stores=sid)
         per_item.append(codes)
         all_codes.update(codes)
     have = {}
     kg_codes = {code for n, codes in enumerate(per_item) if wanted[n].get("kg") for code in codes}
-    if all_codes:
-        qc, qs = ",".join("?" * len(all_codes)), ",".join("?" * len(sid))
+
+    def load(codes, stores):
+        if not codes:
+            return
+        qc, qs = ",".join("?" * len(codes)), ",".join("?" * len(stores))
         for r in c.execute(f"""select p.store, i.code, i.name, p.price, i.qty, i.unit, i.weighted from items i join prices p on p.item = i.id
-                               where i.code in ({qc}) and p.store in ({qs})""", (*all_codes, *sid)):
+                               where i.code in ({qc}) and p.store in ({qs})""", (*codes, *stores)):
             pk = per_kg(r["price"], r["qty"], r["unit"], r["weighted"])
             wtd = r["weighted"]
             if not pk and r["code"] in kg_codes:  # פרי/ירק בלי נתון משקל — המחיר לק"ג (הערכה)
                 pk, guess = assumed_per_kg(r["name"], r["price"], None, r["weighted"])
                 wtd = wtd or guess
             have.setdefault(r["store"], {})[r["code"]] = (r["name"], r["price"], pk, wtd)
-    chosen = {}
-    for s in sid:
-        for n, codes in enumerate(per_item):
-            by_kg = bool(wanted[n].get("kg"))
-            best = 0
-            for code in codes:  # אותו מוצר בכל הסניפים כשאפשר — ואם אין, ההתאמה הבאה (לפי משקל: רק מה שיודעים את המחיר שלו לק"ג)
-                if code in have.get(s, {}) and (not by_kg or have[s][code][2]) and (len(code) >= 7 or same_thing(wanted[n]["q"], have[s][code][0])):
-                    if not by_kg or wanted[n].get("code"):
-                        chosen[(s, n)] = code
+
+    def pick(s, n, codes):
+        by_kg = bool(wanted[n].get("kg"))
+        best = 0
+        for code in codes:  # אותו מוצר בכל הסניפים כשאפשר — ואם אין, ההתאמה הבאה (לפי משקל: רק מה שיודעים את המחיר שלו לק"ג)
+            if code in have.get(s, {}) and (not by_kg or have[s][code][2]) and (len(code) >= 7 or same_thing(wanted[n]["q"], have[s][code][0])):
+                if not by_kg or wanted[n].get("code"):
+                    chosen[(s, n)] = code
+                    return 2
+                fr = fresh_rank(wanted[n]["q"], have[s][code][0])  # לפי השם בסניף הזה: רגיל קודם, מעובד אף פעם
+                if fr > best:
+                    chosen[(s, n)], best = code, fr
+                    if fr == 2:
                         break
-                    fr = fresh_rank(wanted[n]["q"], have[s][code][0])  # לפי השם בסניף הזה: רגיל קודם, מעובד אף פעם
-                    if fr > best:
-                        chosen[(s, n)], best = code, fr
-                        if fr == 2:
-                            break
+        return best
+
+    load(list(all_codes), sid)
+    chosen = {}
+    for n, codes in enumerate(per_item):
+        weak = [s for s in sid if pick(s, n, codes) < 2]
+        if weak and wanted[n].get("kg") and not wanted[n].get("code"):
+            # ברשימה של כל העיר המוצר הטרי של הסניף לא נכנס — חיפוש בסניפים האלה עצמם, לפי השם בכל סניף
+            own = fresh_by_store(c, wanted[n]["q"], weak)
+            extra = {x for v in own.values() for x in v}
+            kg_codes.update(extra)
+            load(list(extra), weak)
+            for s in weak:
+                pick(s, n, own.get(s, []) + codes)
     promos = active_promos(c, sid, list({v for v in chosen.values()}))
     result = []
     for r in srows:

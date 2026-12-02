@@ -381,6 +381,23 @@ def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
             assert not ln["found"] or (ln["name"].startswith("עגבני") and "קוביות" not in ln["name"] and "אשכולות" not in ln["name"]), (q, st["chain"], ln)
 
 
+def test_compare_finds_store_tomato_missing_from_city_list(built, monkeypatch):
+    """אושר עד חיפה: העגבניה של הסניף לא נכנסה לרשימת המועמדים של כל העיר — חיפוש בסניף עצמו מוצא אותה."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    cid, sid, items = xmlparse.parse_prices("""<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290103152017</ChainId><StoreId>30</StoreId><Items>
+<Item><ItemCode>7290009000122</ItemCode><ItemName>עגבניה</ItemName><ItemPrice>6.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290009000115</ItemCode><ItemName>עגבניות שרי</ItemName><ItemPrice>20.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290000208100</ItemCode><ItemName>עגבניות שלמות מקולפות יכין 800ג</ItemName><ItemPrice>9.9</ItemPrice></Item>
+</Items></root>""".encode())
+    db.save_prices(con, db.ItemCache(con, "OSHER_AD"), db.store_id_for(con, "OSHER_AD", cid, sid), items, full=False)
+    con.commit()
+    monkeypatch.setattr(api, "fresh_candidates", lambda c, q, k=16, stores=None: ["7290009000115", "7290000208100"])
+    body = TestClient(api.app).get("/compare", params={"items": "עגבניות*1k", "stores": "7290103152017:30"}).json()
+    ln = body["stores"][0]["lines"][0]
+    assert ln["found"] and ln["name"] == "עגבניה" and ln["price"] == 6.9, ln
+
+
 def test_rate_limit(built, monkeypatch):
     _, api = built
     from fastapi.testclient import TestClient
