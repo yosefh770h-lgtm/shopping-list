@@ -369,6 +369,9 @@ def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
 </Items></root>""")
     con.execute("insert or replace into item_pop(code, stores, chains) values ('7290000207438', 950, 14), ('7290000999901', 940, 13)")
     con.commit()
+    for n in ("עגבניות לקוביות יכין", "עגבניות איטלקיות קוביות שלישיה", "עגבניות מוחמצות", "עגבניות שרי", "עגבניות תמר", "עגבניה אשכולות"):
+        assert api.fresh_rank("עגבניות", n) == 0, n  # מעובד או סוג אחר — לא מחליפים בלי אישור
+    assert api.fresh_rank("עגבניות", "עגבניה") == 2 and api.fresh_rank("עגבניות שרי", "עגבניות שרי") == 2
     for q in ("עגבניות*1k", "עגבינה*1k", "עגבניה*2k"):
         m = c.get("/prices", params={"store": "7290027600007:202", "items": q}).json()["items"][0]["matches"]
         assert m[0]["name"].startswith("עגבני") and not any(w in m[0]["name"] for w in ("שרי", "אשכולות")) and not any("קוביות" in x["name"] for x in m), (q, m)
