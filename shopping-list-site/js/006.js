@@ -277,7 +277,7 @@ function aiContext(){
     'הרשימה הפעילה "'+l.name+'": '+(open.join(', ')||'ריקה'),
     'רשימות קיימות: '+state.lists.map(x=>x.name).join(', '),
     'מה יש בבית: '+(pantryAll().join(', ')||'לא עודכן'),
-    'אין באתר מתכונים: לא לתת מתכונים או הוראות בישול. לעזור ברשימה, בבית ובמחירים.',
+    (window.pro2&&pro2.isPro()?'משתמש פרו: מתכונים מהבינה המלאכותית זמינים לו.':'מתכונים מיאמי זמינים רק למשתמשי פרו.'),
     'רשתות: '+allChainNames().join(', ')].filter(Boolean).join('\n');
 }
 /* תקלה בחיבור לבינה המלאכותית (רשת / שרת) — אומרים את האמת, ולא עונים תשובה מוכנה שלא קשורה לשאלה */
@@ -314,7 +314,13 @@ function yamiStep(fn){if(typeof fn==='function'&&!YAMI_STEPS.includes(fn))YAMI_S
 async function botReply(raw){
   if(hasProfanity(raw)){if(typeof reportAbuse==='function')reportAbuse(raw,'bot');
     botSay('🙏 '+T('בואו נשמור על לשון נקייה — אני לא עונה על קללות וגסויות.\n⚠️ לתשומת לבך: שפה כזו מדווחת לצוות האתר, ושימוש חוזר עלול להוביל להשעיה מהאתר.','Please keep it clean. Repeated abuse is reported and may lead to suspension.'));return;}
-  if(RECIPE_ASK_RX.test(norm(raw)))return botSay('🙂 '+T('אני עוזרת ברשימת הקניות, בבית ובמחירים. אפשר לכתוב לי למשל "מה חסר לי בבית?" או "איפה הכי זול?"','I help with your shopping list, your home and prices. Try "What am I missing at home?" or "Where is it cheapest?"'));
+  /* 🍲 מתכונים — רק מהבינה המלאכותית ורק לפרו (השרת בודק שוב). משתמש רגיל מקבל הסבר איך מקבלים פרו */
+  /* אחרי מתכון יאמי שואלת "להוסיף לרשימה את מה שחסר?" — "כן" הולך לבינה המלאכותית (היא יודעת מה חסר), ולא לבוט המקומי */
+  if(window.recipeAskTs&&Date.now()-window.recipeAskTs<15*60e3&&window.pro2&&pro2.isPro()&&/^(כן|בטח|בבקשה|אשמח|יאללה|תוסיפי|תוסיף|כן תוסיפי|כן בבקשה|כן תודה|ok|yes|sure)[\s!.🙂]*$/i.test(String(raw).trim())){window.recipeAskTs=0;if(await askAI())return;}
+  if(RECIPE_ASK_RX.test(norm(raw))){
+    if(window.pro2&&pro2.isPro()){if(await askAI()){window.recipeAskTs=Date.now();return;}return botSay('🙏 '+T('הבינה המלאכותית לא זמינה כרגע — נסו שוב עוד מעט.','The AI is not available right now — please try again soon.'));}
+    return botSay('🍲 '+T('מתכונים ורעיונות לבישול מיאמי זמינים למשתמשי פרו ⭐\nאת פרו מקבלים בחינם — מדיווחי מחירים ותמונות, או מחברים שנרשמים מהקישור האישי שלך. הפרטים באזור האישי ← PRO.\nבינתיים אשמח לעזור ברשימה, בבית ובמחירים 🙂','Recipes from Yami are for Pro users ⭐\nPro is free — earn it by reporting prices and photos, or by inviting friends. See your personal area → PRO.\nMeanwhile I can help with your list, home and prices 🙂'));
+  }
   raw=yamiDtCanon(yamiCanon(raw));
   for(const step of YAMI_STEPS){if(await step(raw))return;}
   return yamiCore(raw);
@@ -1102,7 +1108,8 @@ function fmtPrice(v,cur){cur=typeof cur==='string'&&/^[A-Z]{3}$/.test(cur)?cur:'
 /* ---- דירוג מדווחים ---- */
 /* 🏅 מוניטין — ספירה אחת לכל האתר (אותו מספר כמו בפרו). ערכי הנקודות מהגדרות הפרו בבק אופיס */
 function repPts(k){try{if(window.pro2&&pro2.cfg)return pro2.cfg(k);}catch(e){}return {pts_photo:3,pts_price:1,pts_confirm:2,pts_bonus:1,solo_points:70}[k]||0;}
-function repBadge(score){score=score||0;return score>=70?'💎':score>=40?'🥇':score>=15?'🥈':score>=5?'🥉':'';}
+/* ⭐ pro — תג PRO ליד השם (תוספת לפרו; מגיע מ-reporter_scores) */
+function repBadge(score,pro){score=score||0;return (score>=70?'💎':score>=40?'🥇':score>=15?'🥈':score>=5?'🥉':'')+(pro?' <span class="pro2tag" title="'+T('משתמש פרו','Pro user')+'">PRO</span>':'');}
 async function loadRepScores(){if(!sb||!authUser)return;try{const {data}=await sb.rpc('reporter_scores');repScores={};(data||[]).forEach(r=>repScores[r.user_id]=r);}catch(e){}}
 async function loadMyStore(){myStore=null;if(!sb||!authUser)return;try{const {data}=await sb.rpc('my_store');myStore=(data&&data[0])||null;}catch(e){}}
 /* בקשה חופשית ← איך המוצר נקרא בדיווחים ("סיגריות" ← מרלבורו, "מסכת פנים" ← מסכות / מסיכה) */
@@ -1215,7 +1222,7 @@ function renderPriceResults(){
       const online=chainKind(r.chain)==='online';const mine=r.by_id===me;const sc=repScores[r.by_id];
       if(editingPrice===r.id)return '<div class="price-row editing" data-pid="'+esc(r.id)+'"><div class="price-report"><input id="epProduct" value="'+esc(r.product)+'" maxlength="60" aria-label="'+T('מוצר','Product')+'"><input id="epPrice" type="number" step="0.01" min="0" value="'+esc(String(r.price))+'" aria-label="'+T('מחיר','Price')+'"><input id="epBranch" value="'+esc(r.branch||'')+'" maxlength="120" aria-label="'+T('סניף','Branch')+'"><input id="epBarcode" value="'+esc(r.barcode||'')+'" inputmode="numeric" maxlength="20" aria-label="'+T('ברקוד','Barcode')+'"><button data-epsave="'+esc(r.id)+'">💾 '+T('שמירה','Save')+'</button><button class="pr-act" data-epcancel="1">'+T('ביטול','Cancel')+'</button></div></div>';
       return '<div class="price-row'+(r.is_deal?' deal':'')+((r.wrong||0)>(r.confirms||0)?' doubt':'')+'" data-pid="'+esc(r.id)+'"><div class="price-row-main"><span class="pr-chain">'+(online?'🌐 ':'')+esc(r.chain)+'</span><span class="pr-branch">'+esc(prWhere(r))+'</span>'+prSrcBadge(r)+dealBadge(r)+'<span class="pr-amt">'+fmtPrice(r.price,r.currency)+unitTag18(r.product,r.price,r.currency)+'</span></div>'+((r.wrong||0)>(r.confirms||0)?'<div class="doubtnote">⚠️ '+T('משתמשים דיווחו שהמחיר לא נכון','Users reported this price as wrong')+'</div>':'')+
-        '<div class="price-row-sub"><span class="pr-ago" title="'+esc(T('דווח: ','Reported: ')+dt(r.created_at)+(r.updated_at?T(' · נערך: ',' · edited: ')+dt(r.updated_at):''))+'">'+(r.status==='pending'?'⏳ '+T('ממתין לאישור','pending')+' · ':'')+crSlot('prices',r.id,{p:T('דווח ע״י ','by ')})+' '+repBadge(sc&&sc.score)+' · '+agoText(r.created_at)+(r.updated_at?' · ✏️ '+T('נערך','edited')+' '+agoText(r.updated_at):'')+(r.barcode?' · '+esc(r.barcode):'')+'</span>'+
+        '<div class="price-row-sub"><span class="pr-ago" title="'+esc(T('דווח: ','Reported: ')+dt(r.created_at)+(r.updated_at?T(' · נערך: ',' · edited: ')+dt(r.updated_at):''))+'">'+(r.status==='pending'?'⏳ '+T('ממתין לאישור','pending')+' · ':'')+crSlot('prices',r.id,{p:T('דווח ע״י ','by ')})+' '+repBadge(sc&&sc.score,sc&&sc.pro)+' · '+agoText(r.created_at)+(r.updated_at?' · ✏️ '+T('נערך','edited')+' '+agoText(r.updated_at):'')+(r.barcode?' · '+esc(r.barcode):'')+'</span>'+
         (mine?'<button class="pr-act" data-epedit="'+esc(r.id)+'" title="'+T('עריכה','Edit')+'">✏️</button><button class="pr-act" data-epdel="'+esc(r.id)+'" title="'+T('מחיקה','Delete')+'">🗑️</button>':voteBtns(r))+
         '<button class="pr-act" data-share="'+esc(JSON.stringify([name,r.chain,r.branch||'',fmtPrice(r.price,r.currency)]))+'" title="'+T('שיתוף','Share')+'">📤</button>'+
         prCityBtn(r)+(online||prChainWide(r)?'':'<a class="pr-act" href="'+esc(wazeUrl(r.chain+' '+(r.branch||'')))+'" target="_blank" rel="noopener" title="Waze">🧭</a>')+

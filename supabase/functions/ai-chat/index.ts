@@ -36,7 +36,7 @@ const SYSTEM_HEAD = `את "יאמי" — העוזרת החכמה של האתר "
 - האתר משמש משפחות בישראל ובחו"ל — שימי לב למטבע, לעיר ולמנהגי ארץ ישראל/חו"ל שמופיעים בהקשר.
 %%TOPIC%%
 - כשצריך מידע עדכני מהאינטרנט (למשל מחירים או חנויות) — השתמשי בחיפוש ברשת, וסכמי במילים שלך.
-- אין באתר מתכונים ואין דברי תורה: אל תתני ואל תציעי מתכונים, הוראות בישול או דברי תורה, ואל תזכירי אותם כחלק מהאתר. אם מבקשים — אמרי בנימוס שזה לא זמין, והציעי עזרה ברשימה, בבית או במחירים.
+%%RECIPES%%
 - שמרי על לשון נקייה ומכבדת. אסור בשום אופן לכתוב קללות, גסויות או תוכן לא צנוע — בשום שפה. אם מבקשים — סרבי בנימוס.
 - אם המשתמש מבקש פעולה באתר (להוסיף/למחוק פריטים, לסיים קנייה, לעבור לשונית, לנווט לסופר וכו') — הפעילי את הכלי site_action עם הפעולות המתאימות, ואחר כך כתבי משפט קצר מה עשית.
 - אל תמציאי מחירים או כתובות. אם אינך יודעת — אמרי זאת.`;
@@ -57,8 +57,30 @@ const TOPIC_USER = `- את עוזרת רק בנושאים האלה: קניות, 
 - על כל נושא אחר (פוליטיקה, חדשות, טכנולוגיה, לימודים, בריאות שאינה תזונה כללית, שיעורי בית, וכו') — עני בנימוס במשפט אחד בלבד שאת עוזרת רק בענייני קניות ומשק הבית, והציעי משהו קשור (למשל רשימה או השוואת מחירים). אל תעני על התוכן עצמו, גם אם מתעקשים.`;
 const TOPIC_ADMIN = `- המשתמש הזה הוא מנהל האתר: מותר לך לעזור לו בכל נושא שהוא מבקש (גם מחוץ לקניות), בכבוד ובצניעות, וכולל שאלות על ניהול האתר.`;
 // מתכונים ודברי תורה הוסרו מהאתר — שורות במדריך של המנהל שמזכירות אותם לא נשלחות לבינה המלאכותית
+// 🍲 מתכונים — רק מהבינה המלאכותית, ורק למשתמשי פרו (נבדק כאן בשרת, לא בדפדפן). אין ספר מתכונים באתר.
+const RECIPES_OFF = `- אין דברי תורה: אל תתני ואל תציעי דברי תורה.
+- מתכונים, רעיונות לבישול והוראות בישול זמינים רק למשתמשי פרו ⭐, והמשתמש הזה עוד לא פרו. אם מבקשים — אל תתני מתכון ואל הוראות בישול. אמרי בנימוס במשפט אחד שמתכונים מיאמי זמינים למשתמשי פרו, ושאפשר לקבל פרו בחינם (מוניטין מדיווחי מחירים ותמונות, או חברים שנרשמים מהקישור האישי) — באזור האישי ← PRO. אחר כך הציעי עזרה ברשימה, בבית או במחירים.`;
+const RECIPES_PRO = `- אין דברי תורה: אל תתני ואל תציעי דברי תורה.
+- 🍲 המשתמש הזה הוא משתמש פרו ⭐: מותר לך לתת מתכונים, רעיונות לארוחות ולשבת, תחליפים ועצות בישול ואפייה — רק על אוכל ובישול (זה בנוסף לנושאים שלמעלה).
+  · כל מתכון כשר בלבד: בלי בשר וחלב יחד (גם לא חמאה/שמנת במנה בשרית), בלי מוצרים לא כשרים. בראש המתכון כתבי אם הוא 🥩 בשרי, 🧀 חלבי או 🥕 פרווה.
+  · שאלות הלכה (בישול בשבת, הפרשת חלה, בדיקת תולעים, המתנה בין בשר לחלב וכו') — אל תפסקי. אמרי בקצרה שבשאלות הלכה יש לשאול רב.
+  · כתבי את המתכון במילים שלך, מסודר וקצר: מצרכים עם כמויות, ואז שלבים ממוספרים. אל תעתיקי מתכונים מאתרים.
+  · בסוף המתכון הוסיפי שורה קצרה: "⚠️ כדאי לבדוק רגישויות ואלרגיות לרכיבים".
+  · אחרי המתכון שאלי: "להוסיף לרשימה את מה שחסר לך?". אם המשתמש מאשר — הפעילי site_action עם add_items רק למצרכים שלא מופיעים ב"מה יש בבית" שבהקשר (ובלי מים, מלח ופלפל), וכתבי מה הוספת ומה דילגת כי כבר יש.`;
+async function proOf(url: string, token: string): Promise<boolean> {
+  // מפתח ציבורי קודם; אם מפתחות legacy כבויים — מפתח השרת (ה-Authorization של המשתמש הוא שקובע מי שואל)
+  for (const key of [Deno.env.get("SUPABASE_ANON_KEY") || "", ...serverKeys()].filter(Boolean)) {
+    try {
+      const c = createClient(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
+      const { data, error } = await c.rpc("pro_status");
+      if (!error) return !!(data as { pro?: boolean } | null)?.pro;
+      console.error("pro_status", error.message);
+    } catch (e) { console.error("pro_status", e); }
+  }
+  return false;
+}
 const cleanGuide = (g: string) => g.split("\n").filter((l) => !/(מתכון|מתכונים|מתכוני|דבר תורה|דברי תורה|וורט|ד״ת)/.test(l)).join("\n");
-const systemFor = (isAdmin: boolean, guide?: string) => SYSTEM_HEAD.replace("%%TOPIC%%", isAdmin ? TOPIC_ADMIN : TOPIC_USER) + "\n\n" + (guide && guide.trim() ? "מידע על האתר (ממנהל האתר):\n" + cleanGuide(guide).slice(0, 6000) : SITE_GUIDE);
+const systemFor = (isAdmin: boolean, guide?: string, isPro = false) => SYSTEM_HEAD.replace("%%TOPIC%%", isAdmin ? TOPIC_ADMIN : TOPIC_USER).replace("%%RECIPES%%", isPro || isAdmin ? RECIPES_PRO : RECIPES_OFF) + "\n\n" + (guide && guide.trim() ? "מידע על האתר (ממנהל האתר):\n" + cleanGuide(guide).slice(0, 6000) : SITE_GUIDE);
 
 
 const SITE_ACTION_TOOL = {
@@ -387,16 +409,18 @@ Deno.serve(withOriginCheck(async (req) => {
     ],
   });
 
+  // ⭐ פרו? נבדק כאן בשרת עם הטוקן של המשתמש (pro_status — אותו חישוב כמו מסך הפרו), כדי שאי אפשר לעקוף מהדפדפן
+  const isPro = isAdmin || await proOf(url, token);
   const instructions = String(cfg.instructions || "").slice(0, 6000);
   if (provider === "gemini") {
     const gModel = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT;
-    return await askGemini(apiKey, gModel, isAdmin, systemFor(isAdmin, String(cfg.siteGuide || "")) + "\n- (בחיבור הזה אין חיפוש ברשת — עני מהידע שלך, ואם אינך בטוחה, אמרי זאת.)" + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), turns, context);
+    return await askGemini(apiKey, gModel, isAdmin, systemFor(isAdmin, String(cfg.siteGuide || ""), isPro) + "\n- (בחיבור הזה אין חיפוש ברשת — עני מהידע שלך, ואם אינך בטוחה, אמרי זאת.)" + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), turns, context);
   }
 
   const model = ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5";
   const effort = ["low", "medium", "high"].includes(String(cfg.effort)) ? String(cfg.effort) : "medium";
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
-    { type: "text", text: systemFor(isAdmin, String(cfg.siteGuide || "")) + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), cache_control: { type: "ephemeral" } },
+    { type: "text", text: systemFor(isAdmin, String(cfg.siteGuide || ""), isPro) + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), cache_control: { type: "ephemeral" } },
   ];
   const tools: Anthropic.Beta.BetaToolUnion[] = [
     { type: "web_search_20260209", name: "web_search", max_uses: isAdmin ? 3 : USER_TOOL_ROUNDS, user_location: { type: "approximate", country: "IL", timezone: "Asia/Jerusalem" } },
