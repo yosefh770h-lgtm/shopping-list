@@ -469,9 +469,10 @@ def candidates(c, q, k=8, stores=None):
 
 
 # פירות, ירקות ובשר לפי משקל: בלי מוצרים מעובדים (חמוצים, מרוסק, קפוא...) — אלא אם ביקשו אותם במפורש
-PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ|חתוכות|קצוצ|מוחמצ|לקוביות|מקולפ|פאסאטה|מחית|עגבני\w* שלמ|A2\.?5|עגבני.*קוביות|קוביות עגבני|פולפה|פלופה|בבקבוק|\bמלח\b)")
+PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ|חתוכ|קצוצ|מוחמצ|לקוביות|מקולפ|פאסאטה|פסאט|שקשוק|בשמן|תרכיז|\bמרו\b|מחית|עגבני\w* שלמ|A2\.?5|עגבני.*קוביות|קוביות עגבני|פולפה|פלופה|בבקבוק|\bמלח\b)")
 # סוג אחר של אותו פרי/ירק — לא מה שמתכוונים כשכותבים רק "עגבניות" או "תפוחים"
 OTHER_KIND = re.compile(r"(שרי|אדמה|תמר|מיני|בייבי|אורגני|גמדי|ננסי|קורניש|סגול|צהוב|ליים|פומלה|פומלית|קלמנטינ|ספירה|אשכולות)")
+GRAMS = re.compile(r"\d+\s*(?:גרם|גר|ג|g)(?![א-ת])")
 PACKED = re.compile(r"(\d|גרם|גר'|ק\"ג|ק״ג|קג|ליטר|מ\"ל|יח'|יחידות|מארז|חבילה|שקית)")
 
 
@@ -497,14 +498,18 @@ def fresh_by_store(c, q, stores):
     toks = _toks(FRESH_ALIAS.get(norm(q), q))
     if not toks or not stores:
         return {}
-    out = {}
-    for r in c.execute(f"""select p.store, i.code, i.name, coalesce(pp.stores, 0) pop from items_fts join items i on i.id = items_fts.rowid
-                           join prices p on p.item = i.id left join item_pop pp on pp.code = i.code
-                           where items_fts match ? and p.store in ({','.join('?' * len(stores))})""", (_fresh_match(toks), *stores)):
-        fr = fresh_rank(q, r["name"])
-        if fr:
-            out.setdefault(r["store"], []).append((fr, len(r["name"]) < 30, r["pop"], r["code"]))
-    return {st: [x[3] for x in sorted(v, reverse=True)[:12]] for st, v in out.items()}
+    # קודם השמות (מהירה: בלי מחירים), ורק לפריטים שעברו — המחירים בסניפים. join ישיר של FTS עם המחירים לקח 7 שניות באלעד
+    good = {r["id"]: (r["code"], r["name"], r["pop"]) for r in c.execute(
+        """select i.id, i.code, i.name, coalesce(pp.stores, 0) pop from items_fts join items i on i.id = items_fts.rowid
+           left join item_pop pp on pp.code = i.code where items_fts match ? limit 5000""", (_fresh_match(toks),))
+        if fresh_rank(q, r["name"]) == 2}
+    out, ids = {}, list(good)
+    for i in range(0, len(ids), 500):
+        part = ids[i:i + 500]
+        for r in c.execute(f"select store, item from prices where item in ({','.join('?' * len(part))}) and store in ({','.join('?' * len(stores))})", (*part, *stores)):
+            code, name, pop = good[r["item"]]
+            out.setdefault(r["store"], []).append((len(name) < 30, pop, code))
+    return {st: [x[2] for x in sorted(v, reverse=True)[:12]] for st, v in out.items()}
 
 
 def fresh_candidates(c, q, k=16, stores=None):
@@ -559,16 +564,21 @@ def same_thing(q, name):
 
 def fresh_rank(q, name):
     """אותו ברקוד נקרא אחרת בכל רשת: ברשת אחת "עגבניה" ובאחרת "עגבניות קוביות יכין". לכן בודקים שוב לפי השם *בסניף עצמו*:
-    2 = המוצר הרגיל ("עגבניה"), 1 = שם שלא מתחיל במוצר ("מארז..."), 0 = לא זה: מעובד (מרוסק, רוטב, קוביות)
+    2 = המוצר הרגיל ("עגבניה"), 1 = בבקשה של כמה מילים, שם שלא מתחיל במוצר ("עוף חזה"), 0 = לא זה: מעובד (מרוסק, רוטב, קוביות),
+    אריזה בגרמים
     או סוג אחר (שרי, תמר, אשכולות) — לא מחליפים בלי אישור הלקוח, עדיף "לא נמצא"."""
     q = FRESH_ALIAS.get(norm(q), q)
     nq, n = norm(q), norm(name)
     if (PROCESSED.search(n) and not PROCESSED.search(nq)) or (OTHER_KIND.search(n) and not OTHER_KIND.search(nq)) or not same_thing(q, name):
         return 0
+    if GRAMS.search(n) and not GRAMS.search(nq):  # "עגבניות מחנה יהודה 400ג", "עגבניות לשקשוקה 240 גרם" — אריזה, לא טרי לפי ק"ג
+        return 0
     toks, words = _toks(q), n.split()
     lead = words[1] if len(words) > 1 and words[0] in ("מארז", "סלסלת", "ארגז") else (words[0] if words else "")
-    strict = bool(toks) and any(lead.startswith(h) for h in _stems(toks[0]))
-    return 2 if strict else 1
+    if bool(toks) and any(lead.startswith(h) for h in _stems(toks[0])):
+        return 2
+    # השם לא מתחיל במוצר: בבקשה של מילה אחת זה תמיד משהו אחר ("ברוסקטות עם עגבניות", "היינץ מתבל עגבניות")
+    return 1 if len(toks) > 1 else 0
 
 
 SIZE_WORDS = {"גדול": "l", "גדולות": "l", "לארג": "l", "בינוני": "m", "בינוניות": "m", "מדיום": "m", "קטן": "s", "קטנות": "s", "ענק": "xl"}
