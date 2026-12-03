@@ -904,6 +904,47 @@ await test('🧭 עדכון שנכשל: כפתור הורדה בדפדפן (גם
   await ctx.close();
 });
 
+await test('📦 2.3: קובץ העדכון נשמר באפליקציה — להתקין/לשתף/לשמור בהורדות/למחוק, ובחירה "רק להוריד"', async () => {
+  const APP = 'Mozilla/5.0 (Linux; Android 14; SM-S901B Build/AP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.3';
+  const { ctx, page, errors } = await newPage({ userAgent: APP, scale: process.env.SHOTS ? 2 : 1, init: () => {
+    window.__calls = []; window.__file = '';
+    window.YamApp = { appInfo: () => '{"selfUpdate":true,"ver":"2.3","model":"SM-S901B","savedUpd":true,"installWays":["auto","system"]}',
+      installUpdate() { __calls.push('auto'); }, installUpdateWith(w) { __calls.push(w); }, savedUpdate: () => __file,
+      savedUpdateDo(w) { __calls.push('do:' + w); if (w === 'delete') { __file = ''; yamNat66('update', 'deleted', 100, ''); } } }; } });
+  const shot = async (n) => { if (process.env.SHOTS) { await page.evaluate(() => document.querySelector('#flash').classList.remove('show')); await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOTS + '/' + n + '.png' }); } };
+  // לא היה קובץ — אין תיבה; בהגדרה "רק להוריד" הכפתור מוריד בלי להתקין
+  await page.evaluate(() => openNatUpd66());
+  assert(await page.locator('.saved66').isHidden(), 'אין קובץ — לא צריך תיבה');
+  await page.evaluate(() => document.querySelector('.mode66').scrollIntoView({ block: 'center' }));
+  await shot('1-חלון-העדכון-עם-הבחירה');
+  await page.locator('input[name="updMode66"][value="keep"]').check();
+  assert(/להוריד את הקובץ/.test(await page.locator('#nuGo66').innerText()), 'הכפתור לא השתנה ל"להוריד את הקובץ"');
+  await page.locator('#nuGo66').click();
+  assert((await page.evaluate(() => __calls)).includes('keep'), 'לא ביקש רק להוריד');
+  // הקובץ ירד ונשמר
+  await page.evaluate(() => { __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); yamNat66('update', 'saved', 100, '2.3'); });
+  assert(await page.locator('.saved66').isVisible(), 'הקובץ השמור לא מוצג');
+  await page.evaluate(() => document.querySelector('.saved66').scrollIntoView({ block: 'center' }));
+  await shot('2-הקובץ-ירד-ונשמר');
+  for (const w of ['install', 'share', 'downloads']) await page.locator('[data-sv66="' + w + '"]').click();
+  // טלפון עם סינון: ההתקנה נכשלה, הקובץ נשאר
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); prefs.updMode66 = 'install'; openNatUpd66(); yamNat66('update', 'install', 100, '2.3'); yamNat66('update', 'error', 0, 'install_2: INSTALL_FAILED_USER_RESTRICTED'); });
+  assert(await page.locator('.saved66').isVisible() && await page.locator('#nuAlt66').isHidden(), 'אחרי כישלון — הקובץ השמור לא מוצג (או שמופיע שוב "להוריד בדפדפן")');
+  await page.evaluate(() => document.querySelector('#nuSt66').scrollIntoView({ block: 'start' }));
+  await shot('3-הטלפון-לא-התקין-הקובץ-שמור');
+  // ⚙️ ← עדכוני האפליקציה
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); });
+  assert(await page.locator('.saved66').isVisible(), 'בהגדרות — הקובץ השמור לא מוצג');
+  await shot('4-הגדרות-עדכוני-האפליקציה');
+  await page.locator('[data-sv66="delete"]').click(); await page.locator('[data-sv66="delete"]').click();
+  assert(await page.locator('.saved66').isHidden(), 'אחרי מחיקה — התיבה נשארה');
+  if (process.env.SHOTS) { await page.evaluate(() => { document.body.classList.add('dark'); __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); }); await shot('5-מצב-כהה'); }
+  const calls = await page.evaluate(() => __calls);
+  assert(['do:install', 'do:share', 'do:downloads', 'do:delete'].every((c) => calls.includes(c)), 'פעולות חסרות: ' + calls);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('💥 קריסה של האפליקציה (YamApp.lastCrash) נשלחת ליומן התקלות בפתיחה הבאה', async () => {
   const APP = 'Mozilla/5.0 (Linux; Android 14; SM-S901B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.2';
   const { ctx, page } = await newPage({ userAgent: APP, init: () => { window.__crashCalls = []; window.YamApp = { lastCrash: () => JSON.stringify({ msg: '💥 האפליקציה נסגרה בגלל תקלה: IllegalStateException', where: 'Updater.run:42 · thread main', at: 1 }) }; } });

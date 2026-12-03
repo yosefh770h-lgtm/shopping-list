@@ -30,6 +30,10 @@ public class InstallReceiver extends BroadcastReceiver {
         } else {
             String m = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             AppActivity.report("error", 0, "install_" + status + (m == null ? "" : ": " + m));
+            // 📦 2.3: הקובץ נשאר שמור באפליקציה. מי שלא מול המסך רואה אחר כך התראה, ובוחר מה לעשות איתו
+            if (AppActivity.current == null && Updater.savedApk(c) != null)
+                Notifier.showUrl(c, Notifier.CH_UPDATES, 9002, "📦 העדכון ירד ונשמר באפליקציה",
+                        "הטלפון לא התקין אותו. לוחצים כאן כדי להתקין, לשתף, לשמור בהורדות או למחוק", CheckJob.SITE + "/?appupdate=1");
         }
     }
 

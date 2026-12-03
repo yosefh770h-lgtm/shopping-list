@@ -2966,3 +2966,9 @@ body.dark #v8SheetBody button.rt94x.on{background:#1d3a26!important;color:#8fe0a
 @media (max-width:520px){.upd95r{flex-wrap:wrap}.upd95p{order:3;flex:1 1 auto;text-align:start}.upd95a{order:4}}
 body.dark .upd95p i.dn{color:#8be0a8;background:#173a24}
 body.dark .upd95p i.up{color:#ffaaaa;background:#4a1d1d}
+/* 📦 2.3: קובץ העדכון השמור + הבחירה מה הכפתור עושה (js/064.js) */
+.nu66 .saved66{margin:12px 0;padding:12px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--chat,#f6f8fb)}
+.nu66 .saved66 h4,.nu66 .mode66 h4{margin:0 0 6px;font-size:15px}
+.nu66 .row66{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.nu66 .row66 .btn{width:100%;margin:0}
+.nu66 .mode66{margin-top:12px;border-top:1px solid var(--line,#ddd);padding-top:10px}
