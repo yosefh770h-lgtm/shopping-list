@@ -3399,6 +3399,23 @@ await test('👤 מי הוסיף — גם בתצוגת קטגוריות וגם �
   await ctx.close();
 });
 
+await test('🛍️ מצב קנייה מסודר בדיוק כמו תצוגת הקטגוריות ברשימה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const r = await page.evaluate(() => {
+    const l = curList(); const t = Date.now();
+    [['ירקות', 'עגבניות'], ['מוצרי חלב', 'חלב'], ['בריאות ותרופות', 'אקמול'], ['ירקות', 'מלפפונים'], ['אחר', 'נרות שבת'], ['מוצרי חלב', 'גבינה'], ['לחמים', 'לחם']]
+      .forEach(([c, n], k) => l.items.push({ id: 'o' + k, n, q: '', c, e: '🛒', done: false, ts: t + k }));
+    save(); state.group = true; render();
+    const list = [...document.querySelectorAll('#paneList .grp')].map((g) => [g.querySelector('h3').textContent.replace(/\s*\(\d+\)$/, '').trim(), [...g.querySelectorAll('[data-edititem]')].map((x) => x.textContent.trim())]);
+    openShop26();
+    const shop = []; document.querySelectorAll('#shop26 .sbody > *').forEach((el) => { if (el.tagName === 'H3') shop.push([el.textContent.trim(), []]); else shop[shop.length - 1][1].push(el.querySelector('.nm').textContent.trim()); });
+    closeShop26(); return { list, shop };
+  });
+  assert(JSON.stringify(r.list) === JSON.stringify(r.shop), 'ברשימה: ' + JSON.stringify(r.list) + ' · במצב קנייה: ' + JSON.stringify(r.shop));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
