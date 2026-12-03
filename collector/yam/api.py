@@ -272,10 +272,24 @@ def km(lat1, lng1, lat2, lng2):
     return 12742 * math.asin(math.sqrt(a))
 
 
+# מילים בשם תת-הרשת שהן עניין פנימי של הרשת ולא שם שהלקוח מכיר ("זכיין סופר ספיר" ← "סופר ספיר", "סופר ספיר וולט" ← "סופר ספיר")
+INTERNAL_WORDS = re.compile(r"(?<!\w)(זכיינ(?:ים|ות|י)?|זכיין|זכיינות|franchise[ds]?|וולט|wolt)(?!\w)", re.I)
+
+
 def brand(sub, chain_name):
-    """שם תת-הרשת כשהוא אומר משהו ללקוח (שופרסל ← "BE", "דיל"), ו-"" כשהוא ריק, מספר או כללי."""
-    sub = re.sub(r"\s+", " ", (sub or "").strip())
-    if not sub or sub.isdigit() or norm_city(sub) == norm_city(chain_name) or sub in ("ראשי", "כללי", "רגיל", "סניפים", "חנויות"):
+    """שם תת-הרשת כשהוא אומר משהו ללקוח (שופרסל ← "BE", "דיל"), ו-"" כשהוא ריק, מספר, כללי, ראשי תיבות ("ד.מ.")
+    או רק מילה פנימית ("זכיין"). מה שכבר כתוב בשם הרשת לא נכתב פעמיים ("סופר ספיר" + "ספיר בשכונה" ← "בשכונה")."""
+    sub = re.sub(r"\s+", " ", INTERNAL_WORDS.sub(" ", sub or "")).strip(" -/.,")
+    if sub.upper() in STANDALONE:
+        return sub
+    base = (chain_name or "").split()
+    words = sub.split()
+    while words and base and norm(words[0]) in {norm(w) for w in base}:  # "ספיר בשכונה" ← "בשכונה" (כבר יש "ספיר" בשם הרשת)
+        words.pop(0)
+    sub = " ".join(words)
+    letters = re.sub(r"[\W\d_]", "", sub)
+    if (len(letters) < 3 or norm_city(sub) == norm_city(chain_name) or norm(sub) in norm(chain_name or "")
+            or sub in ("ראשי", "כללי", "רגיל", "סניפים", "חנויות")):
         return ""
     return sub[:30]
 
@@ -1181,6 +1195,7 @@ def history(code: str = Query(..., pattern=r"^\d{5,14}$"), days: int = Query(HIS
 
 # ---------- 🕘 עדכוני מחירים: מה כל רשת העלתה לאחרונה ----------
 UPD_SCAN = int(os.environ.get("UPDATES_SCAN", "60000"))  # כמה שינויים לכל היותר נקראים לבקשה אחת (כל הארץ = הרבה מאוד)
+UPD_JUMP = 3  # שינוי של פי 3 ויותר למעלה או למטה = כנראה טעות בקובץ, לא מוצג
 UPD_TTL = 300  # אותה בקשה בדיוק בתוך 5 דקות ← מהזיכרון (המחירים מתעדכנים פעם בשעה)
 _upd_cache, _upd_lock = {}, threading.Lock()
 
@@ -1199,9 +1214,9 @@ def updates(req: Request, store: str = Query("", max_length=1000), city: str = Q
             chain: str = Query("", max_length=400), code: str = Query("", max_length=600), q: str = Query("", max_length=60),
             direction: str = Query("all", alias="dir", pattern="^(all|up|down)$"), sort: str = Query("new", pattern="^(new|down|up)$"),
             hours: int = Query(24, ge=1, le=24 * 14), since: int = Query(0, ge=0), limit: int = Query(40, ge=1, le=60),
-            offset: int = Query(0, ge=0, le=600), exclude: str = Query("", max_length=1000)):
+            offset: int = Query(0, ge=0, le=600), exclude: str = Query("", max_length=1000), cname: str = Query("", max_length=60)):
     """שינויי המחיר האחרונים שהרשתות העלו (מקבצי שקיפות המחירים), החדשים קודם.
-    סינון: store=k1,k2 (סניפים) · city= · chain=SHUFERSAL,RAMI_LEVY · code=ברקודים · q=טקסט חופשי של מוצר.
+    סינון: store=k1,k2 (סניפים) · city= · chain=SHUFERSAL,RAMI_LEVY · cname=השם שמוצג ("שופרסל דיל") · code=ברקודים · q=טקסט חופשי של מוצר.
     dir=up/down: רק התייקרויות / רק הוזלות. sort=new (החדשים) / down (הכי הוזל) / up (הכי התייקר).
     hours: כמה שעות אחורה (עד 14 יום). since=זמן יוניקס: רק מה שהשתנה אחריו (למעקב — "מה חדש מאז שבדקתי").
     שינוי זהה (אותו מוצר, אותו מחיר לפני ואחרי) בכמה סניפים של אותה רשת מוצג פעם אחת, עם מספר הסניפים."""
@@ -1211,7 +1226,7 @@ def updates(req: Request, store: str = Query("", max_length=1000), city: str = Q
         hit = _upd_cache.get(key)
         if hit and t - hit[0] < UPD_TTL:
             return hit[1]
-    out = _updates(con(), store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude)
+    out = _updates(con(), store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude, cname.strip())
     with _upd_lock:
         if len(_upd_cache) > 400:
             for k in [k for k, v in _upd_cache.items() if t - v[0] >= UPD_TTL] or list(_upd_cache)[:200]:
@@ -1220,7 +1235,7 @@ def updates(req: Request, store: str = Query("", max_length=1000), city: str = Q
     return out
 
 
-def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude):
+def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude, cname=""):
     skip = excluded(exclude)
     keys = _csv(store, 20, r"[\w.-]{1,20}:[\w.-]{1,20}")
     chains = [x for x in _csv(chain, 10, r"[A-Z0-9_]{2,40}") if x not in skip]
@@ -1276,7 +1291,9 @@ def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limi
     for ch in changes:
         if ch[3] is None:
             ch[3] = cur.get((ch[0], ch[1]))
-    changes = [ch for ch in changes if ch[3] is not None and ch[2] > 0 and ch[3] > 0 and abs(ch[3] - ch[2]) >= 0.005]
+    # קפיצה של פי 3 ויותר (4 ← 34.90) היא כמעט תמיד טעות בקובץ של הרשת (מחיר ליחידה מול מארז, ספרה שנשמטה) ולא שינוי מחיר — לא מציגים
+    changes = [ch for ch in changes if ch[3] is not None and ch[2] > 0 and ch[3] > 0 and abs(ch[3] - ch[2]) >= 0.005
+               and 1 / UPD_JUMP < ch[3] / ch[2] < UPD_JUMP]
     st = _rows_by_id(c, "stores", {ch[0] for ch in changes})
     it = _rows_by_id(c, "items", {ch[1] for ch in changes})
     one_store = len(keys) == 1
@@ -1289,7 +1306,7 @@ def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limi
         sm = summary.setdefault(cn, {"chain": sr["chain"], "name": cn, "changes": 0, "up": 0, "down": 0, "last": at})
         sm["changes"] += 1
         sm["up" if new > prev else "down"] += 1
-        if (direction == "up" and new < prev) or (direction == "down" and new > prev):
+        if (direction == "up" and new < prev) or (direction == "down" and new > prev) or (cname and cn != cname):
             continue
         g = groups.get((cn, ir["code"], prev, new, s if one_store else 0))
         if not g:
