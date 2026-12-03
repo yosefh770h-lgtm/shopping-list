@@ -37,7 +37,7 @@ console.log('📖 פרשות נבדקו');
 
 // 3) חגים וצומות עיקריים (ימים שבהם hebcal מציין חג/צום) — 2000–2100
 const map = [[/^Rosh Hashana( \d+| II)?$/, 'ראש השנה'], [/^Tzom Gedaliah/, 'צום גדליה'], [/^Yom Kippur$/, 'יום כיפור'], [/^Sukkot I$/, 'סוכות'], [/^Shmini Atzeret/, 'שמיני עצרת'],
-  [/^Chanukah: 3 Candles/, 'חנוכה — נר ג'], [/^Chanukah: 8th Day/, 'יום ח'], [/^Asara B'Tevet/, 'עשרה בטבת'], [/^Ta'anit Esther/, 'תענית אסתר'], [/^Purim$/, 'פורים'], [/^Pesach I$/, 'פסח'],
+  [/^Chanukah: 1 Candle$/, 'ערב חנוכה'], [/^Chanukah: 3 Candles/, 'חנוכה — יום ב'], [/^Chanukah: 8th Day/, 'זאת חנוכה'], [/^Asara B'Tevet/, 'עשרה בטבת'], [/^Ta'anit Esther/, 'תענית אסתר'], [/^Purim$/, 'פורים'], [/^Pesach I$/, 'פסח'],
   [/^Pesach VII$/, 'שביעי של פסח'], [/^Lag BaOmer/, 'ל"ג בעומר'], [/^Shavuot( I)?$/, 'שבועות'], [/^Tzom Tammuz/, 'צום י"ז בתמוז'], [/^Tish'a B'Av/, 'תשעה באב'],
   [/^Rosh Chodesh/, 'ראש חודש']];
 for (const il of [true, false]) {
@@ -50,6 +50,29 @@ for (const il of [true, false]) {
   }
 }
 console.log('🕎 חגים נבדקו');
+
+// 3ב) נרות חנוכה: נר N נדלק בערב שבסוף היום הלועזי שבו hebcal כותב "Chanukah: N Candles" — אצלנו זה יום N של חנוכה (שמתחיל באותו ערב).
+//     נר א' רק מאור לכ"ה בכסלו (לא בליל כ"ד), ושמונה נרות בדיוק.
+for (let y = 5760; y < 5860; y++) {
+  let cnt = 0;
+  for (const ev of HebrewCalendar.calendar({ year: y, isHebrewYear: true, il: true, noModern: true })) {
+    const m = ev.getDesc().match(/^Chanukah: (\d) Candles?$/); if (!m) continue;
+    const rd = ev.getDate().abs(), n = +m[1]; cnt++;
+    if (H.chanukahDay(rd + 1) !== n) fail(`נר חנוכה ${n} ${ev.getDate().toString()}: אצלנו יום ${H.chanukahDay(rd + 1)} בערב`);
+    if (n === 1 && H.chanukahDay(rd) !== 0) fail(`ערב חנוכה ${ev.getDate().toString()} מסומן כבר כיום חנוכה`);
+  }
+  if (cnt !== 8) fail(`חנוכה ${y}: ${cnt} נרות אצל hebcal`);
+}
+{ // תשפ"ז: כ"ד כסלו = שישי 4.12.2026 (ערב חנוכה, בערב נר א'), כ"ה = שבת 5.12, זאת חנוכה = שבת 12.12
+  const rd = (d) => H.rdOf(new Date(2026, 11, d)), he = (d) => H.events(rd(d), true).map((e) => e.he).join(' | ');
+  const exp = { 3: 0, 4: 0, 5: 1, 6: 2, 7: 3, 8: 4, 9: 5, 10: 6, 11: 7, 12: 8, 13: 0 };
+  for (const [d, n] of Object.entries(exp)) if (H.chanukahDay(rd(+d)) !== n) fail(`${d}.12.2026: יום חנוכה ${H.chanukahDay(rd(+d))} במקום ${n}`);
+  if (/חנוכה/.test(he(3))) fail(`חמישי 3.12.2026 (כ"ג/אור לכ"ד) לא אמור להיות חנוכה: "${he(3)}"`);
+  if (!he(4).includes('ערב חנוכה') || /חנוכה — /.test(he(4))) fail(`שישי 4.12.2026 צריך "ערב חנוכה" בלבד: "${he(4)}"`);
+  if (!he(5).includes('חנוכה — יום א')) fail(`שבת 5.12.2026 צריך "חנוכה — יום א'": "${he(5)}"`);
+  if (!he(12).includes('זאת חנוכה')) fail(`12.12.2026 צריך "זאת חנוכה": "${he(12)}"`);
+}
+console.log('🕎 נרות חנוכה נבדקו');
 
 // 4) זמנים — עד דקה אחת מ-hebcal (בגובה פני הים)
 const pick = ['Jerusalem', 'Tel Aviv', 'Haifa', 'Eilat', 'New York', 'London', 'Los Angeles', 'Paris'];
