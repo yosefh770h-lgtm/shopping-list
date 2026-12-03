@@ -815,6 +815,14 @@ def test_sub_brands_shown_separately():
     assert api.shown_chain("NETIV_HASED", "שירה מרקט", "") == "שירה מרקט"
     assert api.shown_chain("NETIV_HASED", "", "ברכל אלעד") == "ברכל טוב"
     assert api.shown_chain("RAMI_LEVY", "", "רמי לוי תלפיות") == "רמי לוי"
+    # בלי מילים פנימיות של הרשת ובלי מילה כפולה: הלקוח לא צריך לדעת שהסניף של זכיין
+    assert api.shown_chain("SUPER_SAPIR", "זכיין סופר ספיר", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "סופר ספיר זכיין", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "ספיר בשכונה", "") == "סופר ספיר בשכונה"
+    assert api.shown_chain("SUPER_SAPIR", "ד.מ.", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "וולט", "") == "סופר ספיר"
+    assert api.shown_chain("NETIV_HASED", "נתיב", "") == "נתיב החסד"
+    assert api.shown_chain("SHUFERSAL", "דיל", "") == "שופרסל דיל" and api.shown_chain("SHUFERSAL", "BE", "") == "BE"
 
 
 def test_every_chain_has_its_own_name():
@@ -1660,3 +1668,11 @@ def test_api_updates_latest_changes(built, monkeypatch):
     assert c.get("/updates", params={"chain": "SHUFERSAL", "exclude": "SHUFERSAL"}).json()["items"] == []
     assert c.get("/updates", params={"city": "עיר שלא קיימת"}).json()["total"] == 0
     assert c.get("/updates", params={"dir": "sideways"}).status_code == 422
+    # רק השם שמוצג (cname), וקפיצה של פי 3 ויותר (טעות בקובץ) לא מוצגת
+    assert c.get("/updates", params={"chain": "SHUFERSAL", "cname": "שם שלא קיים"}).json()["items"] == []
+    monkeypatch.setattr(db, "now", lambda: t - 1800)
+    db.save_prices(con, cache, store, [{"code": "7290000066318", "name": "במבה", "price": 34.9}], full=False)  # 4.9 ← 34.90
+    con.commit()
+    monkeypatch.setattr(db, "now", lambda: t)
+    api._upd_cache.clear()
+    assert not [g for g in c.get("/updates", params={"chain": "SHUFERSAL"}).json()["items"] if g["new"] == 34.9]
