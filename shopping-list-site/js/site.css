@@ -2971,5 +2971,6 @@ body.dark .upd95p i.up{color:#ffaaaa;background:#4a1d1d}
 html.is-pro body.r2 #r2av,html.is-pro .r2pc .r2pa{position:relative;overflow:visible;box-shadow:0 0 0 2px var(--card,#fff),0 0 0 4px #d9a336}
 html.is-pro body.r2 #r2av::after,html.is-pro .r2pc .r2pa::after,html.is-pro body.r2 #btnMenu::after{content:'PRO';position:absolute;left:50%;transform:translateX(-50%);bottom:-8px;background:#b8476d;color:#fff;font:800 9px/13px system-ui,sans-serif;letter-spacing:.6px;padding:0 5px;border-radius:999px;box-shadow:0 0 0 1.5px var(--card,#fff);pointer-events:none;white-space:nowrap}
 html.is-pro body.r2 #btnMenu{position:relative;overflow:visible}
-html.is-pro body.r2 #btnMenu::after{bottom:-2px}
+/* טלפון: תגית קטנה בפינה העליונה של ⚙️, כמו המספר שעל הפעמון — לא תלויה מתחת לכפתור */
+html.is-pro body.r2 #btnMenu::after{bottom:auto;top:4px;left:auto;right:-9px;transform:none;font-size:8px;line-height:12px;padding:0 4px;letter-spacing:.4px;background:linear-gradient(135deg,#e6b54a,#c48a1c);color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 html.r2d.is-pro body.r2 #btnMenu::after{display:none}
