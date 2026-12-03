@@ -64,9 +64,9 @@ async function open(){
 }
 /* ⭐ סימן PRO קבוע במסך הראשי: על עיגול האזור האישי (מחשב), על כפתור ⚙️ (טלפון) ובכרטיס האזור האישי בתפריט — רק לפרו */
 function mark(){try{document.documentElement.classList.toggle('is-pro',isPro());
-  /* טלפון: קו ורוד שעוטף את גלגל ההגדרות בצורת הגלגל — עותק של הסמל מאחוריו, עם קו עבה יותר */
+  /* טלפון: קו ורוד שעוטף את גלגל ההגדרות בצורת הגלגל — שני עותקים של הסמל מאחוריו: קו ורוד עבה, ומעליו קו בצבע הרקע — כך נשאר מרווח דק בין הגלגל לקו */
   const b=document.getElementById('btnMenu'),g=b&&b.querySelector('svg:not(.pro2halo)');
-  if(g&&!b.querySelector('.pro2halo')){const h=g.cloneNode(true);h.classList.add('pro2halo');h.setAttribute('aria-hidden','true');b.insertBefore(h,g);}
+  if(g&&!b.querySelector('.pro2halo')){['pro2halo','pro2halo pro2gap'].forEach(c=>{const h=g.cloneNode(true);h.setAttribute('class',c);h.setAttribute('aria-hidden','true');b.insertBefore(h,g);});}
 }catch(e){}}
 window.pro2Mark=mark;
 window.pro2={isPro,refresh,open,cfg:k=>N((test||st||{}).cfg||DEF,k),__test:o=>{test=Object.assign({points:0,photos:0,shared:0,friends:0,friends2:0,shares:0,reason:'',cfg:DEF},o);if(window.th36Apply)th36Apply(th36Get());mark();}};
