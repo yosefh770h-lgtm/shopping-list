@@ -2948,24 +2948,50 @@ body.dark .rt94bys{background:#1b2a40;color:#9cc2ff}body.dark .rt94bys.main{back
 #v8SheetBody button.rt94x{flex:none;width:auto!important;padding:6px 10px!important;border:1px solid var(--line)!important;border-radius:12px!important;background:var(--panel)!important;color:var(--text)!important;font:inherit!important;font-size:12px!important;cursor:pointer;min-height:auto!important;margin:0!important}
 #v8SheetBody button.rt94x.on{border-color:#2e7d32!important;background:#e8f3ea!important;color:#1b5e20!important}
 body.dark #v8SheetBody button.rt94x.on{background:#1d3a26!important;color:#8fe0a0!important}
-/* 🕘 עדכוני מחירים מהרשתות (js/095-updates.js) */
-.upd95f select,.upd95f input{flex:1 1 9em;min-width:0;width:auto}
-.upd95c{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;margin:4px 0;scrollbar-width:thin}
-.upd95chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:var(--chipbg);color:var(--text);border:1px solid var(--chipbr);border-radius:12px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;width:auto;margin:0;text-align:start}
-.upd95chip small{color:var(--muted);font-size:11px;white-space:nowrap}
-.upd95chip.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
-.upd95r{flex-wrap:nowrap}
+/* 🕘 עדכוני מחירים מהרשתות (js/095-updates.js) — שקט ונקי: מעט צבע, הרבה אוויר */
+.upd95 .sub{margin-bottom:10px}
+.upd95 select,.upd95 input{height:40px;padding:0 12px;border:1px solid var(--chipbr);border-radius:12px;background:var(--inputbg);color:var(--text);font:inherit;font-size:14px;box-sizing:border-box;-webkit-appearance:none;appearance:none;box-shadow:none}
+.upd95 select{padding-inline-end:28px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:14px 18px,19px 18px;background-size:5px 5px;background-repeat:no-repeat}
+.upd95 input:focus,.upd95 select:focus{outline:2px solid var(--hdr2);outline-offset:-1px}
+.upd95bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.upd95bar select,.upd95bar input{flex:1 1 6em;min-width:0;width:auto;margin:0}
+.upd95lbl{font-size:12px;color:var(--muted);align-self:center}
+.upd95fw{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.upd95fc{display:inline-flex;align-items:center;border:1px solid var(--chipbr);background:var(--chipbg);border-radius:999px;overflow:hidden}
+.upd95fc.new{border-color:var(--hdr2)}
+.upd95fc button{border:none;background:none;color:var(--text);font:inherit;font-size:13px;cursor:pointer;margin:0;width:auto;padding:5px 10px}
+.upd95fc button small{color:var(--muted);font-size:11px}
+.upd95fc .upd95fx{padding:5px 9px 5px 7px;color:var(--muted);border-inline-start:1px solid var(--chipbr)}
+.upd95c{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;margin:0 0 4px;scrollbar-width:thin}
+.upd95chip{flex:0 0 auto;display:flex;align-items:stretch;background:var(--chipbg);border:1px solid var(--chipbr);border-radius:12px;overflow:hidden}
+.upd95chip.on{border-color:var(--hdr2);box-shadow:0 0 0 1px var(--hdr2) inset}
+.upd95chip button{border:none;background:none;color:var(--text);font:inherit;cursor:pointer;margin:0;width:auto}
+.upd95cn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 11px;text-align:start;font-size:13.5px}
+.upd95cn small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.upd95bell{padding:0 9px;font-size:15px;opacity:.45;border-inline-start:1px solid var(--chipbr)!important}
+.upd95bell.on{opacity:1}
+.upd95hint{color:var(--muted);font-size:12.5px;margin:2px 0 10px}
+.upd95tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}
+.upd95tools input{flex:1 1 10em;min-width:0;width:auto;margin:0}
+.upd95d{display:inline-flex;background:var(--chipbg);border:1px solid var(--chipbr);border-radius:12px;padding:2px;gap:2px}
+.upd95d button{border:none;background:none;color:var(--text);font:inherit;font-size:13px;border-radius:10px;padding:6px 11px;cursor:pointer;margin:0;width:auto;white-space:nowrap}
+.upd95d button.on{background:var(--hdr2);color:#fff;font-weight:700}
+.upd95cnt{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;margin:4px 0}
+.upd95cnt select{width:auto;margin:0;font-size:12.5px;height:32px}
+.upd95list{border-top:1px solid var(--line)}
+.upd95r{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
 .upd95r .grow{flex:1 1 auto;min-width:0}
-.upd95r .grow small{display:block;color:var(--muted);font-size:12px}
-.upd95p{white-space:nowrap;text-align:end;font-size:14px}
-.upd95p i{font-style:normal;font-size:12px;font-weight:700;border-radius:8px;padding:1px 5px}
-.upd95p i.dn{color:#17703a;background:#dff5e6}
-.upd95p i.up{color:#a32b2b;background:#fde4e4}
-.upd95a{display:flex;gap:4px;flex:0 0 auto}
-.upd95w{margin:6px 0}
-@media (max-width:520px){.upd95r{flex-wrap:wrap}.upd95p{order:3;flex:1 1 auto;text-align:start}.upd95a{order:4}}
-body.dark .upd95p i.dn{color:#8be0a8;background:#173a24}
-body.dark .upd95p i.up{color:#ffaaaa;background:#4a1d1d}
+.upd95r .grow b{display:block;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd95r .grow small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd95p{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap;line-height:1.25}
+.upd95p b{font-size:15px}
+.upd95p small{color:var(--muted);font-size:11.5px}
+.upd95p i{font-style:normal;font-weight:700;margin-inline-start:3px}
+.upd95p i.dn{color:#1f7a44}
+.upd95p i.up{color:#b23b3b}
+.upd95add{flex:0 0 auto;opacity:.75}
+body.dark .upd95p i.dn{color:#8be0a8}
+body.dark .upd95p i.up{color:#ffaaaa}
 
 /* ⭐ סימן PRO קבוע למשתמשי פרו: טבעת בצבע הוורוד של ערכת הצבעים ותגית PRO על תחתית העיגול (072/071 — html.is-pro).
    לא זהב — זהב שמור למנוי בתשלום בעתיד. מחשב: על עיגול האזור האישי. טלפון: טבעת עגולה סביב ⚙️ (שפותח את האזור האישי) */

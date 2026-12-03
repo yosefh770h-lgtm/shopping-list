@@ -369,7 +369,9 @@ def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
 </Items></root>""")
     con.execute("insert or replace into item_pop(code, stores, chains) values ('7290000207438', 950, 14), ('7290000999901', 940, 13)")
     con.commit()
-    for n in ("עגבניות לקוביות יכין", "עגבניות איטלקיות קוביות שלישיה", "עגבניות מוחמצות", "עגבניות שרי", "עגבניות תמר", "עגבניה אשכולות"):
+    for n in ("עגבניות לקוביות יכין", "עגבניות איטלקיות קוביות שלישיה", "עגבניות מוחמצות", "עגבניות שרי", "עגבניות תמר", "עגבניה אשכולות",
+              "עגבניות מחנה יהודה ווינפוד 400ג", "ברוסקטות עם עגבניות 150ג", "היינץ מתבל עגבניות 7", "עגבניות פסאטה יכין 6",
+              "עגבניות חתוכ400*3 מוריני", "עגבניות איטלקיות מרו"):
         assert api.fresh_rank("עגבניות", n) == 0, n  # מעובד או סוג אחר — לא מחליפים בלי אישור
     assert api.fresh_rank("עגבניות", "עגבניה") == 2 and api.fresh_rank("עגבניות שרי", "עגבניות שרי") == 2
     for q in ("עגבניות*1k", "עגבינה*1k", "עגבניה*2k"):
@@ -813,6 +815,14 @@ def test_sub_brands_shown_separately():
     assert api.shown_chain("NETIV_HASED", "שירה מרקט", "") == "שירה מרקט"
     assert api.shown_chain("NETIV_HASED", "", "ברכל אלעד") == "ברכל טוב"
     assert api.shown_chain("RAMI_LEVY", "", "רמי לוי תלפיות") == "רמי לוי"
+    # בלי מילים פנימיות של הרשת ובלי מילה כפולה: הלקוח לא צריך לדעת שהסניף של זכיין
+    assert api.shown_chain("SUPER_SAPIR", "זכיין סופר ספיר", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "סופר ספיר זכיין", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "ספיר בשכונה", "") == "סופר ספיר בשכונה"
+    assert api.shown_chain("SUPER_SAPIR", "ד.מ.", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "וולט", "") == "סופר ספיר"
+    assert api.shown_chain("NETIV_HASED", "נתיב", "") == "נתיב החסד"
+    assert api.shown_chain("SHUFERSAL", "דיל", "") == "שופרסל דיל" and api.shown_chain("SHUFERSAL", "BE", "") == "BE"
 
 
 def test_every_chain_has_its_own_name():
@@ -1658,3 +1668,11 @@ def test_api_updates_latest_changes(built, monkeypatch):
     assert c.get("/updates", params={"chain": "SHUFERSAL", "exclude": "SHUFERSAL"}).json()["items"] == []
     assert c.get("/updates", params={"city": "עיר שלא קיימת"}).json()["total"] == 0
     assert c.get("/updates", params={"dir": "sideways"}).status_code == 422
+    # רק השם שמוצג (cname), וקפיצה של פי 3 ויותר (טעות בקובץ) לא מוצגת
+    assert c.get("/updates", params={"chain": "SHUFERSAL", "cname": "שם שלא קיים"}).json()["items"] == []
+    monkeypatch.setattr(db, "now", lambda: t - 1800)
+    db.save_prices(con, cache, store, [{"code": "7290000066318", "name": "במבה", "price": 34.9}], full=False)  # 4.9 ← 34.90
+    con.commit()
+    monkeypatch.setattr(db, "now", lambda: t)
+    api._upd_cache.clear()
+    assert not [g for g in c.get("/updates", params={"chain": "SHUFERSAL"}).json()["items"] if g["new"] == 34.9]
