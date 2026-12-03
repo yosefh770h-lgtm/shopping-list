@@ -15,7 +15,7 @@
   /* עיגול האזור האישי (במחשב) */
   if(hb&&!$('#r2av')){hb.insertAdjacentHTML('beforeend','<button type="button" id="r2av" title="'+tt('האזור האישי שלי','My account')+'" aria-label="'+tt('האזור האישי שלי','My account')+'"></button>');
     $('#r2av').onclick=()=>{const m=$('#miMe');if(m)m.click();};}
-  function av(){const a=$('#r2av');if(!a)return;const n=(typeof state!=='undefined'&&state.user&&state.user.name)||'';a.textContent=(n.trim()[0]||'·');}
+  function av(){const a=$('#r2av');if(!a)return;const n=(typeof state!=='undefined'&&state.user&&state.user.name)||'';a.textContent=(n.trim()[0]||'·');if(window.pro2Mark)pro2Mark();}
   /* כותרת הרשימה + שדה ההוספה מעל הרשימה */
   if(!$('#r2lh')){$('#paneList').insertAdjacentHTML('beforebegin','<div id="r2lh"><div class="r2t"><div><h2 id="r2ln"></h2><div class="r2s" id="r2ls"></div></div><span class="r2badge" id="r2lb" hidden></span><div class="r2acts"><button type="button" id="r2share">'+tt('שיתוף','Share')+'</button><button type="button" class="pri" id="r2shop">'+tt('מצב קנייה','Shopping mode')+'</button></div></div></div>');
     $('#r2share').onclick=()=>{const b=$('#btnShare');if(b)b.click();};

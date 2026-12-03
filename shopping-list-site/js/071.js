@@ -11,7 +11,7 @@ function isPro(){if(test)return !!test.pro;if(!authUser)return false;if(st)retur
 async function refresh(){if(test||!sb||!authUser)return st;
   try{const {data,error}=await sb.rpc('pro_status');if(error||!data)return st;const was=isPro();st=data;
     try{localStorage.setItem(ckey(),JSON.stringify({pro:!!data.pro}));localStorage.setItem('yam_pro2_last',data.pro?'1':'0');}catch(e){}
-    if(was!==!!data.pro&&window.th36Apply)th36Apply(th36Get());
+    if(was!==!!data.pro&&window.th36Apply)th36Apply(th36Get());mark();
     if(!was&&data.pro&&cached()&&!sessionStorage.getItem('pro2hi')){try{sessionStorage.setItem('pro2hi','1');}catch(e){}}
   }catch(e){}return st;}
 const N=(c,k)=>{const v=Number(c&&c[k]);return isFinite(v)&&v>=0?v:DEF[k];};
@@ -62,7 +62,14 @@ async function open(){
     if(e.target.closest('[data-pro2share]')&&typeof openShare18==='function'){openShare18({hash:'?ref='+code,title:T('רשימת קניות — ים שופינג','YamShopping'),text:T('אני עושה את הקניות עם "ים שופינג" — רשימה משותפת למשפחה, איפה הכי זול, ויאמי שעוזרת. בחינם 💚','I shop with YamShopping — free shared lists and price comparison 💚')});return;}
     if(e.target.closest('[data-pro2copy]')){try{await navigator.clipboard.writeText(url);flash('📋 '+T('הועתק','Copied'));}catch(er){await uiPrompt(T('להעתקה:','Copy:'),url);}}};
 }
-window.pro2={isPro,refresh,open,cfg:k=>N((test||st||{}).cfg||DEF,k),__test:o=>{test=Object.assign({points:0,photos:0,shared:0,friends:0,friends2:0,shares:0,reason:'',cfg:DEF},o);if(window.th36Apply)th36Apply(th36Get());}};
+/* ⭐ סימן PRO קבוע במסך הראשי: על עיגול האזור האישי (מחשב), על כפתור ⚙️ (טלפון) ובכרטיס האזור האישי בתפריט — רק לפרו */
+function mark(){try{document.documentElement.classList.toggle('is-pro',isPro());
+  /* טלפון: קו ורוד שעוטף את גלגל ההגדרות בצורת הגלגל — שני עותקים של הסמל מאחוריו: קו ורוד עבה, ומעליו קו בצבע הרקע — כך נשאר מרווח דק בין הגלגל לקו */
+  const b=document.getElementById('btnMenu'),g=b&&b.querySelector('svg:not(.pro2halo)');
+  if(g&&!b.querySelector('.pro2halo')){['pro2halo','pro2halo pro2gap'].forEach(c=>{const h=g.cloneNode(true);h.setAttribute('class',c);h.setAttribute('aria-hidden','true');b.insertBefore(h,g);});}
+}catch(e){}}
+window.pro2Mark=mark;
+window.pro2={isPro,refresh,open,cfg:k=>N((test||st||{}).cfg||DEF,k),__test:o=>{test=Object.assign({points:0,photos:0,shared:0,friends:0,friends2:0,shares:0,reason:'',cfg:DEF},o);if(window.th36Apply)th36Apply(th36Get());mark();}};
 /* בתפריט: ⭐ PRO, מתחת ל"ערכת צבעים" */
 {const t=document.querySelector('#miTheme');if(t&&!document.querySelector('#miPro2')){t.insertAdjacentHTML('afterend','<button id="miPro2">⭐<span>Yam shopping PRO</span></button>');document.querySelector('#miPro2').onclick=()=>{document.querySelector('#hMenu').classList.remove('open');open();};}}
 /* קישור ישיר: /#pro (מההתראה "קיבלת פרו") */
