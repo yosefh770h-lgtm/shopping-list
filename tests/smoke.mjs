@@ -3350,6 +3350,42 @@ await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינ�
   }
 });
 
+await test('קטגוריה שבחרתי למוצר חדש נשמרת — גם כשהענן מחזיר את העותק הישן', async () => {
+  const { ctx, page, errors } = await newPage();
+  const name = 'מוצר בדיקה קטגוריה';
+  await page.evaluate((n) => addItem(n, ''), name);
+  // העותק שכבר נשלח לענן: עם הקטגוריה שהמערכת ניחשה
+  const before = await page.evaluate((n) => { const i = curList().items.find((x) => x.n === n); return { c: i.c, lists: JSON.parse(JSON.stringify(state.lists)) }; }, name);
+  await page.waitForSelector('#unkOk', { timeout: 6000 });
+  const pick = before.c === 'מוצרי ניקיון' ? 'שתייה' : 'מוצרי ניקיון';
+  await page.selectOption('[data-unk] [data-f=cat]', pick);
+  await page.click('#unkOk');
+  await page.waitForTimeout(200);
+  // הענן מחזיר את הרשימה (הד של מה שנשלח לפני הבחירה) — הבחירה לא נדרסת
+  const r = await page.evaluate(([n, lists]) => { applyRemote({ lists }); const i = curList().items.find((x) => x.n === n); return { c: i.c, idx: curList().items.indexOf(i), len: curList().items.length }; }, [name, before.lists]);
+  assert(r.c === pick, 'הקטגוריה חזרה לניחוש: ' + r.c + ' במקום ' + pick);
+  assert(r.idx === r.len - 1, 'המוצר זז ממקומו ברשימה');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('👤 מי הוסיף — גם בתצוגת קטגוריות וגם במצב קנייה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { const l = curList(); l.items.push({ id: 'by1', n: 'חלב', q: '', c: 'מוצרי חלב', e: '🥛', done: false, ts: Date.now(), by: 'רחל' }, { id: 'by2', n: 'לחם', q: '', c: 'לחמים', e: '🍞', done: false, ts: Date.now(), by: myName15() }); save(); render(); });
+  const chat = await page.evaluate(() => document.querySelectorAll('#paneList .by15').length);
+  await page.evaluate(() => { state.group = true; render(); });
+  const grp = await page.evaluate(() => [...document.querySelectorAll('#paneList .it .by15')].map((x) => x.textContent));
+  await page.evaluate(() => openShop26());
+  const shop = await page.evaluate(() => [...document.querySelectorAll('#shop26 .srow .by15')].map((x) => x.textContent));
+  assert(chat === 1, 'בתצוגה הרגילה: ' + chat);
+  assert(grp.length === 1 && grp[0].includes('רחל'), 'בתצוגת קטגוריות: ' + JSON.stringify(grp));
+  assert(shop.length === 1 && shop[0].includes('רחל'), 'במצב קנייה: ' + JSON.stringify(shop));
+  const wide = await page.evaluate(() => { closeShop26(); return document.documentElement.scrollWidth - innerWidth; });
+  assert(wide <= 1, 'גלילה הצידה: ' + wide);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
