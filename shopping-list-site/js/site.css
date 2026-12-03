@@ -736,6 +736,9 @@ html:not(.rail66) body.r2 #sideRail{display:none!important}
 .purcard{background:var(--recv);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .purits{font-size:13px;color:var(--muted);margin:4px 0 8px;line-height:1.5}
 .suggrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+/* מוצר עם שם ארוך (למשל כמה מוצרים שנכתבו בשורה אחת) — הכפתור נשבר לכמה שורות ולא בורח מהמסך ומרחיב את חלון ההתראות */
+.suggrow .mini{white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:start}
+#notifBody{overflow-x:hidden}
 
 /* ===== v10: הבית כמו חנות אונליין, מתכונים, צ'אט עסקי, התראות, חסימה ===== */
 .homebar{margin-bottom:6px}
@@ -3000,7 +3003,8 @@ body.dark .upd95p i.up{color:#ffaaaa}
 html.is-pro body.r2 #r2av,html.is-pro .r2pc .r2pa{position:relative;overflow:visible;box-shadow:0 0 0 2px var(--card,#fff),0 0 0 4px var(--pink,#ec8aa8)}
 html.is-pro body.r2 #r2av::after,html.is-pro .r2pc .r2pa::after,html.is-pro body.r2 #btnMenu::after{content:'PRO';position:absolute;left:50%;transform:translateX(-50%);bottom:-8px;background:var(--pinkd,#b8476d);color:#fff;font:800 9px/13px system-ui,sans-serif;letter-spacing:.6px;padding:0 5px;border-radius:999px;box-shadow:0 0 0 1.5px var(--card,#fff);pointer-events:none;white-space:nowrap}
 html.is-pro body.r2 #btnMenu{position:relative;overflow:visible}
-.pro2halo{display:none}
+/* ב-#btnMenu ולא רק .pro2halo — אחרת ".hbtn svg{display:block}" גובר, ומשתמש רגיל רואה שלושה גלגלים */
+#btnMenu .pro2halo{display:none}
 html.is-pro body.r2 #btnMenu .pro2halo{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);stroke:var(--pink,#ec8aa8);stroke-width:5.2;pointer-events:none}
 html.is-pro body.r2 #btnMenu .pro2gap{stroke:var(--hbg,#fff);stroke-width:3.6}
 html.is-pro body.r2 #btnMenu svg:not(.pro2halo){position:relative}
