@@ -401,6 +401,28 @@ def test_compare_finds_store_tomato_missing_from_city_list(built, monkeypatch):
     assert ln["found"] and ln["name"] == "עגבניה" and ln["price"] == 6.9, ln
 
 
+def test_products_offers_plain_fresh_cucumber_first(built):
+    """"מלפפון" במוצר מדויק: ריבוע ראשון "מלפפון" טרי לפי ק״ג מכל הרשתות, בלי ריבוע לכל רשת — והחמוצים אחריו."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    for chain, cid, sid, code, name, price in [("OSHER_AD", "7290103152017", "31", "7290009000201", "מלפפון", 4.9),
+                                               ("OSHER_AD", "7290103152017", "32", "7290009000201", "מלפפון", 5.9),
+                                               ("YOHANANOF", "7290803800003", "5", "2000123", "מלפפון.", 6.9)]:
+        _, _, items = xmlparse.parse_prices(f"""<?xml version="1.0" encoding="utf-8"?><root><ChainId>{cid}</ChainId><StoreId>{sid}</StoreId><Items>
+<Item><ItemCode>{code}</ItemCode><ItemName>{name}</ItemName><ItemPrice>{price}</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290000301122</ItemCode><ItemName>מלפפון במלח 18-25 560 גר</ItemName><ItemPrice>8.9</ItemPrice></Item>
+</Items></root>""".encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    con.commit()
+    ps = TestClient(api.app).get("/products", params={"q": "מלפפון", "fresh": 1}).json()
+    assert ps[0]["fresh"] and ps[0]["code"] == "" and ps[0]["name"] == "מלפפון" and ps[0]["stores"] == 3, ps
+    assert ps[0]["min"] == 4.9 and ps[0]["max"] == 6.9
+    assert not any(p.get("code") in ("7290009000201", "2000123") for p in ps[1:]), ps
+    assert any("במלח" in p["name"] for p in ps[1:]), ps
+    assert not any(p.get("fresh") for p in TestClient(api.app).get("/products", params={"q": "מלפפון במלח", "fresh": 1}).json())
+    assert not any(p.get("fresh") for p in TestClient(api.app).get("/products", params={"q": "מלפפון"}).json())
+
+
 def test_rate_limit(built, monkeypatch):
     _, api = built
     from fastapi.testclient import TestClient
