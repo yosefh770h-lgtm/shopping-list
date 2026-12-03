@@ -28,16 +28,26 @@ function openView66(){
     chk('sugg',!prefs.noSugg66,T('הצעות לקנייה (מה כנראה נגמר, קנייה קודמת, הצעות של יאמי)','Shopping suggestions'))+
     chk('favs',!state.hideFavs,T('שורת המוצרים הקבועים ⭐','Favourites row ⭐'))+
     chk('rail',prefs.noRail66===false,T('הכפתורים בצד (מלאי, לבית, קבלה)','Side buttons (stock, add, receipt)'))+
-    '<p class="muted-note">'+T('נשמר במכשיר הזה.','Saved on this device.')+'</p></div>');
-  b.onclick=e=>{const s=e.target.closest('[data-sz66]');if(!s)return;prefs.view66=s.dataset.sz66;savePrefs();applyView66();openView66();
+    '<p class="muted-note">'+T('נשמר במכשיר הזה.','Saved on this device.')+'</p>'+plans66()+'</div>');
+  b.onclick=e=>{const pd=e.target.closest('[data-pdel66]');if(pd){planDel(pd.dataset.pdel66);save();try{render();}catch(x){}openView66();flash('🗑️ '+T('התוכנית נמחקה','Plan deleted'));return;}
+    const s=e.target.closest('[data-sz66]');if(!s)return;prefs.view66=s.dataset.sz66;savePrefs();applyView66();openView66();
     flash('📐 '+T('גודל התצוגה עודכן','Display size updated'));};
   b.onchange=e=>{const k=e.target.dataset.v66,on=e.target.checked;if(!k)return;
     if(k==='tick')prefs.noTick66=!on;
     if(k==='sugg'){prefs.noSugg66=!on;state.hideBotTips=!on;save(true);try{applyBotTips();}catch(x){}}
     if(k==='favs'){state.hideFavs=!on;if(on)state.favHidden=[];save(true);}
     if(k==='rail')prefs.noRail66=!on;
+    if(k==='plans'){state.noPlans=!on;if(!on)Object.keys(state.plans||{}).forEach(planDel);save();openView66();}
     savePrefs();applyView66();try{render();}catch(x){}};
 }
+/* 📋 התוכניות ליום ששמרו אצל יאמי — רואים, מוחקים, או מכבים לגמרי (אז גם יאמי לא שומרת חדשות). עובר לכל המכשירים */
+function plans66(){const DN=[T('ראשון','Sunday'),T('שני','Monday'),T('שלישי','Tuesday'),T('רביעי','Wednesday'),T('חמישי','Thursday'),T('שישי','Friday'),T('שבת','Saturday')];
+  const ds=Object.keys(state.plans||{}).filter(d=>(state.plans[d]||[]).length).sort();
+  return '<h4>📋 '+T('תוכניות ליום מיאמי','Day plans from Yami')+'</h4>'+
+    '<label class="radio"><input type="checkbox" data-v66="plans"'+(state.noPlans?'':' checked')+'> '+T('להציג "תוכנית להיום" ולתת ליאמי לשמור תוכניות ליום','Show "today\'s plan" and let Yami save day plans')+'</label>'+
+    (ds.length?ds.map(d=>'<div class="plrow66"><span><b>'+(T('יום ','')+esc(DN[d]||d))+':</b> '+state.plans[d].map(esc).join(', ')+'</span><button type="button" data-pdel66="'+esc(d)+'" aria-label="'+T('למחוק','Delete')+'">🗑️</button></div>').join('')
+      :'<p class="muted-note">'+T('אין תוכניות שמורות.','No saved plans.')+'</p>')+
+    '<p class="muted-note">'+T('נשמר בחשבון — בכל המכשירים וברשימה המשותפת.','Saved to your account — on all devices.')+'</p>';}
 window.openView66=openView66;
 /* בתפריט ⚙️ ← תצוגה והגדרות */
 (function(){const m=$66('#hMenu');if(!m||$66('#miView66'))return;const btn=document.createElement('button');btn.id='miView66';
