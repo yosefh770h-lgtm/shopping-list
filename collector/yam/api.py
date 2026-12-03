@@ -1064,17 +1064,22 @@ def deals(stores: str = Query(..., max_length=400), per: int = Query(12, ge=1, l
 
 @app.get("/products")
 def products(q: str = Query(..., min_length=2, max_length=80), limit: int = Query(8, ge=1, le=12),
-             exclude: str = Query("", max_length=1000)):
+             exclude: str = Query("", max_length=1000), fresh: int = Query(0, ge=0, le=1)):
     """המוצרים שמתאימים לטקסט, כדי לבחור מוצר מדויק לפני ההשוואה: "חלב תנובה" ← קרטון 1 ליטר / שקית / בקבוק 2 ליטר.
     לכל מוצר: הברקוד, השם הנפוץ בקבצי הרשתות, היצרן, בכמה סניפים ורשתות הוא נמכר, ומחיר מינימום / חציון / מקסימום."""
     c = con()
     skip = excluded(exclude)
-    out = []
-    for code in candidates(c, q, k=limit):
+    fresh = fresh_pick(c, q, skip) if fresh else None  # רק בחירת מוצר ברשימה (js/070.js); סל העיר צריך ברקודים
+    out = [fresh] if fresh else []
+    for code in candidates(c, q, k=limit + (8 if fresh else 0)):
+        if len(out) >= limit:
+            break
         rows = [r for r in c.execute("""select i.chain, i.name, i.manufacturer, p.price, i.qty, i.unit, i.weighted from items i join prices p on p.item = i.id
                                         where i.code = ?""", (code,)).fetchall() if r["chain"] not in skip]
         if not rows:
             continue
+        if fresh and any(fresh_rank(q, r["name"]) == 2 for r in rows):
+            continue  # כבר בתוך "מלפפון (טרי, לפי ק״ג)" למעלה — לא עוד ריבוע לכל רשת
         names, makers = {}, {}
         for r in rows:
             names[r["name"]] = names.get(r["name"], 0) + 1
@@ -1088,6 +1093,34 @@ def products(q: str = Query(..., min_length=2, max_length=80), limit: int = Quer
         if pks:  # מוצר שקילה / ארוז במשקל ידוע: המחיר החציוני לק"ג
             out[-1].update(per_kg=pks[len(pks) // 2], weighted=any(r["weighted"] for r in rows))
     return out
+
+
+def fresh_pick(c, q, skip=()):
+    """פרי / ירק / בשר טרי ("מלפפון"): ריבוע אחד ראשון — "מלפפון (טרי, לפי ק״ג)" עם המחיר לק״ג בכל הרשתות.
+    בלי ברקוד: בהשוואה כל סניף מקבל את הירק הרגיל שלו (fresh_rank), ולא חמוצים או מוצר של רשת אחת.
+    None כשאין כזה (מוצר ארוז רגיל, או שביקשו במפורש "מלפפון חמוץ")."""
+    codes = fresh_candidates(c, q, k=40)
+    if not codes:
+        return None
+    rows = c.execute(f"""select i.chain, i.name, p.price, i.qty, i.unit, i.weighted from items i join prices p on p.item = i.id
+                         where i.code in ({','.join('?' * len(codes))})""", codes).fetchall()
+    pks, chains, n = [], set(), 0
+    for r in rows:
+        if r["chain"] in skip or not r["weighted"] or fresh_rank(q, r["name"]) != 2:  # רק במשקל: לא "חזה עוף 500 גרם" ארוז
+            continue
+        v = per_kg(r["price"], r["qty"], r["unit"], r["weighted"])
+        if v and 0.5 <= v <= 400:
+            pks.append(v)
+            chains.add(r["chain"])
+            n += 1
+    if n < 3:
+        return None
+    pks.sort()
+    lo, hi = pks[len(pks) // 20], pks[-1 - len(pks) // 20]  # בלי 5% הקיצוניים (טעויות בקבצים)
+    name = norm(FRESH_ALIAS.get(norm(q), q))
+    return {"code": "", "fresh": True, "name": name, "manufacturer": "", "stores": n, "chains": len(chains),
+            "min": round(lo, 2), "median": round(pks[len(pks) // 2], 2), "max": round(hi, 2),
+            "per_kg": round(pks[len(pks) // 2], 2), "weighted": True}
 
 
 HISTORY_SHOW_DAYS = int(os.environ.get("HISTORY_DAYS", "60"))  # כמו HISTORY_DAYS באוסף (נובמבר 2026: 60 במקום 14): היסטוריה ישנה יותר כבר נמחקה
