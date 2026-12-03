@@ -1403,6 +1403,19 @@ await test('📋 תוכנית להיום: יאמי שומר רק כשמבקשי�
     return { junk, open, after: document.querySelector('#banner').classList.contains('open'), left: (state.plans[d] || []).length }; });
   assert(!r.junk, 'משפט שמוזכר בו יום נשמר כתוכנית');
   assert(r.open && !r.after && !r.left, 'הבאנר לא נמחק ב-✕');
+  // אחרי ✕ התוכנית לא חוזרת כשמכשיר אחר (או הענן) עוד מחזיק אותה — גם בלי planMeta (גרסה ישנה), ובשליחה לענן
+  const back = await page.evaluate(() => { const d = new Date().getDay(); applyRemote({ plans: { [d]: ['קשקוש'] } }, false); const a = (state.plans[d] || []).length;
+    const p = syncPayload(); return { a, sent: (p.plans[d] || []).length, meta: !!(p.planMeta[d] && p.planMeta[d].x) }; });
+  assert(!back.a && !back.sent && back.meta, 'התוכנית שנמחקה חזרה מהסנכרון: ' + JSON.stringify(back));
+  // תוכנית חדשה שנשמרה אחרי המחיקה כן מגיעה; ב-⚙️ רואים ומוחקים; כיבוי — אין באנר ויאמי לא שומרת
+  const st = await page.evaluate(async () => { const d = new Date().getDay(); applyRemote({ plans: { [d]: ['ביצים'] }, planMeta: { [d]: { s: Date.now() + 1000 } } }, false); render();
+    const got = document.querySelector('#banner').classList.contains('open');
+    openView66(); const row = !!document.querySelector('.v66 [data-pdel66="' + d + '"]');
+    document.querySelector('.v66 [data-pdel66="' + d + '"]').click(); const gone = !(state.plans[d] || []).length && !document.querySelector('.v66 [data-pdel66]');
+    const cb = document.querySelector('.v66 [data-v66="plans"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true }));
+    await botReply('תוכנית ליום ' + DAYS[d] + ': תוסיף חלב'); render();
+    return { got, row, gone, off: state.noPlans === true, saved: (state.plans[d] || []).length, banner: document.querySelector('#banner').classList.contains('open') }; });
+  assert(st.got && st.row && st.gone && st.off && !st.saved && !st.banner, 'תוכניות בהגדרות / כיבוי: ' + JSON.stringify(st));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });

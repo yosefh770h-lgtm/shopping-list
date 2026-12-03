@@ -1760,6 +1760,8 @@ html.nosugg66 #paneList .emptybtns{display:none}
 .v66 .opt66 button small{font-weight:400;color:var(--muted);font-size:12px;line-height:1.35;text-align:center}
 .v66 .opt66 button.on{border-color:#1e3a5f;background:#e3e9f2}
 body.dark .v66 .opt66 button.on{background:#26364d;border-color:#7fd8c6}
+.v66 .plrow66{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;margin:6px 0;border:1px solid var(--chipbr);border-radius:10px;background:var(--panel)}
+.v66 .plrow66 button{flex:none;border:0;background:none;color:#c0392b;box-shadow:none;font-size:18px;cursor:pointer;padding:4px 6px}
 .v66 h4{margin:14px 0 6px;font-size:15px}
 .v66 .dev66{font-size:13px;color:var(--muted);margin:0 0 6px}
 /* ✨ גרסה חדשה של האתר */

@@ -128,6 +128,7 @@ function cleanRoom(d){if(!d||typeof d!=='object')return d;
   if('templates' in d){if(Array.isArray(d.templates))d.templates=objArr(d.templates).map(t=>Object.assign({},t,{id:cleanId(t.id),name:cleanStr(t.name,40),items:(Array.isArray(t.items)?t.items:[]).filter(i=>isObj(i)&&typeof i.n==='string').map(i=>Object.assign({},i,{n:cleanStr(i.n,200),q:cleanStr(i.q,40)}))}));else delete d.templates;}
   if('errands' in d){if(Array.isArray(d.errands))d.errands=objArr(d.errands).filter(x=>x.id!=null).map(x=>Object.assign({},x,{id:cleanId(x.id),ts:cleanTs(x.ts)}));else delete d.errands;}
   if('plans' in d){if(isObj(d.plans))d.plans=objMap(d.plans,v=>Array.isArray(v)?strArr(v,200):undefined);else delete d.plans;}
+  if('planMeta' in d){if(isObj(d.planMeta))d.planMeta=objMap(d.planMeta,v=>{if(!isObj(v))return undefined;const o={};['s','x'].forEach(k=>{const n=Number(v[k]);if(isFinite(n)&&n>0)o[k]=Math.min(n,Date.now()+864e5);});return o;});else delete d.planMeta;}
   if('pantry' in d){if(isObj(d.pantry))d.pantry=objMap(d.pantry,v=>v?true:undefined);else delete d.pantry;}
   if('stats' in d){if(isObj(d.stats))d.stats=objMap(d.stats,v=>{v=Number(v);return isFinite(v)&&v>0?Math.min(v,1e6):undefined;});else delete d.stats;}
   if('stock' in d){if(isObj(d.stock))d.stock=objMap(d.stock,v=>{if(!isObj(v))return undefined;const o=Object.assign({},v);const q=Number(o.q);o.q=isFinite(q)?q:1;if(o.ts!==undefined)o.ts=cleanTs(o.ts);return o;});else delete d.stock;}
@@ -147,6 +148,16 @@ function tombUnion(a,b){const A=cleanTomb(a),B=cleanTomb(b);['items','lists'].fo
 const itemKey=i=>Number(i&&i.o!=null?i.o:i&&i.ts)||0;
 function listMtime(l){let m=Math.max(Number(l.created)||0,Number(l.nameTs)||0,Number(l.mtime)||0);(l.items||[]).forEach(i=>{const v=Number(i&&i.ts)||0;if(v>m)m=v;});return m;}
 function tombApply(lists,t){t=t||cleanTomb(null);return (lists||[]).filter(l=>!(t.lists[l.id]>=listMtime(l))).map(l=>{const its=(l.items||[]).filter(i=>!(t.items[i.id]>=(i.ts||0)));return its.length===(l.items||[]).length?l:Object.assign({},l,{items:its});});}
+/* 📋 תוכנית ליום מיאמי: planMeta[יום]={s: מתי נשמרה, x: מתי נמחקה}. מחיקה במכשיר אחד לא חוזרת מהענן או ממכשיר אחר
+   (קודם המיזוג החזיר כל תוכנית שעוד הייתה שמורה במקום אחר — ולכן "תוכנית להיום" חזרה שוב ושוב גם אחרי ✕) */
+function planSet(d,items){state.planMeta=state.planMeta||{};state.plans[d]=items;state.planMeta[d]={s:Date.now()};}
+function planDel(d){state.planMeta=state.planMeta||{};delete state.plans[d];state.planMeta[d]=Object.assign({},state.planMeta[d],{x:Date.now()});}
+function planMerge(rPlans,rMeta){const lp=state.plans||{},lm=state.planMeta||{};rPlans=rPlans||{};rMeta=rMeta||{};const P2={},M2={};
+  new Set(Object.keys(lp).concat(Object.keys(rPlans),Object.keys(lm),Object.keys(rMeta))).forEach(d=>{const a=lm[d]||{},b=rMeta[d]||{};
+    const s=Math.max(a.s||0,b.s||0),x=Math.max(a.x||0,b.x||0);if(s||x)M2[d]=Object.assign(s?{s}:{},x?{x}:{});
+    if(x&&x>=s)return;
+    const p=rPlans[d]&&(b.s||0)>(a.s||0)?rPlans[d]:(lp[d]||rPlans[d]);if(p&&p.length)P2[d]=p;});
+  state.plans=P2;state.planMeta=M2;}
 const BASE=['חלב','לחם','ביצים','גבינה','חמאה','עגבניות','מלפפונים','בצל','תפוחי אדמה','אורז','פסטה','שמן זית','סוכר','קמח','קפה','תה','מלח','קטשופ','מיונז','טונה','חומוס','נייר טואלט','סבון כלים','שמפו','מים'];
 
 /* ================= נתונים ================= */
@@ -355,7 +366,7 @@ function render(){
   const fr=document.querySelector('#favs');
   if(favs.length&&!state.hideFavs){fr.style.display='flex';fr.innerHTML='<span title="'+T('מוצרים שקונים הרבה — לחיצה מוסיפה לרשימה','Frequent items — tap to add')+'">⭐</span>'+favs.map(f=>'<span class="favwrap"><button class="fav" data-fav="'+esc(f[0])+'">'+esc(f[0])+'</button><button class="favx" data-favx="'+esc(f[0])+'" aria-label="'+T('להסיר את '+esc(f[0])+' מהמועדפים','Remove')+'" title="'+T('להסיר מכאן','Remove')+'">✕</button></span>').join('')+'<button class="favhide" data-favhide="1" title="'+T('להסתיר את שורת המועדפים (אפשר להחזיר בתפריט ⚙️)','Hide this row')+'">'+T('הסתרה','Hide')+'</button>';}
   else fr.style.display='none';
-  const dow=new Date().getDay();const plan=state.plans[dow]||[];
+  const dow=new Date().getDay();const plan=state.noPlans?[]:state.plans[dow]||[];
   const b=document.querySelector('#banner');
   if(plan.length){const l=curList();const missing=plan.filter(n=>!l.items.find(i=>i.n===n));
     b.classList.add('open');

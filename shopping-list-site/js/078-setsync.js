@@ -3,7 +3,7 @@
    משנים הגדרה (למשל תצוגת צ'אטים כמו וואטסאפ) באפליקציה — והיא מופיעה גם באתר, ולהפך. השינוי האחרון גובר.
    מה שתלוי במכשיר עצמו (הרשאת התראות, אייקון, מיקום) נשאר במכשיר. תצוגת קטגוריות וערכת צבעים כבר נשמרות בחשבון בנפרד */
 (function(){
-  const SK=['dark','chatHome','gender','hideBotTips','hideFavs','favHidden','homeLayout','hideCustom','byStore28','srvPicks','meLite'];
+  const SK=['dark','chatHome','gender','hideBotTips','hideFavs','favHidden','homeLayout','hideCustom','byStore28','srvPicks','meLite','noPlans'];
   const PK=['lang','currency','diaspora','a11y','view66','noSugg66','noTick66','noRail66','noAwake20','nOff'];
   const DEF={gender:'f',lang:'he',currency:'ILS',view66:'auto'};
   const REC='yam_set_sync';
