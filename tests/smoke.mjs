@@ -594,9 +594,10 @@ await test('🆕 v26: כמה חסכתי, הסל השבועי, התראת מחי�
   await page.click('[data-shop26]');
   assert(await page.evaluate(() => !document.querySelector('#shop26').hidden), 'מצב קנייה לא נפתח');
   const order = await page.$$eval('#shop26 h3', (h) => h.map((x) => x.textContent));
-  assert(order.findIndex((x) => x.includes('לחמים')) < order.findIndex((x) => x.includes('מוצרי חלב')), 'סדר המחלקות: ' + order.join('|'));
-  await page.click('#shop26 [data-s26]');
-  assert(await page.evaluate(() => curList().items.some((i) => i.done)), 'לחיצה לא סימנה');
+  // אותו סדר קטגוריות כמו בתצוגת הקטגוריות ברשימה (CATS) — מוצרי חלב לפני לחמים
+  assert(await page.evaluate((o) => o.findIndex((x) => x.includes('מוצרי חלב')) < o.findIndex((x) => x.includes('לחמים')) && CATS.indexOf('מוצרי חלב') < CATS.indexOf('לחמים'), order), 'סדר המחלקות: ' + order.join('|'));
+  await page.locator('#shop26 [data-s26]', { hasText: 'לחם' }).click();
+  assert(await page.evaluate(() => curList().items.some((i) => i.done && i.n === 'לחם')), 'לחיצה לא סימנה');
   await page.click('[data-s26x]');
   // 1. כמה חסכתי — השוואה ואז סיום קנייה בחנות הזולה
   await page.evaluate(async () => { await basketCompare(); state.history.unshift({ ts: Date.now() + 1000, listName: 'סופר', store: 'רמי לוי', items: [{ n: 'חלב' }] }); openSavings26(); });
