@@ -2971,7 +2971,10 @@ body.dark .upd95p i.up{color:#ffaaaa;background:#4a1d1d}
    לא זהב — זהב שמור למנוי בתשלום בעתיד. מחשב: על עיגול האזור האישי. טלפון: טבעת עגולה סביב ⚙️ (שפותח את האזור האישי) */
 html.is-pro body.r2 #r2av,html.is-pro .r2pc .r2pa{position:relative;overflow:visible;box-shadow:0 0 0 2px var(--card,#fff),0 0 0 4px var(--pink,#ec8aa8)}
 html.is-pro body.r2 #r2av::after,html.is-pro .r2pc .r2pa::after,html.is-pro body.r2 #btnMenu::after{content:'PRO';position:absolute;left:50%;transform:translateX(-50%);bottom:-8px;background:var(--pinkd,#b8476d);color:#fff;font:800 9px/13px system-ui,sans-serif;letter-spacing:.6px;padding:0 5px;border-radius:999px;box-shadow:0 0 0 1.5px var(--card,#fff);pointer-events:none;white-space:nowrap}
-html.is-pro body.r2 #btnMenu{position:relative;overflow:visible;box-sizing:border-box;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;margin:6px;display:flex;align-items:center;justify-content:center;border-radius:50%;box-shadow:0 0 0 1.75px var(--pink,#ec8aa8)}
-html.is-pro body.r2 #btnMenu::after{bottom:-9px;font-size:8px;line-height:12px;padding:0 4px;letter-spacing:.4px;box-shadow:none}
-html.r2d.is-pro body.r2 #btnMenu{width:auto;height:auto;min-width:36px;padding:5px 8px;box-shadow:none}
+html.is-pro body.r2 #btnMenu{position:relative;overflow:visible}
+.pro2halo{display:none}
+html.is-pro body.r2 #btnMenu .pro2halo{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);stroke:var(--pink,#ec8aa8);stroke-width:3.6;pointer-events:none}
+html.is-pro body.r2 #btnMenu svg:not(.pro2halo){position:relative}
+html.is-pro body.r2 #btnMenu::after{bottom:-4px;font-size:8px;line-height:12px;padding:0 4px;letter-spacing:.4px;box-shadow:none}
+html.r2d.is-pro body.r2 #btnMenu .pro2halo{display:none}
 html.r2d.is-pro body.r2 #btnMenu::after{display:none}
