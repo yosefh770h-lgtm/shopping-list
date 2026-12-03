@@ -53,11 +53,6 @@ $45('#v8SheetBody').addEventListener('click',e=>{if(!e.target.closest||!e.target
     save();render();
     if(all)catalogSetCat45(name,cat).then(okk=>{if(okk)flash('🛠️ '+T('תוקן במאגר — לכל המשתמשים','Fixed for everyone'));});},0);},true);
 
-/* מוצר חדש שבחרתם לו קטגוריה (החלון "לאיזו קטגוריה?") — נזכר גם אחרי רענון */
-document.addEventListener('click',e=>{const ok=e.target.closest&&e.target.closest('#unkOk');if(!ok)return;
-  const picks=[...$45('#v8SheetBody').querySelectorAll('[data-unk]')].filter(r=>r.querySelector('[data-f=on]').checked).map(r=>({n:(r.querySelector('[data-f=name]').value.trim().slice(0,60)||r.dataset.orig),c:r.querySelector('[data-f=cat]').value}));
-  setTimeout(()=>{let ch=false;picks.forEach(p=>{if(!catOk45(p.c))return;myProdSet(p.n,{category:p.c});curList().items.forEach(i=>{if(i.n===p.n){i.cm=1;ch=true;}});});if(ch)save();},0);},true);
-
 /* ברקוד שלימדתם אותי (מוצר שלא היה במאגר) — בפעם הבאה מזהים אותו לבד */
 const myBarcode45=code=>{try{for(const k in myProd){if(myProd[k]&&myProd[k].barcode===code)return myProd[k].name||k;}}catch(e){}return '';};
 const _v45NameFor=nameForBarcode;
@@ -77,7 +72,7 @@ lookupBarcode=async function(code){const r=await _v45Lookup.apply(this,arguments
     if(!P[n]&&!NORMP[norm(n)]){P[n]={e:CATE[c]||'🛒',c};NORMP[norm(n)]=n;}
     addItem(n,'');
     const it=curList().items.find(i=>i.n===n&&!i.done);
-    if(it&&it.c!==c){it.c=c;it.e=(P[n]&&P[n].e)||CATE[c]||emojiOf(n);}
+    if(it&&it.c!==c){it.c=c;it.e=(P[n]&&P[n].e)||CATE[c]||emojiOf(n);if(it.o==null)it.o=itemKey(it);it.ts=Date.now();}
     if(it&&c!==g)it.cm=1;
     if(c!==g||unknown)myProdSet(n,Object.assign({category:c},unknown?{barcode:code}:{}));
     save();render();closeSheet();$45('#catOverlay').classList.remove('open');};
