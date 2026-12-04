@@ -3027,6 +3027,33 @@ html.is-pro body.r2 #btnMenu svg:not(.pro2halo){position:relative}
 html.is-pro body.r2 #btnMenu::after{bottom:-3px;font-size:6.5px;line-height:9px;padding:0 3px;letter-spacing:.3px;box-shadow:none}
 html.r2d.is-pro body.r2 #btnMenu .pro2halo{display:none}
 html.r2d.is-pro body.r2 #btnMenu::after{display:none}
+
+/* ---- style ---- */
+/* 🧩 "מה יופיע אצלי" — מה שהמשתמש כיבה לא מוצג (js/097-view.js, js/boot.js) */
+html.hv97-cal #paneList .hcline,html.hv97-favs #favs,html.hv97-sel .sel88go,html.hv97-sharesite #btnShareSite,html.hv97-off #btnOff,
+html.hv97-chat #btnChat,html.hv97-yami #botFab,html.hv97-yami #botNudge,html.hv97-tips #botNudge{display:none!important}
+.v97seg{display:flex;background:var(--chipbg);border:1px solid var(--chipbr);border-radius:14px;padding:4px;gap:4px;margin:0 0 6px}
+.v97seg button{flex:1;border:0;background:none;border-radius:11px;padding:11px 4px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer}
+.v97seg button[aria-pressed="true"]{background:var(--recv);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.v97note{font-size:14px;color:var(--muted);line-height:1.5;margin:4px 4px 14px}
+#v8SheetBody .r2st{border:1px solid var(--line)}
+#v8SheetBody .r2st .r2row>span:first-child{flex:1 1 auto;min-width:0}
+#v8SheetBody .r2st .r2sw2{flex:0 0 48px}
+.v97a11y{font-size:13px;color:var(--muted);text-align:center;margin:4px 0 8px}
+/* 🔐 מסך הכניסה: קודם שלוש אפשרויות ברורות, ושדות המייל נפתחים רק אחרי "התחברות עם מייל" */
+body.r2 #login.lc97 :is(#lfSignup,#inMail,.pwwrap,#lfSignup2,#loginErr,#btnLogin,#btnForgot,#lSw51,#btnResend,#btnLoginReq){display:none!important}
+body.r2 #login:not(.lc97) :is(#lMail97,#lOr97,#lUp97){display:none!important}
+body.r2 #login #lMail97{order:8;padding:14px;font-size:18px;border-radius:14px;margin:0 0 10px}
+body.r2 #login.lc97 #btnGoogle{order:9;margin:0;padding:13px;border-radius:14px;font-size:17px;font-weight:600}
+body.r2 #login #lOr97{order:10;display:flex;align-items:center;gap:12px;color:var(--muted);font-size:14px;margin:18px 0}
+body.r2 #login #lOr97::before,body.r2 #login #lOr97::after{content:"";flex:1;height:1px;background:var(--line)}
+body.r2 #login.lc97 .guest40{order:11;width:100%!important;margin:0!important;padding:13px!important;border-radius:14px;border:2px solid var(--hdr)!important;text-decoration:none;font-size:17px!important;font-weight:600!important}
+body.r2.dark #login.lc97 .guest40{border-color:var(--chipbr)!important;color:var(--text)!important}
+body.r2 #login #lUp97{order:12;margin:16px auto 0;text-decoration:none;color:var(--hdr);font-size:15px}
+body.r2 #login #lUp97 b{text-decoration:underline;text-underline-offset:4px}
+body.r2.dark #login #lUp97{color:var(--accent)}
+body.r2 #login #lBack97{order:19;margin:10px auto 0;text-decoration:none}
+body.r2 #login.lc97 #lBack97{display:none!important}
 /* 👩‍🍳 יאמי: אותו סרגל פעולות, ציטוט ואימוג'י כמו בצ'אט עם האתר — בצבעים של יאמי (ושל ערכת הצבעים שנבחרה) */
 #botSheet{--c-acc:var(--hdr);--c-panel:var(--panel);--c-text:var(--text);--c-muted:var(--muted);--c-line:var(--line);--c-soft:var(--chat)}
 #botMsgs .bub{position:relative}
