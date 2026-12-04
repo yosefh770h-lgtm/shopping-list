@@ -17,7 +17,7 @@ public class CaptureProvider extends ContentProvider {
     static final String AUTHORITY = "com.yamshopping.app.capture";
     static final String NAME = "scan.jpg";
     static final Uri URI = Uri.parse("content://" + AUTHORITY + "/" + NAME);
-    // קובץ העדכון שירד (Updater), למסך ההתקנה של אנדרואיד כשאי אפשר להתקין ישירות — רק לקריאה
+    // קובץ העדכון שנשמר (Updater.saved) — למסך ההתקנה של אנדרואיד ולשיתוף, רק לקריאה
     static final String UPDATE = "update.apk";
     static final Uri UPDATE_URI = Uri.parse("content://" + AUTHORITY + "/" + UPDATE);
 
@@ -32,7 +32,7 @@ public class CaptureProvider extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (UPDATE.equals(uri.getLastPathSegment()))
-            return ParcelFileDescriptor.open(new File(getContext().getCacheDir(), UPDATE), ParcelFileDescriptor.MODE_READ_ONLY);
+            return ParcelFileDescriptor.open(Updater.saved(getContext()), ParcelFileDescriptor.MODE_READ_ONLY);
         if (!NAME.equals(uri.getLastPathSegment())) throw new FileNotFoundException();
         int m = mode != null && mode.contains("w")
                 ? ParcelFileDescriptor.MODE_READ_WRITE | ParcelFileDescriptor.MODE_CREATE | ParcelFileDescriptor.MODE_TRUNCATE
@@ -43,9 +43,9 @@ public class CaptureProvider extends ContentProvider {
     @Override
     public Cursor query(Uri uri, String[] proj, String sel, String[] args, String sort) {
         boolean upd = UPDATE.equals(uri.getLastPathSegment());
-        File f = upd ? new File(getContext().getCacheDir(), UPDATE) : file(getContext());
+        File f = upd ? Updater.saved(getContext()) : file(getContext());
         MatrixCursor c = new MatrixCursor(new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE});
-        c.addRow(new Object[]{upd ? UPDATE : NAME, f.length()});
+        c.addRow(new Object[]{upd ? Updater.savedName(getContext()) : NAME, f.length()});
         return c;
     }
 

@@ -2986,6 +2986,22 @@ body.dark #v8SheetBody button.rt94x.on{background:#1d3a26!important;color:#8fe0a
 .upd95list{border-top:1px solid var(--line)}
 .upd95r{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line)}
 .upd95r .grow{flex:1 1 auto;min-width:0}
+.upd95r .grow small{display:block;color:var(--muted);font-size:12px}
+.upd95p{white-space:nowrap;text-align:end;font-size:14px}
+.upd95p i{font-style:normal;font-size:12px;font-weight:700;border-radius:8px;padding:1px 5px}
+.upd95p i.dn{color:#17703a;background:#dff5e6}
+.upd95p i.up{color:#a32b2b;background:#fde4e4}
+.upd95a{display:flex;gap:4px;flex:0 0 auto}
+.upd95w{margin:6px 0}
+@media (max-width:520px){.upd95r{flex-wrap:wrap}.upd95p{order:3;flex:1 1 auto;text-align:start}.upd95a{order:4}}
+body.dark .upd95p i.dn{color:#8be0a8;background:#173a24}
+body.dark .upd95p i.up{color:#ffaaaa;background:#4a1d1d}
+/* 📦 2.3: קובץ העדכון השמור + הבחירה מה הכפתור עושה (js/064.js) */
+.nu66 .saved66{margin:12px 0;padding:12px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--chat,#f6f8fb)}
+.nu66 .saved66 h4,.nu66 .mode66 h4{margin:0 0 6px;font-size:15px}
+.nu66 .row66{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.nu66 .row66 .btn{width:100%;margin:0}
+.nu66 .mode66{margin-top:12px;border-top:1px solid var(--line,#ddd);padding-top:10px}
 .upd95r .grow b{display:block;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upd95r .grow small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upd95p{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap;line-height:1.25}
