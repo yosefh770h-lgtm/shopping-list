@@ -272,10 +272,24 @@ def km(lat1, lng1, lat2, lng2):
     return 12742 * math.asin(math.sqrt(a))
 
 
+# מילים בשם תת-הרשת שהן עניין פנימי של הרשת ולא שם שהלקוח מכיר ("זכיין סופר ספיר" ← "סופר ספיר", "סופר ספיר וולט" ← "סופר ספיר")
+INTERNAL_WORDS = re.compile(r"(?<!\w)(זכיינ(?:ים|ות|י)?|זכיין|זכיינות|franchise[ds]?|וולט|wolt)(?!\w)", re.I)
+
+
 def brand(sub, chain_name):
-    """שם תת-הרשת כשהוא אומר משהו ללקוח (שופרסל ← "BE", "דיל"), ו-"" כשהוא ריק, מספר או כללי."""
-    sub = re.sub(r"\s+", " ", (sub or "").strip())
-    if not sub or sub.isdigit() or norm_city(sub) == norm_city(chain_name) or sub in ("ראשי", "כללי", "רגיל", "סניפים", "חנויות"):
+    """שם תת-הרשת כשהוא אומר משהו ללקוח (שופרסל ← "BE", "דיל"), ו-"" כשהוא ריק, מספר, כללי, ראשי תיבות ("ד.מ.")
+    או רק מילה פנימית ("זכיין"). מה שכבר כתוב בשם הרשת לא נכתב פעמיים ("סופר ספיר" + "ספיר בשכונה" ← "בשכונה")."""
+    sub = re.sub(r"\s+", " ", INTERNAL_WORDS.sub(" ", sub or "")).strip(" -/.,")
+    if sub.upper() in STANDALONE:
+        return sub
+    base = (chain_name or "").split()
+    words = sub.split()
+    while words and base and norm(words[0]) in {norm(w) for w in base}:  # "ספיר בשכונה" ← "בשכונה" (כבר יש "ספיר" בשם הרשת)
+        words.pop(0)
+    sub = " ".join(words)
+    letters = re.sub(r"[\W\d_]", "", sub)
+    if (len(letters) < 3 or norm_city(sub) == norm_city(chain_name) or norm(sub) in norm(chain_name or "")
+            or sub in ("ראשי", "כללי", "רגיל", "סניפים", "חנויות")):
         return ""
     return sub[:30]
 
@@ -469,9 +483,9 @@ def candidates(c, q, k=8, stores=None):
 
 
 # פירות, ירקות ובשר לפי משקל: בלי מוצרים מעובדים (חמוצים, מרוסק, קפוא...) — אלא אם ביקשו אותם במפורש
-PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ|חתוכ|קצוצ|מוחמצ|לקוביות|מקולפ|פאסאטה|פסאט|שקשוק|בשמן|תרכיז|\bמרו\b|מחית|עגבני\w* שלמ|A2\.?5|עגבני.*קוביות|קוביות עגבני|פולפה|פלופה|בבקבוק|\bמלח\b)")
+PROCESSED = re.compile(r"(חומץ|במלח|כבוש|מוחמץ|חמוצ|מרוסק|רסק|מיץ|קפוא|מיובש|שימורים|משומר|חתוך|קלוי|ממרח|רוטב|ברוטב|אבקה|מגי|צ'?יפס|חטיף|סלט|תבלין|מבושל|מטוגן|מעושן|כתוש|גרוס|פירה|ריבה|טחינה|במיץ|צנצנת|פחית|בקופסה|מרק|קטשופ|לבבות|פרוס|נקניק|שניצל|קציצ|ממולא|תרסיס|שמפו|סבון|גבינ|יוגורט|משקה|טעם|בטעם|מוגז|נקטר|סחוט|לייט|ספריי|סטיק|דאודורנט|קורניש|גלידה|בורקס|קרפלך|פריכיות|בפלות|עוגה|עוגיות|קפוא|מוקפא|מוקפאים|קצוץ|חתוכ|קצוצ|מוחמצ|לקוביות|מקולפ|פאסאטה|פסאט|שקשוק|בשמן|לחות|קלופ|תרכיז|\bמרו\b|מחית|עגבני\w* שלמ|A2\.?5|עגבני.*קובי|עגבני\w* יבש|קוביות עגבני|פולפה|פלופה|בבקבוק|\bמלח\b)")
 # סוג אחר של אותו פרי/ירק — לא מה שמתכוונים כשכותבים רק "עגבניות" או "תפוחים"
-OTHER_KIND = re.compile(r"(שרי|אדמה|תמר|מיני|בייבי|אורגני|גמדי|ננסי|קורניש|סגול|צהוב|ליים|פומלה|פומלית|קלמנטינ|ספירה|אשכולות)")
+OTHER_KIND = re.compile(r"(שרי|אדמה|תמר|מיני|בייבי|אורגני|גמדי|ננסי|קורניש|סגול|צהוב|ליים|פומלה|פומלית|קלמנטינ|ספירה|אשכולות|לב השור)")
 GRAMS = re.compile(r"\d+\s*(?:גרם|גר|ג|g)(?![א-ת])")
 PACKED = re.compile(r"(\d|גרם|גר'|ק\"ג|ק״ג|קג|ליטר|מ\"ל|יח'|יחידות|מארז|חבילה|שקית)")
 
@@ -1050,17 +1064,22 @@ def deals(stores: str = Query(..., max_length=400), per: int = Query(12, ge=1, l
 
 @app.get("/products")
 def products(q: str = Query(..., min_length=2, max_length=80), limit: int = Query(8, ge=1, le=12),
-             exclude: str = Query("", max_length=1000)):
+             exclude: str = Query("", max_length=1000), fresh: int = Query(0, ge=0, le=1)):
     """המוצרים שמתאימים לטקסט, כדי לבחור מוצר מדויק לפני ההשוואה: "חלב תנובה" ← קרטון 1 ליטר / שקית / בקבוק 2 ליטר.
     לכל מוצר: הברקוד, השם הנפוץ בקבצי הרשתות, היצרן, בכמה סניפים ורשתות הוא נמכר, ומחיר מינימום / חציון / מקסימום."""
     c = con()
     skip = excluded(exclude)
-    out = []
-    for code in candidates(c, q, k=limit):
+    fresh = fresh_pick(c, q, skip) if fresh else None  # רק בחירת מוצר ברשימה (js/070.js); סל העיר צריך ברקודים
+    out = [fresh] if fresh else []
+    for code in candidates(c, q, k=limit + (8 if fresh else 0)):
+        if len(out) >= limit:
+            break
         rows = [r for r in c.execute("""select i.chain, i.name, i.manufacturer, p.price, i.qty, i.unit, i.weighted from items i join prices p on p.item = i.id
                                         where i.code = ?""", (code,)).fetchall() if r["chain"] not in skip]
         if not rows:
             continue
+        if fresh and any(fresh_rank(q, r["name"]) == 2 for r in rows):
+            continue  # כבר בתוך "מלפפון (טרי, לפי ק״ג)" למעלה — לא עוד ריבוע לכל רשת
         names, makers = {}, {}
         for r in rows:
             names[r["name"]] = names.get(r["name"], 0) + 1
@@ -1074,6 +1093,34 @@ def products(q: str = Query(..., min_length=2, max_length=80), limit: int = Quer
         if pks:  # מוצר שקילה / ארוז במשקל ידוע: המחיר החציוני לק"ג
             out[-1].update(per_kg=pks[len(pks) // 2], weighted=any(r["weighted"] for r in rows))
     return out
+
+
+def fresh_pick(c, q, skip=()):
+    """פרי / ירק / בשר טרי ("מלפפון"): ריבוע אחד ראשון — "מלפפון (טרי, לפי ק״ג)" עם המחיר לק״ג בכל הרשתות.
+    בלי ברקוד: בהשוואה כל סניף מקבל את הירק הרגיל שלו (fresh_rank), ולא חמוצים או מוצר של רשת אחת.
+    None כשאין כזה (מוצר ארוז רגיל, או שביקשו במפורש "מלפפון חמוץ")."""
+    codes = fresh_candidates(c, q, k=40)
+    if not codes:
+        return None
+    rows = c.execute(f"""select i.chain, i.name, p.price, i.qty, i.unit, i.weighted from items i join prices p on p.item = i.id
+                         where i.code in ({','.join('?' * len(codes))})""", codes).fetchall()
+    pks, chains, n = [], set(), 0
+    for r in rows:
+        if r["chain"] in skip or not r["weighted"] or fresh_rank(q, r["name"]) != 2:  # רק במשקל: לא "חזה עוף 500 גרם" ארוז
+            continue
+        v = per_kg(r["price"], r["qty"], r["unit"], r["weighted"])
+        if v and 0.5 <= v <= 400:
+            pks.append(v)
+            chains.add(r["chain"])
+            n += 1
+    if n < 3:
+        return None
+    pks.sort()
+    lo, hi = pks[len(pks) // 20], pks[-1 - len(pks) // 20]  # בלי 5% הקיצוניים (טעויות בקבצים)
+    name = norm(FRESH_ALIAS.get(norm(q), q))
+    return {"code": "", "fresh": True, "name": name, "manufacturer": "", "stores": n, "chains": len(chains),
+            "min": round(lo, 2), "median": round(pks[len(pks) // 2], 2), "max": round(hi, 2),
+            "per_kg": round(pks[len(pks) // 2], 2), "weighted": True}
 
 
 HISTORY_SHOW_DAYS = int(os.environ.get("HISTORY_DAYS", "60"))  # כמו HISTORY_DAYS באוסף (נובמבר 2026: 60 במקום 14): היסטוריה ישנה יותר כבר נמחקה
@@ -1181,6 +1228,7 @@ def history(code: str = Query(..., pattern=r"^\d{5,14}$"), days: int = Query(HIS
 
 # ---------- 🕘 עדכוני מחירים: מה כל רשת העלתה לאחרונה ----------
 UPD_SCAN = int(os.environ.get("UPDATES_SCAN", "60000"))  # כמה שינויים לכל היותר נקראים לבקשה אחת (כל הארץ = הרבה מאוד)
+UPD_JUMP = 3  # שינוי של פי 3 ויותר למעלה או למטה = כנראה טעות בקובץ, לא מוצג
 UPD_TTL = 300  # אותה בקשה בדיוק בתוך 5 דקות ← מהזיכרון (המחירים מתעדכנים פעם בשעה)
 _upd_cache, _upd_lock = {}, threading.Lock()
 
@@ -1199,9 +1247,9 @@ def updates(req: Request, store: str = Query("", max_length=1000), city: str = Q
             chain: str = Query("", max_length=400), code: str = Query("", max_length=600), q: str = Query("", max_length=60),
             direction: str = Query("all", alias="dir", pattern="^(all|up|down)$"), sort: str = Query("new", pattern="^(new|down|up)$"),
             hours: int = Query(24, ge=1, le=24 * 14), since: int = Query(0, ge=0), limit: int = Query(40, ge=1, le=60),
-            offset: int = Query(0, ge=0, le=600), exclude: str = Query("", max_length=1000)):
+            offset: int = Query(0, ge=0, le=600), exclude: str = Query("", max_length=1000), cname: str = Query("", max_length=60)):
     """שינויי המחיר האחרונים שהרשתות העלו (מקבצי שקיפות המחירים), החדשים קודם.
-    סינון: store=k1,k2 (סניפים) · city= · chain=SHUFERSAL,RAMI_LEVY · code=ברקודים · q=טקסט חופשי של מוצר.
+    סינון: store=k1,k2 (סניפים) · city= · chain=SHUFERSAL,RAMI_LEVY · cname=השם שמוצג ("שופרסל דיל") · code=ברקודים · q=טקסט חופשי של מוצר.
     dir=up/down: רק התייקרויות / רק הוזלות. sort=new (החדשים) / down (הכי הוזל) / up (הכי התייקר).
     hours: כמה שעות אחורה (עד 14 יום). since=זמן יוניקס: רק מה שהשתנה אחריו (למעקב — "מה חדש מאז שבדקתי").
     שינוי זהה (אותו מוצר, אותו מחיר לפני ואחרי) בכמה סניפים של אותה רשת מוצג פעם אחת, עם מספר הסניפים."""
@@ -1211,7 +1259,7 @@ def updates(req: Request, store: str = Query("", max_length=1000), city: str = Q
         hit = _upd_cache.get(key)
         if hit and t - hit[0] < UPD_TTL:
             return hit[1]
-    out = _updates(con(), store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude)
+    out = _updates(con(), store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude, cname.strip())
     with _upd_lock:
         if len(_upd_cache) > 400:
             for k in [k for k, v in _upd_cache.items() if t - v[0] >= UPD_TTL] or list(_upd_cache)[:200]:
@@ -1220,7 +1268,7 @@ def updates(req: Request, store: str = Query("", max_length=1000), city: str = Q
     return out
 
 
-def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude):
+def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude, cname=""):
     skip = excluded(exclude)
     keys = _csv(store, 20, r"[\w.-]{1,20}:[\w.-]{1,20}")
     chains = [x for x in _csv(chain, 10, r"[A-Z0-9_]{2,40}") if x not in skip]
@@ -1276,7 +1324,9 @@ def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limi
     for ch in changes:
         if ch[3] is None:
             ch[3] = cur.get((ch[0], ch[1]))
-    changes = [ch for ch in changes if ch[3] is not None and ch[2] > 0 and ch[3] > 0 and abs(ch[3] - ch[2]) >= 0.005]
+    # קפיצה של פי 3 ויותר (4 ← 34.90) היא כמעט תמיד טעות בקובץ של הרשת (מחיר ליחידה מול מארז, ספרה שנשמטה) ולא שינוי מחיר — לא מציגים
+    changes = [ch for ch in changes if ch[3] is not None and ch[2] > 0 and ch[3] > 0 and abs(ch[3] - ch[2]) >= 0.005
+               and 1 / UPD_JUMP < ch[3] / ch[2] < UPD_JUMP]
     st = _rows_by_id(c, "stores", {ch[0] for ch in changes})
     it = _rows_by_id(c, "items", {ch[1] for ch in changes})
     one_store = len(keys) == 1
@@ -1289,7 +1339,7 @@ def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limi
         sm = summary.setdefault(cn, {"chain": sr["chain"], "name": cn, "changes": 0, "up": 0, "down": 0, "last": at})
         sm["changes"] += 1
         sm["up" if new > prev else "down"] += 1
-        if (direction == "up" and new < prev) or (direction == "down" and new > prev):
+        if (direction == "up" and new < prev) or (direction == "down" and new > prev) or (cname and cn != cname):
             continue
         g = groups.get((cn, ir["code"], prev, new, s if one_store else 0))
         if not g:

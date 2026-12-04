@@ -184,7 +184,7 @@ const JOKES=[
 'הקוגל התלונן: "כולם מדברים רק על החמין!" 🥔'];
 let globalKnowledge=[];
 function botSay(t){state.bot.push({who:'bot',txt:t,ts:Date.now()});if(state.bot.length>150)state.bot=state.bot.slice(-150);save();renderBot();}
-function meSay(t){state.bot.push({who:'me',txt:t,ts:Date.now()});save();}
+function meSay(t){const m={who:'me',txt:t,ts:Date.now()};if(botReplyTo&&state.bot.some(x=>x.ts===botReplyTo))m.rt=botReplyTo;botReplyTo=null;state.bot.push(m);save();}
 function findDay(t){for(let i=0;i<7;i++){if(t.includes('יום '+DAYS[i]))return i;}if(/(^|\s)(ל|ב)?שבת(\s|$)/.test(t)&&!/(זמני|כניסת|יציאת|פרשת|הדלקת)/.test(t))return 6;return -1;}
 function pantryAll(){return Object.keys(state.pantry);}
 function levenshtein(a,b){
@@ -286,7 +286,9 @@ async function askAI(){
   if(aiOff||!sb||!authUser)return false;
   /* בלי אינטרנט — לא מחכים לשרת: אומרים מיד מה כן אפשר */
   if(typeof isOffline==='function'&&isOffline()){botSay('📴 '+T('אין אינטרנט כרגע — אני עונה רק על דברים שבמכשיר (הרשימה, הבית שלי ותזכורות). לשאלה הזו נחזור כשיחזור החיבור 🙏','You are offline — I can only help with what is on this device (list, my home, reminders, saved recipes). Ask again when you are back online 🙏'));return true;}
-  const hist=[];state.bot.slice(-14).forEach(m=>{const role=m.who==='me'?'user':'assistant';const last=hist[hist.length-1];if(last&&last.role===role)last.content+='\n'+m.txt;else hist.push({role,content:m.txt});});
+  const hist=[];/* הודעה שהיא תגובה להודעה קודמת — יאמי מקבלת גם את הציטוט, כדי להבין למה מתכוונים */
+  const withQ=m=>{const r=m.rt&&state.bot.find(x=>x.ts===m.rt);return r?'(בתגובה להודעה: "'+botSnip(r)+'")\n'+m.txt:m.txt;};
+  state.bot.slice(-14).forEach(m=>{const role=m.who==='me'?'user':'assistant';const last=hist[hist.length-1];if(last&&last.role===role)last.content+='\n'+withQ(m);else hist.push({role,content:withQ(m)});});
   while(hist.length&&hist[0].role!=='user')hist.shift();
   if(!hist.length)return false;
   window.botTyping=true;renderBot();
@@ -558,11 +560,12 @@ async function yamiCore(raw){
   /* רק כשמבקשים במפורש תוכנית ליום ("תוכנית", "ליום חמישי", "לשבת") — לא כל משפט שמוזכר בו יום (אחרת נשמרו מילים מהמשפט כ"תוכנית להיום") */
   if(d>=0&&(/תוכנית/.test(t)||/(^|\s)(ל|ב)(יום |שבת)/.test(t))&&/(תוכנית|צריך|רק|תוסיף|הוסף|תרשום|תזכיר|רשום|מה יש)/.test(t)&&!YAMI_ASK.test(t)&&t.length<=80){
     const plan=state.plans[d]||[];
-    if(/(מחק|הסר|בטל).*(תוכנית|יום)/.test(t)){delete state.plans[d];save();return botSay('מחקתי את התוכנית של יום '+DAYS[d]+' 🗑️');}
+    if(state.noPlans)return botSay('📋 תוכניות ליום כבויות אצלך.\nאפשר להדליק אותן ב⚙️ ← גודל תצוגה ומה להציג.');
+    if(/(מחק|הסר|בטל).*(תוכנית|יום)/.test(t)){planDel(d);save();return botSay('מחקתי את התוכנית של יום '+DAYS[d]+' 🗑️');}
     if(/מה (יש|צריך)/.test(t))return botSay(plan.length?('התוכנית של יום '+DAYS[d]+':\n• '+plan.join('\n• ')):('אין עדיין תוכנית ליום '+DAYS[d]));
     if(/(הוסף|העבר|קנה).*(תוכנית)/.test(t)){if(!plan.length)return botSay('אין תוכנית ליום '+DAYS[d]+' 🤷');plan.forEach(n=>addItem(n,''));return botSay('העברתי את התוכנית של יום '+DAYS[d]+' לרשימה ✅');}
     const m2=t.match(/(?:רק|צריכה|צריך|תוסיף|הוסף|תרשום|רשום|תזכיר)\s+(.+)/);const its=parseItems(m2?m2[1]:t);
-    if(its.length){state.plans[d]=its.map(i=>i.name);save();return botSay('שמרתי תוכנית ליום '+DAYS[d]+' 📅\n• '+its.map(i=>i.name).join('\n• ')+'\n(ביום הזה היא תופיע למעלה ברשימה, ואפשר למחוק אותה ב-✕)');}
+    if(its.length){planSet(d,its.map(i=>i.name));save();return botSay('שמרתי תוכנית ליום '+DAYS[d]+' 📅\n• '+its.map(i=>i.name).join('\n• ')+'\n(ביום הזה היא תופיע למעלה ברשימה. למחוק: ✕ בבאנר, או ⚙️ ← גודל תצוגה ומה להציג)');}
   }
   /* מה שלימדו אותי */
   const known=knowledgeAnswer(t);
@@ -761,7 +764,7 @@ function dailyGreet(){const k=dayKey(new Date());if(state.lastGreet===k)return;s
   const d=new Date(),h=d.getHours(),dow=d.getDay();
   const tod=h<6?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב';
   const hs=holidaysOn(d).map(heName);
-  botSay(tod+' '+(state.user?state.user.name:'')+'! '+DAYG[dow]+(hs.length?'\n🎉 '+hs.join(', '):'')+(state.plans[dow]&&state.plans[dow].length?'\n📋 יש תוכנית להיום — ראו בבאנר':''));save();}
+  botSay(tod+' '+(state.user?state.user.name:'')+'! '+DAYG[dow]+(hs.length?'\n🎉 '+hs.join(', '):'')+(!state.noPlans&&state.plans[dow]&&state.plans[dow].length?'\n📋 יש תוכנית להיום — ראו בבאנר':''));save();}
 /* יציאה בטוחה: מכבים התראות למכשיר (כל עוד יש הרשאה למחוק את המנוי), יוצאים בשרת,
    ואם זה נכשל — לפחות מוחקים את החיבור מהמכשיר, כדי שהבא בתור לא יישאר מחובר בחשבון שלך */
 async function safeSignOut(){
@@ -816,7 +819,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ================= סנכרון ענן — "חדר" משפחתי עם קוד ================= */
 /* customRecipes: מתכונים ששמרו פעם (לפני שהמתכונים הוסרו) — רק עוברים הלאה בסנכרון, כדי לא למחוק נתונים של משתמשים */
-const SYNC_KEYS=['lists','history','plans','pantry','customPantry','customRecipes','stats','knowledge','me','tomb'];
+const SYNC_KEYS=['lists','history','plans','planMeta','pantry','customPantry','customRecipes','stats','knowledge','me','tomb'];
 /* האזור האישי (me) לא עובר לרשימה משותפת של מישהו אחר — רק לחדר שלי */
 function syncPayload(){const o={};SYNC_KEYS.forEach(k=>{if(k==='me'&&state.follow)return;o[k]=state[k];});return o;}
 /* יציאה מרשימה משותפת: מאפסים כל מה שהגיע ממנה (חוץ מהאזור האישי), והחדר שלי ימלא מחדש מהענן */
@@ -846,7 +849,7 @@ function applyRemote(remote,replaceLists){
   if(!state.lists.find(l=>l.id===state.active))state.active=state.lists[0]&&state.lists[0].id;
   if(Array.isArray(remote.history)){const seen=new Set(state.history.map(h=>h.ts+'|'+h.listName));state.history=state.history.concat(remote.history.filter(h=>!seen.has(h.ts+'|'+h.listName))).sort((a,b)=>b.ts-a.ts).slice(0,300);}
   if(replaceLists&&Array.isArray(remote.history))state.history=remote.history;
-  state.plans={...(state.plans||{}),...(remote.plans||{})};
+  planMerge(remote.plans,remote.planMeta);
   state.pantry=replaceLists?(remote.pantry||{}):{...(remote.pantry||{}),...(state.pantry||{})};
   state.customPantry=Array.from(new Set([...(state.customPantry||[]),...(remote.customPantry||[])]));
   const rs=remote.customRecipes||[];state.customRecipes=(state.customRecipes||[]).filter(r=>!rs.some(x=>norm(x.n)===norm(r.n))).concat(rs);
@@ -932,6 +935,7 @@ function pushCloud(){
       let base={};
       if(row&&row.data&&typeof row.data==='object'&&!Array.isArray(row.data)){base=cleanRoom(row.data);
         const before=JSON.stringify(state.lists);
+        planMerge(base.plans,base.planMeta);
         if(Array.isArray(base.lists)&&base.lists.length)state.lists=mergeLists(state.lists,base.lists,base.tomb);
         else if(base.tomb){state.tomb=tombUnion(state.tomb,base.tomb);state.lists=tombApply(state.lists,state.tomb);}
         if(!state.lists.length)state.lists=defState().lists;
@@ -2079,7 +2083,7 @@ document.querySelector('#favs').addEventListener('click',e=>{
   if(e.target.dataset.favhide){state.hideFavs=true;save(true);render();flash(T('שורת המועדפים הוסתרה — אפשר להחזיר בתפריט ⚙️','Hidden — restore from ⚙️ menu'));return;}
   if(e.target.dataset.fav)addItem(e.target.dataset.fav,'');});
 document.querySelector('#banner').addEventListener('click',e=>{
-  if(e.target.closest('[data-plandel]')){delete state.plans[new Date().getDay()];save();render();flash('🗑️ '+T('התוכנית להיום נמחקה','Today\'s plan deleted'));return;}
+  if(e.target.closest('[data-plandel]')){planDel(new Date().getDay());save();render();flash('🗑️ '+T('התוכנית נמחקה לגמרי. לכבות תוכניות ליום: ⚙️ ← גודל תצוגה ומה להציג','Plan deleted for good. To turn plans off: ⚙️ → Display'));return;}
   if(e.target.dataset.planadd){(state.plans[new Date().getDay()]||[]).forEach(n=>{if(!curList().items.find(i=>i.n===n&&!i.done))addItem(n,'');});}});
 document.querySelector('#paneList').addEventListener('click',e=>{
   if(e.target.closest('[data-cheapopen]')){storesView='cmp';if(typeof cmpFirst!=='undefined')cmpFirst=false;setTab('stores');}});

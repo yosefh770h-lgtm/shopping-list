@@ -371,7 +371,8 @@ def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
     con.commit()
     for n in ("עגבניות לקוביות יכין", "עגבניות איטלקיות קוביות שלישיה", "עגבניות מוחמצות", "עגבניות שרי", "עגבניות תמר", "עגבניה אשכולות",
               "עגבניות מחנה יהודה ווינפוד 400ג", "ברוסקטות עם עגבניות 150ג", "היינץ מתבל עגבניות 7", "עגבניות פסאטה יכין 6",
-              "עגבניות חתוכ400*3 מוריני", "עגבניות איטלקיות מרו"):
+              "עגבניות חתוכ400*3 מוריני", "עגבניות איטלקיות מרו",
+              "עגבניות לחות (תקוע)", "עגבניות קלופות שלמות", "עגבניות שלישייה קובי", "עגבניה לב השור", "עגבניות יבשות שקית"):
         assert api.fresh_rank("עגבניות", n) == 0, n  # מעובד או סוג אחר — לא מחליפים בלי אישור
     assert api.fresh_rank("עגבניות", "עגבניה") == 2 and api.fresh_rank("עגבניות שרי", "עגבניות שרי") == 2
     for q in ("עגבניות*1k", "עגבינה*1k", "עגבניה*2k"):
@@ -398,6 +399,28 @@ def test_compare_finds_store_tomato_missing_from_city_list(built, monkeypatch):
     body = TestClient(api.app).get("/compare", params={"items": "עגבניות*1k", "stores": "7290103152017:30"}).json()
     ln = body["stores"][0]["lines"][0]
     assert ln["found"] and ln["name"] == "עגבניה" and ln["price"] == 6.9, ln
+
+
+def test_products_offers_plain_fresh_cucumber_first(built):
+    """"מלפפון" במוצר מדויק: ריבוע ראשון "מלפפון" טרי לפי ק״ג מכל הרשתות, בלי ריבוע לכל רשת — והחמוצים אחריו."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    for chain, cid, sid, code, name, price in [("OSHER_AD", "7290103152017", "31", "7290009000201", "מלפפון", 4.9),
+                                               ("OSHER_AD", "7290103152017", "32", "7290009000201", "מלפפון", 5.9),
+                                               ("YOHANANOF", "7290803800003", "5", "2000123", "מלפפון.", 6.9)]:
+        _, _, items = xmlparse.parse_prices(f"""<?xml version="1.0" encoding="utf-8"?><root><ChainId>{cid}</ChainId><StoreId>{sid}</StoreId><Items>
+<Item><ItemCode>{code}</ItemCode><ItemName>{name}</ItemName><ItemPrice>{price}</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290000301122</ItemCode><ItemName>מלפפון במלח 18-25 560 גר</ItemName><ItemPrice>8.9</ItemPrice></Item>
+</Items></root>""".encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    con.commit()
+    ps = TestClient(api.app).get("/products", params={"q": "מלפפון", "fresh": 1}).json()
+    assert ps[0]["fresh"] and ps[0]["code"] == "" and ps[0]["name"] == "מלפפון" and ps[0]["stores"] == 3, ps
+    assert ps[0]["min"] == 4.9 and ps[0]["max"] == 6.9
+    assert not any(p.get("code") in ("7290009000201", "2000123") for p in ps[1:]), ps
+    assert any("במלח" in p["name"] for p in ps[1:]), ps
+    assert not any(p.get("fresh") for p in TestClient(api.app).get("/products", params={"q": "מלפפון במלח", "fresh": 1}).json())
+    assert not any(p.get("fresh") for p in TestClient(api.app).get("/products", params={"q": "מלפפון"}).json())
 
 
 def test_rate_limit(built, monkeypatch):
@@ -815,6 +838,14 @@ def test_sub_brands_shown_separately():
     assert api.shown_chain("NETIV_HASED", "שירה מרקט", "") == "שירה מרקט"
     assert api.shown_chain("NETIV_HASED", "", "ברכל אלעד") == "ברכל טוב"
     assert api.shown_chain("RAMI_LEVY", "", "רמי לוי תלפיות") == "רמי לוי"
+    # בלי מילים פנימיות של הרשת ובלי מילה כפולה: הלקוח לא צריך לדעת שהסניף של זכיין
+    assert api.shown_chain("SUPER_SAPIR", "זכיין סופר ספיר", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "סופר ספיר זכיין", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "ספיר בשכונה", "") == "סופר ספיר בשכונה"
+    assert api.shown_chain("SUPER_SAPIR", "ד.מ.", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "וולט", "") == "סופר ספיר"
+    assert api.shown_chain("NETIV_HASED", "נתיב", "") == "נתיב החסד"
+    assert api.shown_chain("SHUFERSAL", "דיל", "") == "שופרסל דיל" and api.shown_chain("SHUFERSAL", "BE", "") == "BE"
 
 
 def test_every_chain_has_its_own_name():
@@ -1660,3 +1691,11 @@ def test_api_updates_latest_changes(built, monkeypatch):
     assert c.get("/updates", params={"chain": "SHUFERSAL", "exclude": "SHUFERSAL"}).json()["items"] == []
     assert c.get("/updates", params={"city": "עיר שלא קיימת"}).json()["total"] == 0
     assert c.get("/updates", params={"dir": "sideways"}).status_code == 422
+    # רק השם שמוצג (cname), וקפיצה של פי 3 ויותר (טעות בקובץ) לא מוצגת
+    assert c.get("/updates", params={"chain": "SHUFERSAL", "cname": "שם שלא קיים"}).json()["items"] == []
+    monkeypatch.setattr(db, "now", lambda: t - 1800)
+    db.save_prices(con, cache, store, [{"code": "7290000066318", "name": "במבה", "price": 34.9}], full=False)  # 4.9 ← 34.90
+    con.commit()
+    monkeypatch.setattr(db, "now", lambda: t)
+    api._upd_cache.clear()
+    assert not [g for g in c.get("/updates", params={"chain": "SHUFERSAL"}).json()["items"] if g["new"] == 34.9]

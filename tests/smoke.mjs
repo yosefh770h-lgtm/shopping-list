@@ -594,9 +594,10 @@ await test('🆕 v26: כמה חסכתי, הסל השבועי, התראת מחי�
   await page.click('[data-shop26]');
   assert(await page.evaluate(() => !document.querySelector('#shop26').hidden), 'מצב קנייה לא נפתח');
   const order = await page.$$eval('#shop26 h3', (h) => h.map((x) => x.textContent));
-  assert(order.findIndex((x) => x.includes('לחמים')) < order.findIndex((x) => x.includes('מוצרי חלב')), 'סדר המחלקות: ' + order.join('|'));
-  await page.click('#shop26 [data-s26]');
-  assert(await page.evaluate(() => curList().items.some((i) => i.done)), 'לחיצה לא סימנה');
+  // אותו סדר קטגוריות כמו בתצוגת הקטגוריות ברשימה (CATS) — מוצרי חלב לפני לחמים
+  assert(await page.evaluate((o) => o.findIndex((x) => x.includes('מוצרי חלב')) < o.findIndex((x) => x.includes('לחמים')) && CATS.indexOf('מוצרי חלב') < CATS.indexOf('לחמים'), order), 'סדר המחלקות: ' + order.join('|'));
+  await page.locator('#shop26 [data-s26]', { hasText: 'לחם' }).click();
+  assert(await page.evaluate(() => curList().items.some((i) => i.done && i.n === 'לחם')), 'לחיצה לא סימנה');
   await page.click('[data-s26x]');
   // 1. כמה חסכתי — השוואה ואז סיום קנייה בחנות הזולה
   await page.evaluate(async () => { await basketCompare(); state.history.unshift({ ts: Date.now() + 1000, listName: 'סופר', store: 'רמי לוי', items: [{ n: 'חלב' }] }); openSavings26(); });
@@ -1149,6 +1150,29 @@ await test('📢 פרסומות: מי רואה (כולם / רק מנהלים / �
   await ctx.close();
 });
 
+await test('💬 יאמי כמו הצ\'אט עם האתר: סרגל להודעה — אימוג\'י, תגובה להודעה (ציטוט שמגיע גם לבינה המלאכותית) והעתקה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { state.bot = []; openBot(); botSay('לשבת כדאי חלות ויין. להוסיף?'); });
+  const row = page.locator('#botMsgs .r43.them', { hasText: 'לשבת כדאי' });
+  await row.locator('.bub').hover();
+  const tools = await row.locator('.tool43 button').evaluateAll((bs) => bs.map((b) => b.dataset.c43));
+  assert(tools.includes('pick') && tools.includes('reply') && tools.includes('copy'), 'אין סרגל: ' + tools.join(','));
+  await row.locator('[data-c43="pick"][data-em="👍"]').click();
+  await row.locator('.bub').hover(); await row.locator('[data-c43="reply"]').click();
+  const bar = await page.evaluate(() => document.querySelector('#botBar96').textContent);
+  assert(bar.includes('יאמי') && bar.includes('לשבת כדאי'), 'אין פס "תגובה ל": ' + bar);
+  const r = await page.evaluate(async () => {
+    let sent = null; sb = window.__stub({}); authUser = { id: 'tester', email: 't@example.com' }; aiOff = false;
+    sb.functions.invoke = (n, o) => { sent = o.body.messages; return Promise.resolve({ data: { reply: 'בסדר' }, error: null }); };
+    sendToBot('רק חלות'); await new Promise((ok) => setTimeout(ok, 700));
+    const me = state.bot.find((m) => m.who === 'me'), y = state.bot.find((m) => m.txt.includes('לשבת כדאי'));
+    return { re: y.re, rt: me && me.rt === y.ts, q: (document.querySelector('#botMsgs .r43.me .q43') || {}).textContent || '', bar: document.querySelector('#botBar96').textContent, sent: JSON.stringify(sent) };
+  });
+  assert(r.re === '👍' && r.rt && r.q.includes('לשבת כדאי') && !r.bar, 'תגובה / אימוג\'י: ' + JSON.stringify(r));
+  assert(r.sent.includes('בתגובה להודעה') && r.sent.includes('רק חלות'), 'הציטוט לא הגיע לבינה המלאכותית: ' + r.sent);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
 await test('קישורים ביאמי: כתובת ארוכה הופכת לקישור עם שם בעברית ("עיתים לבינה"), ובלי הזרקת קוד', async () => {
   const { ctx, page, errors } = await newPage();
   const r = await page.evaluate(() => {
@@ -1444,6 +1468,19 @@ await test('📋 תוכנית להיום: יאמי שומר רק כשמבקשי�
     return { junk, open, after: document.querySelector('#banner').classList.contains('open'), left: (state.plans[d] || []).length }; });
   assert(!r.junk, 'משפט שמוזכר בו יום נשמר כתוכנית');
   assert(r.open && !r.after && !r.left, 'הבאנר לא נמחק ב-✕');
+  // אחרי ✕ התוכנית לא חוזרת כשמכשיר אחר (או הענן) עוד מחזיק אותה — גם בלי planMeta (גרסה ישנה), ובשליחה לענן
+  const back = await page.evaluate(() => { const d = new Date().getDay(); applyRemote({ plans: { [d]: ['קשקוש'] } }, false); const a = (state.plans[d] || []).length;
+    const p = syncPayload(); return { a, sent: (p.plans[d] || []).length, meta: !!(p.planMeta[d] && p.planMeta[d].x) }; });
+  assert(!back.a && !back.sent && back.meta, 'התוכנית שנמחקה חזרה מהסנכרון: ' + JSON.stringify(back));
+  // תוכנית חדשה שנשמרה אחרי המחיקה כן מגיעה; ב-⚙️ רואים ומוחקים; כיבוי — אין באנר ויאמי לא שומרת
+  const st = await page.evaluate(async () => { const d = new Date().getDay(); applyRemote({ plans: { [d]: ['ביצים'] }, planMeta: { [d]: { s: Date.now() + 1000 } } }, false); render();
+    const got = document.querySelector('#banner').classList.contains('open');
+    openView66(); const row = !!document.querySelector('.v66 [data-pdel66="' + d + '"]');
+    document.querySelector('.v66 [data-pdel66="' + d + '"]').click(); const gone = !(state.plans[d] || []).length && !document.querySelector('.v66 [data-pdel66]');
+    const cb = document.querySelector('.v66 [data-v66="plans"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true }));
+    await botReply('תוכנית ליום ' + DAYS[d] + ': תוסיף חלב'); render();
+    return { got, row, gone, off: state.noPlans === true, saved: (state.plans[d] || []).length, banner: document.querySelector('#banner').classList.contains('open') }; });
+  assert(st.got && st.row && st.gone && st.off && !st.saved && !st.banner, 'תוכניות בהגדרות / כיבוי: ' + JSON.stringify(st));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -3324,49 +3361,122 @@ await test('📷 תמונות מוצרים בבק אופיס: מי צילם, מ�
   }
 });
 
-await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינון ומיון שנשמרים, ומעקב שמביא עדכונים חדשים לפעמון', async () => {
+await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינון שנשמר, ומעקב אחרי רשת שמביא לפעמון כשהיא מעלה מחירים', async () => {
   const asked = [];
   const now = Math.floor(Date.now() / 1000);
-  const G = [{ chain: 'SHUFERSAL', chain_name: 'שופרסל', code: '7290004131074', name: 'חלב תנובה 3% 1 ליטר', old: 7.1, new: 6.5, pct: -8.5, at: now - 600, stores: 12, cities: ['בני ברק'] },
-    { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '7290000066318', name: 'במבה 80 גרם', old: 4.9, new: 5.4, pct: 10.2, at: now - 4000, stores: 1, store: { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'השומר', city: 'בני ברק' } }];
+  const G = [{ chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290004131074', name: 'חלב תנובה 3% 1 ליטר', old: 7.1, new: 6.5, pct: -8.5, at: now - 600, stores: 12, cities: ['בני ברק'] },
+    { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '7290000066318', name: 'במבה 80 גרם', old: 4.9, new: 5.4, pct: 10.2, at: now - 4000, stores: 1, store: { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'השומר', city: 'בני ברק' } },
+    { chain: 'SUPER_SAPIR', chain_name: 'סופר ספיר', code: '7290000171340', name: 'אורז פרסי סוגת 1 ק״ג', old: 11.9, new: 9.9, pct: -16.8, at: now - 5200, stores: 3, cities: ['בני ברק'] },
+    { chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290000042411', name: 'שמן קנולה 1 ליטר', old: 10.5, new: 11.9, pct: 13.3, at: now - 7000, stores: 8, cities: ['בני ברק'] }];
+  const CH = [{ chain: 'SHUFERSAL', name: 'שופרסל דיל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 },
+    { chain: 'SUPER_SAPIR', name: 'סופר ספיר', changes: 29, up: 9, down: 20, last: now - 5200, updated: now - 5000 }];
   const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
     const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
-    if (p === '/chains') return json([{ chain: 'RAMI_LEVY', name: 'רמי לוי' }, { chain: 'SHUFERSAL', name: 'שופרסל' }]);
     if (p === '/cities') return json([{ city: 'בני ברק', stores: 40 }]);
-    if (p === '/updates') { const d = u.searchParams.get('dir'); const items = G.filter((g) => d === 'down' ? g.new < g.old : d === 'up' ? g.new > g.old : true);
-      return json({ since: now - 86400, total: items.length, capped: false, items, chains: [{ chain: 'SHUFERSAL', name: 'שופרסל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 }] }); }
+    if (p === '/updates') { const q = u.searchParams; const d = q.get('dir'), ch = q.get('chain'), cn = q.get('cname');
+      const items = G.filter((g) => (d === 'down' ? g.new < g.old : d === 'up' ? g.new > g.old : true) && (!ch || g.chain === ch) && (!cn || g.chain_name === cn));
+      return json({ since: now - 86400, total: items.length, capped: false, items, chains: CH.filter((c) => !ch || c.chain === ch) }); }
     return json([]); };
-  const { ctx, page, errors } = await newPage({ priceApi });
-  await page.evaluate(() => { applyConfig('collector', { public: true }); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); storesView = 'upd'; setTab('stores'); });
-  await page.waitForSelector('#u95Out .upd95r');
-  assert(asked.some((q) => q.startsWith('/updates') && /city=בני[+ ]ברק/.test(q)), 'לא ביקשנו עדכונים בעיר של המשתמש: ' + asked.join(' , '));
-  const txt = await page.locator('#upd95').innerText();
-  assert(/חלב תנובה/.test(txt) && /12 סניפים/.test(txt) && /שופרסל/.test(txt) && /340 שינויים/.test(txt), 'הרשימה או סיכום הרשתות: ' + txt);
-  // רק הוזלות, והבחירה נשמרת
-  await page.selectOption('#u95Dir', 'down'); await page.waitForTimeout(300);
-  assert(asked.some((q) => q.startsWith('/updates') && /dir=down/.test(q)), 'הסינון לא נשלח לשרת');
-  assert(!/במבה/.test(await page.locator('#u95Out').innerText()), 'התייקרות הופיעה ב"רק הוזלות"');
-  assert(await page.evaluate(() => meData().upd95.p.dir === 'down'), 'הבחירה לא נשמרה');
-  // לחיצה על רשת בסיכום = סינון לפי הרשת
-  await page.click('[data-u95chain="SHUFERSAL"]'); await page.waitForTimeout(300);
-  assert(asked.some((q) => q.startsWith('/updates') && /chain=SHUFERSAL/.test(q)), 'לחיצה על רשת לא סיננה');
-  // מעקב: שומרים את התצוגה, והבדיקה מביאה מה שחדש לפעמון
-  await page.click('#u95Watch');
-  assert(await page.evaluate(() => meData().upd95.watch.length === 1), 'המעקב לא נשמר');
-  asked.length = 0;
-  const bell = await page.evaluate(async () => { meData().upd95.watch[0].seen = 1; inbox = []; prefs.nOff = {}; await new Promise((r) => setTimeout(r, 30)); return true; });
-  await page.evaluate(() => { const ev = new Event('visibilitychange'); document.dispatchEvent(ev); });
-  await page.waitForFunction(() => inbox.some((x) => x.id.startsWith('upd:')), null, { timeout: 8000 });
-  assert(asked.some((q) => q.startsWith('/updates') && /since=/.test(q)), 'בדיקת המעקב לא שאלה "מה חדש מאז"');
-  const it = await page.evaluate(() => inbox.find((x) => x.id.startsWith('upd:')));
-  assert(/עדכוני מחיר חדשים/.test(it.title) && /חלב תנובה/.test(it.body), 'ההתראה בפעמון: ' + JSON.stringify(it));
-  // מעקב אחרי מוצר אחד: 🔔 ליד המוצר
-  await page.evaluate(() => renderStores()); await page.waitForSelector('[data-u95code="7290004131074"]');
-  await page.click('[data-u95code="7290004131074"]');
-  assert(await page.evaluate(() => meData().upd95.watch.some((w) => w.p.code === '7290004131074')), 'מעקב אחרי מוצר לא נשמר');
-  // המנהל יכול להסתיר את הכפתור, וכשמחירי השרת כבויים למשתמשים — לא מוצג
-  const segs = await page.evaluate(() => { const a = storeSegsOn().includes('upd'); applyConfig('collector', { public: true, stores_off: ['upd'] }); const b = storeSegsOn().includes('upd'); applyConfig('collector', { public: false }); const c = storeSegsOn().includes('upd'); applyConfig('collector', { public: true }); return [a, b, c]; });
-  assert(segs[0] && !segs[1] && !segs[2], 'הכפתור: ' + segs);
+  for (const [vp, dark, shot] of [[{ width: 390, height: 844 }, false, '1-טלפון'], [{ width: 1280, height: 900 }, false, '2-מחשב'], [{ width: 390, height: 844 }, true, '3-טלפון-מצב-כהה']]) {
+    const { ctx, page, errors } = await newPage({ priceApi, viewport: vp, scale: process.env.SHOTS ? 2 : 1 });
+    await page.evaluate((dark) => { applyConfig('collector', { public: true }); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); if (dark) document.body.classList.add('dark'); storesView = 'upd'; setTab('stores'); }, dark);
+    await page.waitForSelector('#u95Out .upd95r');
+    if (shot === '1-טלפון') {
+      assert(asked.some((q) => q.startsWith('/updates') && /city=בני[+ ]ברק/.test(q)), 'לא ביקשנו עדכונים בעיר של המשתמש: ' + asked.join(' , '));
+      const txt = await page.locator('#upd95').innerText();
+      assert(/חלב תנובה/.test(txt) && /12 סניפים/.test(txt) && /סופר ספיר/.test(txt) && /340 שינויים/.test(txt) && !/זכיין/.test(txt), 'הרשימה או הרשתות: ' + txt);
+      assert(!(await page.$('[data-u95code]')) && !(await page.$('#u95Watch')), 'נשאר מעקב אחרי מוצר או תצוגה');
+      // רק הוזלות, והבחירה נשמרת
+      await page.click('[data-u95dir="down"]'); await page.waitForTimeout(300);
+      assert(asked.some((q) => q.startsWith('/updates') && /dir=down/.test(q)), 'הסינון לא נשלח לשרת');
+      assert(!/במבה/.test(await page.locator('#u95Out').innerText()), 'התייקרות הופיעה ב"הוזלות"');
+      assert(await page.evaluate(() => meData().upd95.p.dir === 'down'), 'הבחירה לא נשמרה');
+      await page.click('[data-u95dir="all"]'); await page.waitForTimeout(300);
+      // לחיצה על רשת = רק הרשת הזו (לפי השם שמוצג), ושאר הרשתות נשארות לבחירה
+      await page.click('[data-u95chain="SHUFERSAL"]'); await page.waitForTimeout(300);
+      assert(asked.some((q) => q.startsWith('/updates') && /chain=SHUFERSAL/.test(q) && /cname=שופרסל[+ ]דיל/.test(q)), 'לחיצה על רשת לא סיננה');
+      assert(await page.locator('.upd95chip').count() === 3, 'הרשתות האחרות נעלמו אחרי בחירה');
+      // 🔔 מעקב אחרי רשת: נשמר, והבדיקה מביאה לפעמון "העלו מחירים חדשים"
+      await page.click('[data-u95fol="RAMI_LEVY"]');
+      const f = await page.evaluate(() => meData().upd95.follow);
+      assert(f.length === 1 && f[0].chain === 'RAMI_LEVY' && f[0].name === 'רמי לוי' && f[0].place === 'city' && f[0].city === 'בני ברק', 'המעקב לא נשמר: ' + JSON.stringify(f));
+      assert(await page.locator('.upd95fw').count() === 1, 'אין שורת "במעקב"');
+      asked.length = 0;
+      await page.evaluate(() => { meData().upd95.follow[0].seen = 1; inbox = []; prefs.nOff = {}; document.dispatchEvent(new Event('visibilitychange')); });
+      await page.waitForFunction(() => inbox.some((x) => x.id.startsWith('upd:')), null, { timeout: 8000 });
+      assert(asked.some((q) => q.startsWith('/updates') && /since=/.test(q) && /chain=RAMI_LEVY/.test(q)), 'בדיקת המעקב לא שאלה על הרשת "מה חדש מאז": ' + asked.join(' , '));
+      const it = await page.evaluate(() => inbox.find((x) => x.id.startsWith('upd:')));
+      assert(/רמי לוי העלו מחירים חדשים/.test(it.title) && /80 שינויי מחיר/.test(it.body) && /30 הוזלות/.test(it.body), 'ההתראה בפעמון: ' + JSON.stringify(it));
+      // מעקבים מהגרסה הקודמת: מעקב אחרי רשת נשאר, מעקב אחרי מוצר יורד
+      const mig = await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, watch: [{ id: 'a', p: { chain: 'SHUFERSAL', place: 'all' }, seen: 5 }, { id: 'b', p: { code: '7290004131074', place: 'city' } }] }; renderStores(); return m.upd95; });
+      assert(!mig.watch && mig.follow.length === 1 && mig.follow[0].chain === 'SHUFERSAL', 'המעבר מהמעקבים הישנים: ' + JSON.stringify(mig));
+      await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, follow: [{ id: 'fx', chain: 'RAMI_LEVY', name: 'רמי לוי', place: 'city', city: 'בני ברק', seen: 1, n: 4 }] }; renderStores(); });
+      await page.waitForSelector('#u95Out .upd95r');
+      // המנהל יכול להסתיר את הכפתור, וכשמחירי השרת כבויים למשתמשים — לא מוצג
+      const segs = await page.evaluate(() => { const a = storeSegsOn().includes('upd'); applyConfig('collector', { public: true, stores_off: ['upd'] }); const b = storeSegsOn().includes('upd'); applyConfig('collector', { public: false }); const c = storeSegsOn().includes('upd'); applyConfig('collector', { public: true }); return [a, b, c]; });
+      assert(segs[0] && !segs[1] && !segs[2], 'הכפתור: ' + segs);
+      await page.evaluate(() => { storesView = 'upd'; renderStores(); }); await page.waitForSelector('#u95Out .upd95r');
+    } else {
+      await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, follow: [{ id: 'fx', chain: 'RAMI_LEVY', name: 'רמי לוי', place: 'city', city: 'בני ברק', seen: 1, n: 4 }] }; renderStores(); });
+      await page.waitForSelector('#u95Out .upd95r');
+    }
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert(wide <= 1, 'גלילה הצידה במסך ' + vp.width + ': ' + wide);
+    if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: process.env.SHOTS + '/' + shot + '.png', fullPage: false }); }
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('קטגוריה שבחרתי למוצר חדש נשמרת — גם כשהענן מחזיר את העותק הישן', async () => {
+  const { ctx, page, errors } = await newPage();
+  const name = 'מוצר בדיקה קטגוריה';
+  await page.evaluate((n) => addItem(n, ''), name);
+  // העותק שכבר נשלח לענן: עם הקטגוריה שהמערכת ניחשה
+  const before = await page.evaluate((n) => { const i = curList().items.find((x) => x.n === n); return { c: i.c, lists: JSON.parse(JSON.stringify(state.lists)) }; }, name);
+  await page.waitForSelector('#unkOk', { timeout: 6000 });
+  const pick = before.c === 'מוצרי ניקיון' ? 'שתייה' : 'מוצרי ניקיון';
+  await page.selectOption('[data-unk] [data-f=cat]', pick);
+  await page.click('#unkOk');
+  await page.waitForTimeout(200);
+  // הענן מחזיר את הרשימה (הד של מה שנשלח לפני הבחירה) — הבחירה לא נדרסת
+  const r = await page.evaluate(([n, lists]) => { applyRemote({ lists }); const i = curList().items.find((x) => x.n === n); return { c: i.c, idx: curList().items.indexOf(i), len: curList().items.length }; }, [name, before.lists]);
+  assert(r.c === pick, 'הקטגוריה חזרה לניחוש: ' + r.c + ' במקום ' + pick);
+  assert(r.idx === r.len - 1, 'המוצר זז ממקומו ברשימה');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('👤 מי הוסיף — גם בתצוגת קטגוריות וגם במצב קנייה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { const l = curList(); l.items.push({ id: 'by1', n: 'חלב', q: '', c: 'מוצרי חלב', e: '🥛', done: false, ts: Date.now(), by: 'רחל' }, { id: 'by2', n: 'לחם', q: '', c: 'לחמים', e: '🍞', done: false, ts: Date.now(), by: myName15() }); save(); render(); });
+  const chat = await page.evaluate(() => document.querySelectorAll('#paneList .by15').length);
+  await page.evaluate(() => { state.group = true; render(); });
+  const grp = await page.evaluate(() => [...document.querySelectorAll('#paneList .it .by15')].map((x) => x.textContent));
+  await page.evaluate(() => openShop26());
+  const shop = await page.evaluate(() => [...document.querySelectorAll('#shop26 .srow .by15')].map((x) => x.textContent));
+  assert(chat === 1, 'בתצוגה הרגילה: ' + chat);
+  assert(grp.length === 1 && grp[0].includes('רחל'), 'בתצוגת קטגוריות: ' + JSON.stringify(grp));
+  assert(shop.length === 1 && shop[0].includes('רחל'), 'במצב קנייה: ' + JSON.stringify(shop));
+  const wide = await page.evaluate(() => { closeShop26(); return document.documentElement.scrollWidth - innerWidth; });
+  assert(wide <= 1, 'גלילה הצידה: ' + wide);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🛍️ מצב קנייה מסודר בדיוק כמו תצוגת הקטגוריות ברשימה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const r = await page.evaluate(() => {
+    const l = curList(); const t = Date.now();
+    [['ירקות', 'עגבניות'], ['מוצרי חלב', 'חלב'], ['בריאות ותרופות', 'אקמול'], ['ירקות', 'מלפפונים'], ['אחר', 'נרות שבת'], ['מוצרי חלב', 'גבינה'], ['לחמים', 'לחם']]
+      .forEach(([c, n], k) => l.items.push({ id: 'o' + k, n, q: '', c, e: '🛒', done: false, ts: t + k }));
+    save(); state.group = true; render();
+    const list = [...document.querySelectorAll('#paneList .grp')].map((g) => [g.querySelector('h3').textContent.replace(/\s*\(\d+\)$/, '').trim(), [...g.querySelectorAll('[data-edititem]')].map((x) => x.textContent.trim())]);
+    openShop26();
+    const shop = []; document.querySelectorAll('#shop26 .sbody > *').forEach((el) => { if (el.tagName === 'H3') shop.push([el.textContent.trim(), []]); else shop[shop.length - 1][1].push(el.querySelector('.nm').textContent.trim()); });
+    closeShop26(); return { list, shop };
+  });
+  assert(JSON.stringify(r.list) === JSON.stringify(r.shop), 'ברשימה: ' + JSON.stringify(r.list) + ' · במצב קנייה: ' + JSON.stringify(r.shop));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });

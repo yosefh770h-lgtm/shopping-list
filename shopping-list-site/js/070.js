@@ -12,7 +12,7 @@ const pkChosen=i=>i&&i.bc&&i.bq===i.n?i:null;
 window.pkChosen53=pkChosen;
 function pkOn(){return !pkDown&&!state.pick53off&&typeof srvShown==='function'&&srvShown();}
 function pkFetch(q){const k=norm(q);if(PK_CACHE[k])return PK_CACHE[k];
-  return PK_CACHE[k]=priceApi('/products',{q:q.replace(/[|*#\n]/g,' ').trim().slice(0,80),limit:8,exclude:srvHidden().join(',')})
+  return PK_CACHE[k]=priceApi('/products',{q:q.replace(/[|*#\n]/g,' ').trim().slice(0,80),limit:8,fresh:1,exclude:srvHidden().join(',')})
     .then(r=>Array.isArray(r)?r:[]).catch(e=>{delete PK_CACHE[k];if(/404|not found/i.test(String(e&&e.message)))pkDown=true;return [];});}
 /* תמונה: קודם מהמוצרים שלי (אותו ברקוד), ואחר כך Open Food Facts */
 function pkImg(code){if(code in PK_IMG)return PK_IMG[code];
@@ -102,7 +102,12 @@ const pkSize=n=>{const m=String(n||'').match(/(\d+(?:[.,]\d+)?)\s*(ליטר|ל'|
 function pkArt(name,typed){let c=resolveCat(name);if(c==='אחר'&&typed)c=resolveCat(typed);const [bg,fg]=PK_COL[c]||PK_COL['אחר'];const sz=pkSize(name);
   const e=emojiOf(name)!==CATE['אחר']?emojiOf(name):emojiOf(typed||name);const ic=typeof emoToSvg==='function'?emoToSvg(e,30,fg):esc(e);
   return '<span class="pkart" style="--pkbg:'+bg+';--pkfg:'+fg+'"><span class="pkic">'+(ic===esc(e)?'<span style="font-size:28px">'+esc(e)+'</span>':ic)+'</span>'+(sz?'<span class="pksz">'+esc(sz)+'</span>':'')+'</span>';}
-function pkTiles(ps,name,sel){return ps.map(p=>'<button type="button" class="pkp'+(sel===p.code?' on':'')+'" data-pkcode="'+esc(p.code)+'">'+
+/* "מלפפון" טרי לפי ק״ג (fresh מהשרת, בלי ברקוד): בהשוואה כל סניף מקבל את הירק הרגיל שלו, והכמות ביחידות מחושבת לק״ג משוער */
+const pkFreshTile=(p,sel)=>'<button type="button" class="pkp pkfr'+(sel?' on':'')+'" data-pkcode="">'+
+  '<span class="pkimg">'+pkArt(p.name,p.name)+'</span><span class="pkn">'+esc(p.name)+' '+T('רגיל (טרי)','(fresh)')+'</span><small>'+T('לפי ק״ג, בכל רשת','By kg, every chain')+'</small>'+
+  '<b>'+pkRange(p)+' '+T('לק״ג','/kg')+'</b><small>'+T('ב-'+p.stores+' סניפים · '+p.chains+' רשתות','in '+p.stores+' branches · '+p.chains+' chains')+'</small></button>';
+function pkFresh(it){pkClear(it);pkMem()[norm(it.n)]={skip:1,fresh:1};save();flash('🥬 '+T('נבחר: '+it.n+' רגיל (טרי), לפי ק״ג','Picked: fresh '+it.n+', by kg'));}
+function pkTiles(ps,name,sel){return ps.map(p=>p.fresh?pkFreshTile(p,sel===''):'<button type="button" class="pkp'+(sel===p.code?' on':'')+'" data-pkcode="'+esc(p.code)+'">'+
   '<span class="pkimg" data-pkimg="'+esc(p.code)+'">'+pkArt(p.name,name)+'</span>'+
   '<span class="pkn">'+esc(p.name)+'</span><small class="pkby" data-pkby="'+esc(p.code)+'" hidden></small>'+(p.manufacturer?'<small>'+esc(p.manufacturer)+'</small>':'')+
   '<b>'+pkRange(p)+'</b><small>'+T('ב-'+p.stores+' סניפים · '+p.chains+' רשתות','in '+p.stores+' branches · '+p.chains+' chains')+'</small></button>').join('');}
@@ -128,6 +133,7 @@ function pkCard(it,ps){let o=$pk('#pk53');if(!o){o=document.createElement('div')
     if(e.target.closest('[data-pkskip]')){pkMem()[norm(it.n)]={skip:1};save();close();return;}
     if(e.target.closest('[data-pkoff]')){state.pick53off=true;save();close();flash('🎯 '+T('דיוק מוצרים כובה. אפשר להדליק אותו שוב בהגדרות, ועדיין לבחור מוצר מדויק בלחיצה על המוצר ברשימה.','Exact products is off. Turn it back on in Settings, or tap an item to pick one.'));return;}
     const b=e.target.closest('[data-pkcode]');if(!b)return;const p=ps.find(x=>x.code===b.dataset.pkcode);const cur=pkItem(it.id);if(!p||!cur)return;
+    if(p.fresh){close();pkFresh(cur);return;}
     close();pkApply(cur,p);flash('🎯 '+T('נבחר: ','Picked: ')+p.name);};
   clearTimeout(o._t);o._t=setTimeout(()=>{if(!o.hidden&&!o.matches(':hover')&&!o.contains(document.activeElement))close();},45000);}
 /* בחירה (או שינוי) מהרשימה עצמה — חלון מלא */
@@ -136,7 +142,7 @@ async function pkOpen(id){const it=pkItem(id);if(!it)return;
   const ps=await pkFetch(it.n);const ch=pkChosen(it);
   if(!ps.length){b.innerHTML='<p class="muted-note">🤷 '+(pkDown?T('הבחירה עוד לא זמינה. נסו שוב בעוד שעה.','Not available yet. Try again later.'):T('לא מצאתי מוצרים מתאימים ל"'+esc(it.n)+'".','No matching products found.'))+'</p>';return;}
   b.innerHTML='<p class="muted-note">'+T('"'+esc(it.n)+'" — איזה מוצר בדיוק? ההשוואה בין החנויות תהיה על המוצר שבוחרים.','Which product exactly? Stores are compared on it.')+'</p>'+
-    '<div class="pkgrid">'+pkTiles(ps,it.n,ch&&ch.bc)+'</div>'+pkCredit()+
+    '<div class="pkgrid">'+pkTiles(ps,it.n,ch?ch.bc:((pkMem()[norm(it.n)]||{}).fresh?'':null))+'</div>'+pkCredit()+
     (ch?'<button type="button" class="btn" data-pkhist="1" style="width:100%;margin-top:10px">📈 '+T('גרף מחיר: היה זול יותר בשבוע שעבר?','Price chart: was it cheaper last week?')+'</button>'+
       '<button type="button" class="btn sec" data-pksnap="1" style="width:100%;margin-top:10px">📷 '+T('יש לך את המוצר ביד? צלמו אותו — +'+repPts('pts_photo')+' נקודות מוניטין 🏅','Have it in hand? Take a photo — +'+repPts('pts_photo')+' reputation points 🏅')+'</button>'+
       '<button type="button" class="btn sec" data-pkclear="1" style="width:100%;margin-top:8px">↩️ '+T('ביטול הבחירה (כל מוצר מתאים)','Clear (any product)')+'</button>':'');
@@ -144,7 +150,7 @@ async function pkOpen(id){const it=pkItem(id);if(!it)return;
   b.onclick=async e=>{if(e.target.closest('[data-pkclear]')){pkClear(it);closeSheet();flash('↩️ '+T('הבחירה בוטלה','Cleared'));return;}
     if(e.target.closest('[data-pkhist]')){const c=pkChosen(it);if(c)phOpen(c.bc,c.bn);return;}
     if(e.target.closest('[data-pksnap]')){const c=pkChosen(it);if(c&&await pkSnap(c.bc,c.bn)&&PK_OWN[c.bc]){PK_OWN[c.bc].then(src=>{if(src){delete c.bimg;save();render();}});pkFillImgs(b);}return;}
-    const t=e.target.closest('[data-pkcode]');if(!t)return;const p=ps.find(x=>x.code===t.dataset.pkcode);if(!p)return;pkApply(it,p);closeSheet();flash('🎯 '+T('נבחר: ','Picked: ')+p.name);};}
+    const t=e.target.closest('[data-pkcode]');if(!t)return;const p=ps.find(x=>x.code===t.dataset.pkcode);if(!p)return;if(p.fresh){pkFresh(it);closeSheet();return;}pkApply(it,p);closeSheet();flash('🎯 '+T('נבחר: ','Picked: ')+p.name);};}
 /* 📈 גרף מחיר למוצר ("היה זול יותר בשבוע שעבר?"): מהשרת (/history) — לכל יום ב-60 הימים האחרונים (HISTORY_DAYS בשרת), המחיר הכי זול והחציון בכל הסניפים בארץ */
 const PH_CACHE={};
 function phFetch(code){if(PH_CACHE[code])return PH_CACHE[code];

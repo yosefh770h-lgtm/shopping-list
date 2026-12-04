@@ -144,9 +144,10 @@ async function showUnknown15(){
   b.querySelectorAll('[data-unk] [data-f=cat]').forEach(se=>se.addEventListener('change',()=>{se.dataset.touched='1';const s=se.parentNode.querySelector('[data-aig]');if(s)s.textContent='';}));
   b.querySelector('#unkOk').onclick=()=>{
     const l=curList();let n0=0;
+    /* זמן שינוי חדש למוצר: בלי זה, העותק בענן (עם הקטגוריה שנוחשה) "מנצח" במיזוג והבחירה שלכם נדרסת. o שומר על המקום ברשימה */
     b.querySelectorAll('[data-unk]').forEach(r=>{if(!r.querySelector('[data-f=on]').checked)return;const orig=r.dataset.orig;let name=r.querySelector('[data-f=name]').value.trim().slice(0,60)||orig;if(hasProfanity(name))return;const cat=r.querySelector('[data-f=cat]').value;
       P[name]={e:(P[name]&&P[name].e)||CATE[cat]||'🛒',c:cat};NORMP[norm(name)]=name;if(!state.customPantry.includes(name))state.customPantry.push(name);
-      l.items.forEach(i=>{if(i.n===orig){i.n=name;i.c=cat;i.e=P[name].e;i.cm=1;}});try{myProdSet(name,{category:cat});}catch(e){}stockSet(name,0);n0++;});
+      l.items.forEach(i=>{if(i.n===orig){i.n=name;i.c=cat;i.e=P[name].e;i.cm=1;if(i.o==null)i.o=itemKey(i);i.ts=Date.now();}});try{myProdSet(name,{category:cat});}catch(e){}stockSet(name,0);n0++;});
     save();render();closeSheet();if(n0)flash('🏠 '+T('נוסף ל"הבית שלי" — בקטגוריה שבחרת','Added to My home'));};
   /* ניחוש חכם לקטגוריה (בינה מלאכותית) — רק למה שלא זיהיתי לבד */
   const unsure=names.filter(n=>resolveCat(n)==='אחר');
@@ -270,9 +271,13 @@ document.addEventListener('click',e=>{const el=e.target.closest('#paneList [data
   if(d.tgl){const id=d.tgl;setTimeout(()=>{const i=curList().items.find(x=>x.id===id);if(!i)return;if(i.done)i.doneBy=myName15();else delete i.doneBy;save();},0);}
 },true);
 const _v15Bubble=bubble;
-bubble=function(i){let h=_v15Bubble.apply(this,arguments);const me=myName15();const tags=[];
+/* "👤 מי הוסיף" / "✓ מי קנה" — אותה תגית ברשימה הרגילה, במצב קטגוריות ובמצב קנייה (כדי לדעת את מי לשאול על המוצר) */
+function byTags15(i){const me=myName15();const tags=[];
   if(i.by&&i.by!==me)tags.push('👤 '+esc(i.by));if(i.done&&i.doneBy&&i.doneBy!==me)tags.push('✓ '+esc(i.doneBy));
-  if(tags.length)h=h.replace('<span class="t">','<span class="by15">'+tags.join(' · ')+'</span><span class="t">');return h;};
+  return tags.length?'<span class="by15">'+tags.join(' · ')+'</span>':'';}
+bubble=function(i){const h=_v15Bubble.apply(this,arguments);const t=byTags15(i);return t?h.replace('<span class="t">',()=>t+'<span class="t">'):h;};
+const _v15ItemRow=itemRow;
+itemRow=function(i){const h=_v15ItemRow.apply(this,arguments);const t=byTags15(i);return t?h.replace('<button class="del"',()=>t+'<button class="del"'):h;};
 const _v15ClearDone=clearDone;
 clearDone=function(){if(!can15('finish')){flash(T('⛔ רק מי שקיבל הרשאה יכול לאשר קנייה','⛔ No permission'));return null;}
   const l=curList();const done=l.items.filter(i=>i.done);const r=_v15ClearDone.apply(this,arguments);
