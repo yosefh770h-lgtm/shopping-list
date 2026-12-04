@@ -198,8 +198,10 @@ const JOKES=[
 'החמין אמר לפלטה: "בלעדייך הייתי נשאר קר כל השבת" 🍲😄',
 'הקוגל התלונן: "כולם מדברים רק על החמין!" 🥔'];
 let globalKnowledge=[];
-function botSay(t){state.bot.push({who:'bot',txt:t,ts:Date.now()});if(state.bot.length>150)state.bot=state.bot.slice(-150);save();renderBot();}
-function meSay(t){const m={who:'me',txt:t,ts:Date.now()};if(botReplyTo&&state.bot.some(x=>x.ts===botReplyTo))m.rt=botReplyTo;botReplyTo=null;state.bot.push(m);save();}
+/* זמן ייחודי לכל הודעה: שתי הודעות באותה אלפית שנייה (למשל הצעה יזומה + תשובה) — התגובה/האימוג'י היו נתפסים להודעה הלא נכונה */
+function botTs(){const l=state.bot.length?state.bot[state.bot.length-1].ts||0:0;return Math.max(Date.now(),l+1);}
+function botSay(t){state.bot.push({who:'bot',txt:t,ts:botTs()});if(state.bot.length>150)state.bot=state.bot.slice(-150);save();renderBot();}
+function meSay(t){const m={who:'me',txt:t,ts:botTs()};if(botReplyTo&&state.bot.some(x=>x.ts===botReplyTo))m.rt=botReplyTo;botReplyTo=null;state.bot.push(m);save();}
 function findDay(t){for(let i=0;i<7;i++){if(t.includes('יום '+DAYS[i]))return i;}if(/(^|\s)(ל|ב)?שבת(\s|$)/.test(t)&&!/(זמני|כניסת|יציאת|פרשת|הדלקת)/.test(t))return 6;return -1;}
 function pantryAll(){return Object.keys(state.pantry);}
 function levenshtein(a,b){
