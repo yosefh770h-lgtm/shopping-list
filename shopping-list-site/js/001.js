@@ -33,7 +33,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
   /* שירות הדיבור של הטלפון לא ענה בכלל (4 שניות בלי "מתחיל", או 8 שניות בלי שום מילה כשמבקשים גם תוצאות ביניים, 12 בלי) — עוברים להקלטה דרך האתר */
   function watch(r){clearTimeout(r._wd);r._wd=setTimeout(function(){if(cur!==r||r._c||r._heard)return;
       if(!r._got){go('no-answer');return;}r._wd=setTimeout(function(){if(cur===r&&!r._c&&!r._heard)go('hang');},r.interimResults?4000:8000);},4000);
-    function go(code){var old=r._id;try{A.speechAbort(old);}catch(e){}diag(code,Date.now()-r._t0);cloudRemember(code);var f=!r._got;r._id=++seq;cloud(r,f);}}
+    function go(code){var old=r._id;try{A.speechAbort(old);}catch(e){}diag(code,Date.now()-r._t0);cloudRemember(code);var f=!r._got;r._id=++seq;var nid=r._id;setTimeout(function(){if(cur===r&&r._id===nid)cloud(r,f);},500);}}
   /* כל תקלה של זיהוי הדיבור בטלפון נרשמת ביומן התקלות (עד 5 ביום מכל טלפון), כדי שנדע מה קרה בדגם הזה */
   function diag(code,ms){try{var k='yam_sr_diag',d=new Date().toDateString(),o=JSON.parse(localStorage.getItem(k)||'{}');if(o.d!==d)o={d:d,n:0};if(o.n>=5)return;o.n++;localStorage.setItem(k,JSON.stringify(o));
     var c=SB();if(c)c.rpc('log_client_error',Object.assign({p_msg:'🎤 זיהוי דיבור בטלפון: '+code+' אחרי '+Math.round(ms/100)/10+' שניות',p_src:'speech',p_ua:navigator.userAgent.slice(0,200),p_ver:String(typeof APP_VERSION!=='undefined'?APP_VERSION:'')},window.errCtx?errCtx():{})).then(function(){},function(){});}catch(e){}}
@@ -50,9 +50,15 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
     function fail(code,why){cleanup();if(!live())return;if(code!=='no-speech'||why)diag('דרך האתר: '+code+(why?' · '+String(why).slice(0,200):''),Date.now()-r._t0);cur=null;fire(r,'error',{error:code});fire(r,'end',{});}
     if(fresh){fire(r,'start',{});fire(r,'audiostart',{});}
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!(window.AudioContext||window.webkitAudioContext)){setTimeout(function(){fail('service-not-allowed');},0);return;}
-    if(!SB()||typeof authUser==='undefined'||!authUser){say('🎤 כדי להקליט בטלפון הזה צריך להתחבר לחשבון','🎤 Please sign in to use voice on this phone');setTimeout(function(){fail('network');},0);return;}
+    /* אורח (לא מחובר): הפענוח בשרת רק למשתמשים רשומים — מציעים להתחבר (חינם), ועוצרים בלי לנסות שוב ושוב */
+    if(!SB()||typeof authUser==='undefined'||!authUser){setTimeout(function(){fail('not-signed-in','לא מחובר לחשבון');
+        try{if(window.uiConfirm&&typeof showLogin==='function')uiConfirm(window.T?T('🎤 בטלפון הזה ההקלטה עובדת רק עם חשבון (חינם). להתחבר עכשיו?','🎤 On this phone voice needs a (free) account. Sign in now?'):'🎤 בטלפון הזה ההקלטה עובדת רק עם חשבון (חינם). להתחבר עכשיו?').then(function(ok){if(ok)showLogin();});
+          else say('🎤 כדי להקליט בטלפון הזה צריך להתחבר לחשבון','🎤 Please sign in to use voice on this phone');}catch(e){}},0);return;}
     try{if(!localStorage.getItem('yam_sr_cloud_tip')){localStorage.setItem('yam_sr_cloud_tip','1');say('🎤 בטלפון הזה ההקלטה נשלחת לפענוח בבינה המלאכותית ולא נשמרת','🎤 On this phone the recording is sent to AI for transcription and is not stored');}}catch(e){}
-    navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(s){
+    /* המיקרופון עוד תפוס (שירות הדיבור של הטלפון שבוטל רגע לפני עוד לא שחרר אותו): מנסים שוב עד 3 פעמים, כל פעם אחרי 0.7 שניות */
+    var tries=0;function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).catch(function(e){
+      if(e&&(e.name==='NotReadableError'||e.name==='AbortError')&&++tries<=3&&live())return new Promise(function(ok){setTimeout(ok,700);}).then(mic);throw e;});}
+    mic().then(function(s){
       stream=s;if(!live()){cleanup();return;}
       ctx=new (window.AudioContext||window.webkitAudioContext)();var src=ctx.createMediaStreamSource(s),pr=ctx.createScriptProcessor(4096,1,1),sec=4096/ctx.sampleRate,step=ctx.sampleRate/rate;
       pr.onaudioprocess=function(ev){if(!live()||ended)return;var d=ev.inputBuffer.getChannelData(0),n=Math.floor(d.length/step),o=new Float32Array(n),sum=0,i;
@@ -62,7 +68,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
         /* נעצרים: 2.5 שניות שקט אחרי דיבור, 7 שניות בלי דיבור בכלל, או חצי דקה */
         if(heard&&quiet>2.5||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות · עוצמה מרבית '+peak.toFixed(4)+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
       src.connect(pr);pr.connect(ctx.destination);
-    }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message));});
+    }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')));});
     function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard){fail('no-speech');return;}
       var len=0;pcm.forEach(function(a){len+=a.length;});var buf=new DataView(new ArrayBuffer(44+len*2)),p=44;
       function w(o,str){for(var i=0;i<str.length;i++)buf.setUint8(o+i,str.charCodeAt(i));}

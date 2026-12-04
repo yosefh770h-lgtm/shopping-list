@@ -195,7 +195,7 @@ function voiceStart45(){if(!SR45)return;try{if(v45.rec){v45.rec.onend=null;v45.r
   const rec=new SR45();rec.lang=prefs.lang==='en'?'en-US':'he-IL';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;v45.rec=rec;v45.on=true;v45.heard=false;
   rec.onresult=ev=>{let fin='',inter='';for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=' '+r[0].transcript;else inter+=' '+r[0].transcript;}
     if(fin.trim()){v45.fin=(v45.fin+' '+fin.trim()).trim();v45.heard=true;}v45.interim=inter.trim();voiceDraw45();};
-  rec.onerror=ev=>{if(ev&&(ev.error==='not-allowed'||ev.error==='service-not-allowed')){v45.on=false;flash(T('צריך לאשר גישה למיקרופון 🎤','Please allow microphone access 🎤'));}};
+  rec.onerror=ev=>{if(ev&&ev.error==='not-signed-in'){v45.on=false;voiceClose45();return;}if(ev&&(ev.error==='not-allowed'||ev.error==='service-not-allowed')){v45.on=false;flash(T('צריך לאשר גישה למיקרופון 🎤','Please allow microphone access 🎤'));}};
   /* בטלפונים ההקלטה נעצרת אחרי כל משפט — ממשיכים להקשיב עד שלוחצים עצירה, או אחרי שתי הפסקות בלי דיבור */
   rec.onend=()=>{v45.interim='';if(v45.on&&!$45('#voice45').hidden){v45.quiet=v45.heard?0:v45.quiet+1;if(v45.quiet<2){try{rec.start();v45.heard=false;return;}catch(e){}}}v45.on=false;v45.quiet=0;voiceDraw45();};
   try{rec.start();}catch(e){v45.on=false;flash(T('לא הצלחתי להקליט 😕','Could not record 😕'));}voiceDraw45();}
