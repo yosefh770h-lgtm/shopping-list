@@ -21,7 +21,7 @@ const SB_URL = Deno.env.get("SUPABASE_URL") || "https://ygyfodxfbebnkwdcbjrp.sup
 const FN_URL = SB_URL + "/functions/v1/email";
 const SITE = "https://www.yamshopping.com";
 const LOGO = SITE + "/logo.png";
-const YESOD_LOGO = SITE + "/yesod/mail-logo.png"; // הלוגו של יסוד שביסוד (PNG, כי ג׳ימייל לא מציג SVG)
+const YESOD_LOGO = SITE + "/yesod/mail-logo.png?v=2"; // הלוגו של יסוד שביסוד (PNG, כי ג׳ימייל לא מציג SVG)
 const IMG_RE = /^https:\/\/ygyfodxfbebnkwdcbjrp\.supabase\.co\/storage\/v1\/object\/public\/mail\/[A-Za-z0-9._-]{1,120}$/;
 const LINK_RE = /^https:\/\/(www\.)?yamshopping\.com(\/[^\s"'<>]*)?$/;
 // חוק התקשורת (סעיף 30א): בדבר פרסומת — המילה "פרסומת" בתחילת הנושא, ושם, מען ודרכי יצירת קשר של השולח
@@ -568,7 +568,7 @@ export function replyMail(cfg: Cfg, f: { name: string; email: string; message: s
   const foot = `קיבלת את המייל הזה כי פנית אלינו ב-${when}. זו תשובה לפנייה שלך בלבד, ולא יישלחו אליך מיילים נוספים בלי בקשה ממך. אפשר להשיב למייל הזה ישירות.`;
   // עיצוב לפי המותג: יסוד שביסוד = כחול כהה וזהב עם הלוגו; רשימת קניות = ירוק עם הלוגו של האתר. טבלאות, כי כך זה נראה טוב בכל תוכנות המייל
   const B = yesod
-    ? { bar: "#13203a", accent: "#c9a227", head: `<img src="${YESOD_LOGO}" width="280" height="40" alt="יסוד שביסוד" style="display:block;border:0;width:280px;max-width:100%;height:auto">`, url: "https://yesod.yamshopping.com/", host: "yesod.yamshopping.com" }
+    ? { bar: "#13203a", accent: "#c9a227", head: `<img src="${YESOD_LOGO}" width="196" height="64" alt="יסוד שביסוד" style="display:block;border:0;width:196px;max-width:100%;height:auto">`, url: "https://yesod.yamshopping.com/", host: "yesod.yamshopping.com" }
     : { bar: "#0f5d50", accent: "#0f5d50", head: `<img src="${LOGO}" width="44" height="44" alt="" style="display:inline-block;border:0;border-radius:10px;vertical-align:middle"> <span style="color:#fff;font-size:20px;font-weight:bold;vertical-align:middle">${esc(brand)}</span>`, url: SITE + "/", host: "www.yamshopping.com" };
   const html = `<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:#eef0f3">
