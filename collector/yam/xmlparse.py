@@ -255,6 +255,15 @@ PAYMENT_ONLY = re.compile(
     re.I)
 
 
+def unit_deal_price(price, dp, description):
+    """מחיר מבצע ליחידה, אחרי בדיקת שפיות. שוק העיר כותבים 0.07 ב-DiscountedPrice ל"פלפל ירוק 6.9" —
+    מחיר מבצע מתחת לרבע מהמחיר הרגיל ← המחיר מתוך תיאור המבצע, ואם אין שם מחיר סביר — None (בלי מבצע)."""
+    if not dp or not price or dp >= price * 0.25:
+        return dp
+    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", description or "") if price * 0.25 <= float(x) < price]
+    return nums[0] if nums else None
+
+
 def payment_only(description):
     return bool(PAYMENT_ONLY.search(description or ""))
 

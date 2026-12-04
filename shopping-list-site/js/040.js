@@ -20,6 +20,7 @@ const SVG43={
   undo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>',
   del:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
   back:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>',
+  save:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>',
   search:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>'};
 function err43(e){const m=String(e&&e.message||e||'');
   return /images_admin_only/.test(m)?T('רק מנהל האתר יכול לשלוח תמונות','Only the site admin can send images'):/edit_not_allowed/.test(m)?T('אפשר לערוך רק הודעה שכתבת, עד 24 שעות אחרי השליחה','You can only edit your own message, up to 24 hours after sending'):m;}
@@ -39,24 +40,30 @@ function composer96(id,sendId,opt){opt=opt||{};
     '<button type="button" class="send96" id="'+sendId+'" aria-label="'+T('שליחה','Send')+'" title="'+T('שליחה','Send')+'" data-noicon>'+SVG43.send+'</button></div>';}
 /* התיבה גדלה עם הטקסט (עד 5 שורות בערך) */
 function grow96(ta){if(!ta||ta._g96)return;ta._g96=1;const fit=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,132)+'px';};ta.addEventListener('input',fit);fit();}
+/* הסרגל של הודעה אחת (אימוג'י · תגובה · העתקה · שמירת תמונה · עריכה) — משותף לצ'אט עם האתר ולצ'אט עם יאמי.
+   o: {react — האימוג'י שבחרתי, body — יש טקסט להעתקה, img — יש תמונה לשמירה, edit — מותר לערוך} */
+function tools96(o){const btn=(k,tip,svg)=>'<button type="button" data-c43="'+k+'" title="'+tip+'" aria-label="'+tip+'" data-noicon>'+svg+'</button>';
+  return REACTS43.map(e=>'<button type="button" data-c43="pick" data-em="'+e+'" class="'+(o.react===e?'on':'')+'" aria-label="'+T('תגובה ','React ')+e+'">'+e+'</button>').join('')+
+    '<span class="sep43"></span>'+btn('reply',T('תגובה להודעה הזאת','Reply to this message'),SVG43.reply)+
+    (o.body?btn('copy',T('העתקת ההודעה','Copy message'),SVG43.copy):'')+
+    (o.img?btn('save',T('שמירת התמונה','Save image'),SVG43.save):'')+
+    (o.edit?btn('edit',T('עריכת ההודעה','Edit message'),SVG43.edit):'');}
 /* שליטה בצ'אט אחד: מציג את ההודעות ב-box, את פס "תגובה ל / עריכה / תמונה" ב-bar, ומטפל בלחיצות.
    o: {staff, uid, box, bar, text (textarea), tag(m) — תגית קטנה בראש ההודעה, tail(m) — אחרי השעה, empty} */
 function chat43(o){
-  const c={staff:!!o.staff,uid:o.uid,box:o.box,msgs:[],mode:null,ref:null,image:''};
+  const c={staff:!!o.staff,uid:o.uid,box:o.box,msgs:[],mode:null,ref:null,image:'',show:SHOW96};
   if(o.text){if(window.emo45)window.emo45(o.text);grow96(o.text);}
   c.busy=()=>!!(c.mode||c.image||(o.text&&o.text.value.trim())||(c.box&&c.box.querySelector('.r43.open')));
   c.render=keep=>{const box=o.box;if(!box)return;const by={};c.msgs.forEach(m=>by[m.id]=m);let lastDay='',prev=null;const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;const top=box.scrollTop;
-    box.innerHTML=c.msgs.length?c.msgs.map(m=>{const d=new Date(m.created_at);const dk=dayKey(d);const sep=dk!==lastDay?'<div class="day"><span>'+esc(fmtDate(d))+'</span></div>':'';
+    /* מהירות: מציירים רק את ההודעות האחרונות (עוד — בכפתור למעלה), והסרגל של כל הודעה נבנה רק כשנוגעים בה */
+    const from=Math.max(0,c.msgs.length-c.show);
+    box.innerHTML=c.msgs.length?(from?'<button type="button" class="more96" data-c43="more">⬆️ '+T('הודעות קודמות','Earlier messages')+' ('+from+')</button>':'')+c.msgs.slice(from).map(m=>{const d=new Date(m.created_at);const dk=dayKey(d);const sep=dk!==lastDay?'<div class="day"><span>'+esc(fmtDate(d))+'</span></div>':'';
       const me=mine43(m,c.staff),r=by[m.reply_to];const re=[m.react_user,m.react_staff].filter(Boolean);
       /* הודעות רצופות של אותו צד (עד 5 דקות) מתקבצות: בלי שם חוזר ועם רווח קטן */
       const cont=!sep&&prev&&mine43(prev,c.staff)===me&&!!prev.from_staff===!!m.from_staff&&d-new Date(prev.created_at)<3e5;lastDay=dk;prev=m;
-      const mineCol=c.staff?'react_staff':'react_user';
       return sep+'<div class="r43 '+(me?'me':'them')+(cont?' cont':'')+(re.length?' hasre':'')+'" data-mid="'+esc(m.id)+'" id="m43-'+esc(m.id)+'">'+
         '<div class="b43" tabindex="0">'+
-        '<div class="tool43" role="toolbar" aria-label="'+T('פעולות להודעה','Message actions')+'">'+REACTS43.map(e=>'<button type="button" data-c43="pick" data-em="'+e+'" class="'+(m[mineCol]===e?'on':'')+'" aria-label="'+T('תגובה ','React ')+e+'">'+e+'</button>').join('')+
-          '<span class="sep43"></span><button type="button" data-c43="reply" title="'+T('תגובה להודעה הזאת','Reply to this message')+'" aria-label="'+T('תגובה להודעה הזאת','Reply to this message')+'" data-noicon>'+SVG43.reply+'</button>'+
-          (m.body?'<button type="button" data-c43="copy" title="'+T('העתקת ההודעה','Copy message')+'" aria-label="'+T('העתקת ההודעה','Copy message')+'" data-noicon>'+SVG43.copy+'</button>':'')+
-          (canEdit43(m,c.staff)?'<button type="button" data-c43="edit" title="'+T('עריכת ההודעה','Edit message')+'" aria-label="'+T('עריכת ההודעה','Edit message')+'" data-noicon>'+SVG43.edit+'</button>':'')+'</div>'+
+        '<div class="tool43" role="toolbar" aria-label="'+T('פעולות להודעה','Message actions')+'"></div>'+
         (!me&&!cont?'<b class="nm43">'+esc(who43(m,c.staff))+'</b>':'')+(o.tag?o.tag(m):'')+
         (m.reply_to?'<button type="button" class="q43" data-c43="jump" data-ref="'+esc(m.reply_to)+'" aria-label="'+T('מעבר להודעה המקורית','Go to the original message')+'"><b>'+esc(r?who43(r,c.staff):'')+'</b><span>'+esc(snip43(r))+'</span></button>':'')+
         (m.image&&IMG43.test(m.image)?'<img class="img43" src="'+esc(m.image)+'" alt="'+(m.from_staff?T('תמונה מצוות האתר','Image from the site team'):T('תמונה מהמשתמש','Image from the user'))+'" data-c43="zoom" loading="lazy">':'')+
@@ -67,11 +74,14 @@ function chat43(o){
     box.scrollTop=keep&&!atEnd?top:box.scrollHeight;
     if(o.bar)o.bar.innerHTML=(c.mode&&c.ref?'<div class="it43"><span>'+(c.mode==='edit'?'✏️ '+T('עריכת ההודעה','Editing message'):'↩️ '+T('תגובה ל','Reply to ')+'<b>'+esc(who43(c.ref,c.staff))+'</b>: '+esc(snip43(c.ref)))+'</span><button type="button" data-c43="cancel" aria-label="'+T('ביטול','Cancel')+'">✕</button></div>':'')+
       (c.image?'<div class="it43"><img src="'+esc(c.image)+'" alt=""><span>📷 '+T('התמונה תישלח עם ההודעה','The image will be sent with the message')+'</span><button type="button" data-c43="noimg" aria-label="'+T('הסרת התמונה','Remove image')+'">✕</button></div>':'');};
+  c.tools=row=>{const t=row&&row.querySelector('.tool43');if(!t||t.firstChild)return;const m=c.msgs.find(x=>x.id===row.dataset.mid);if(!m)return;
+    t.innerHTML=tools96({react:m[c.staff?'react_staff':'react_user'],body:!!m.body,img:m.image&&IMG43.test(m.image),edit:canEdit43(m,c.staff)});};
+  if(c.box&&!c.box._t96){c.box._t96=1;const f=e=>{const r=e.target.closest&&e.target.closest('.r43');if(r)c.tools(r);};c.box.addEventListener('pointerover',f);c.box.addEventListener('focusin',f);}
   c.reset=()=>{c.mode=null;c.ref=null;c.image='';};
   const closeTools=except=>c.box&&c.box.querySelectorAll('.r43.open').forEach(x=>{if(x!==except)x.classList.remove('open');});
   c.click=async e=>{const b=e.target.closest('[data-c43]');
     /* נגיעה בהודעה עצמה (בטלפון) פותחת / סוגרת את הסרגל שלה */
-    if(!b){const row=c.box&&c.box.contains(e.target)&&e.target.closest('.r43');if(row&&!e.target.closest('a')){closeTools(row);row.classList.toggle('open');return true;}closeTools();return false;}
+    if(!b){const row=c.box&&c.box.contains(e.target)&&e.target.closest('.r43');if(row&&!e.target.closest('a')){closeTools(row);c.tools(row);row.classList.toggle('open');return true;}closeTools();return false;}
     e.stopPropagation();const k=b.dataset.c43;const row=b.closest('[data-mid]');const m=row&&c.msgs.find(x=>x.id===row.dataset.mid);
     if(k==='reply'&&m){if(c.mode==='edit'&&o.text)o.text.value='';c.mode='reply';c.ref=m;c.render(true);o.text&&o.text.focus();}
     else if(k==='copy'&&m){copy96(m.body);row.classList.remove('open');}
@@ -80,8 +90,12 @@ function chat43(o){
     else if(k==='noimg'){c.image='';c.render(true);}
     else if(k==='pick'&&m){const col=c.staff?'react_staff':'react_user';const val=m[col]===b.dataset.em?'':b.dataset.em;
       const {error}=await sb.from('support_messages').update({[col]:val}).eq('id',m.id);if(error){flash('⚠️ '+err43(error));return true;}m[col]=val;c.render(true);}
-    else if(k==='jump'){const t=document.getElementById('m43-'+b.dataset.ref);if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('hl43');setTimeout(()=>t.classList.remove('hl43'),1500);}else flash(T('ההודעה המקורית כבר לא מופיעה כאן','The original message is no longer shown'));}
-    else if(k==='zoom'){const lb=document.createElement('div');lb.className='lb43';lb.setAttribute('role','dialog');lb.setAttribute('aria-label',T('תמונה','Image'));lb.innerHTML='<img src="'+esc(b.getAttribute('src'))+'" alt="">';lb.onclick=()=>lb.remove();document.body.appendChild(lb);}
+    else if(k==='more'){const h=c.box.scrollHeight-c.box.scrollTop;c.show+=100;c.render(true);c.box.scrollTop=c.box.scrollHeight-h;}
+    else if(k==='save'&&m){saveImg96(m.image);row.classList.remove('open');}
+    else if(k==='jump'){const ix=c.msgs.findIndex(x=>x.id===b.dataset.ref);if(ix>=0&&ix<c.msgs.length-c.show){c.show=c.msgs.length-ix+20;c.render(true);}const t=document.getElementById('m43-'+b.dataset.ref);if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('hl43');setTimeout(()=>t.classList.remove('hl43'),1500);}else flash(T('ההודעה המקורית כבר לא מופיעה כאן','The original message is no longer shown'));}
+    else if(k==='zoom'){const lb=document.createElement('div');lb.className='lb43';lb.setAttribute('role','dialog');lb.setAttribute('aria-label',T('תמונה','Image'));const src=b.getAttribute('src');
+      lb.innerHTML='<img src="'+esc(src)+'" alt=""><div class="lbt96" data-noicon><button type="button" data-lb="save">'+SVG43.save+' '+T('הורדה','Download')+'</button><button type="button" data-lb="copy">'+SVG43.copy+' '+T('העתקה','Copy')+'</button><button type="button" data-lb="x">'+SVG43.close+' '+T('סגירה','Close')+'</button></div>';
+      lb.onclick=ev=>{const a=ev.target.closest('[data-lb]');if(a&&a.dataset.lb==='save'){saveImg96(src);return;}if(a&&a.dataset.lb==='copy'){copyImg96(src);return;}if(ev.target.tagName==='IMG')return;lb.remove();};document.body.appendChild(lb);}
     else if(k==='pic'){if(!c.staff&&!o.pic)return true;const inp=document.createElement('input');inp.type='file';inp.accept='image/jpeg,image/png,image/webp';
       inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{const d=await fileToImage(f,1280,300000);if(!IMG43.test(d)||d.length>380000)throw 0;c.image=d;if(c.mode==='edit'){c.mode=null;c.ref=null;if(o.text)o.text.value='';}c.render(true);}catch(er){flash('⚠️ '+T('לא הצלחתי לקרוא את התמונה','Could not read the image'));}};inp.click();}
     return true;};
@@ -100,6 +114,17 @@ const enterSends96=(e,btn)=>{if(e.key==='Enter'&&!e.shiftKey&&!TOUCH_KB&&!e.isCo
 /* ✓ נשלח · ✓✓ אפור הגיע למכשיר · ✓✓ כחול נקרא (כחול רק אם המנהל הפעיל "הלקוחות רואים ✓✓ כשקראתי") */
 const ticks96=(read,got,show)=>read&&show?'<span class="ticks seen" title="'+T('נקרא','Read')+'" aria-label="'+T('נקרא','Read')+'">'+SVG43.tk2+'</span>':
   (read||got)?'<span class="ticks got" title="'+T('הגיע','Delivered')+'" aria-label="'+T('הגיע','Delivered')+'">'+SVG43.tk2+'</span>':'<span class="ticks" title="'+T('נשלח','Sent')+'" aria-label="'+T('נשלח','Sent')+'">'+SVG43.tk1+'</span>';
+/* הורדה / העתקה של תמונה מהצ'אט. באפליקציה (APK) קישור הורדה עם data: נשמר בתיקיית ההורדות */
+const SHOW96=60;
+function saveImg96(src){if(!IMG43.test(src||''))return;const ext=(src.match(/^data:image\/(\w+)/)||[])[1]||'jpg';const d=new Date();const p=n=>String(n).padStart(2,'0');
+  const a=document.createElement('a');a.href=src;a.download='chat-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.'+(ext==='jpeg'?'jpg':ext);
+  document.body.appendChild(a);a.click();a.remove();flash('⬇️ '+T('התמונה נשמרה בהורדות','Image saved to downloads'));}
+async function copyImg96(src){if(!IMG43.test(src||''))return;
+  try{if(!navigator.clipboard||!window.ClipboardItem)throw 0;
+    /* ללוח אפשר לשים רק PNG — ממירים דרך canvas */
+    const png=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;cv.getContext('2d').drawImage(im,0,0);cv.toBlob(bl=>bl?ok(bl):no(),'image/png');};im.onerror=no;im.src=src;});
+    await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);flash('📋 '+T('התמונה הועתקה — אפשר להדביק','Image copied'));}
+  catch(e){flash('⚠️ '+T('במכשיר הזה אי אפשר להעתיק תמונה — לחצו "הורדה"','Copying images is not supported here — use Download'));}}
 /* העתקת הודעה */
 async function copy96(t){try{await navigator.clipboard.writeText(t);}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(er){}ta.remove();}flash('📋 '+T('ההודעה הועתקה','Message copied'));}
 /* ✓✓ "הגיע": בכל טעינה של הצ'אט (בפתיחה, כל דקה וחצי, וכשחוזרים לאתר/לאפליקציה) — מסמנים שההודעות של הצד השני הגיעו למכשיר */
@@ -130,12 +155,10 @@ async function igChange96(e){const s=e.target.closest&&e.target.closest('[data-i
 /* ---------- 1. הלקוח: שירות לקוחות ---------- */
 openChat=async function(){
   $43('#hMenu').classList.remove('open');
-  const b=openSheet('💬 '+T('שירות לקוחות','Customer service'),'<div class="empty">'+T('טוען...','Loading...')+'</div>');b.oninput=null;b.onchange=null;
+  const b=openSheet('💬 '+T('שירות לקוחות','Customer service'),'<div class="empty">'+T('טוען...','Loading...')+'</div>');b.oninput=null;b.onchange=null;$43('#v8Sheet').classList.add('cu96s');
   if(!sb||!authUser){b.innerHTML='<p class="muted-note">'+T('צריך להיות מחוברים כדי להתכתב 🙂','Sign in to chat 🙂')+'</p>';return;}
-  const r=await loadChat();if(r===null){b.innerHTML='<p class="muted-note">'+T('הצ\'אט עוד לא זמין 🙏','Chat is not available yet 🙏')+'</p>';return;}
-  try{const {data}=await sb.from('support_status').select('*').eq('user_id',authUser.id).maybeSingle();supStatus=data;}catch(e){}
-  let ch=null,gr=await grant96(authUser.id);
-  const draw=()=>{const pic=grantOn96(gr);const open=!supStatus||supStatus.status==='open';const newTicket=!chatMsgs.length||(supStatus&&supStatus.status==='closed');const draft=$43('#chatText')?$43('#chatText').value:'';
+  /* מהירות: אם ההודעות כבר נטענו ברקע — מציגים אותן מיד, ובינתיים שלוש הבקשות יוצאות יחד (לא אחת אחרי השנייה) */
+  let ch=null,gr=null;const draw=()=>{const pic=grantOn96(gr);const open=!supStatus||supStatus.status==='open';const newTicket=!chatMsgs.length||(supStatus&&supStatus.status==='closed');const draft=$43('#chatText')?$43('#chatText').value:'';
     b.innerHTML='<div class="c96 cu96"><div class="hd96"><span class="av96 brand" aria-hidden="true" data-noicon>'+SVG43.cart+'</span><div class="who96"><b>'+T('צוות רשימת קניות','Shopping List team')+'</b><small>'+T('עונים בדרך כלל תוך כמה שעות · א׳–ה׳ 9:00–21:00','Usually replies within a few hours')+'</small></div>'+
         (chatMsgs.length?'<span class="st96 '+(open?'open':'closed')+'">'+(open?T('פנייה פתוחה','Open'):T('טופל ✓','Resolved ✓'))+'</span>':'')+
         '<button type="button" class="x96" data-close96 aria-label="'+T('סגירה','Close')+'" title="'+T('סגירה','Close')+'" data-noicon>'+SVG43.close+'</button></div>'+
@@ -150,8 +173,12 @@ openChat=async function(){
       empty:'<div class="hi96">👋 '+T('שלום! איך אפשר לעזור? בחרו נושא וכתבו לנו — נחזור אליכם בהקדם.','Hi! How can we help? Pick a topic and write to us.')+'</div>',
       tag:m=>m.topic&&!m.from_staff&&m.topic!=='broadcast'?'<span class="tg43">📌 '+esc(m.topic)+'</span>':'',
       tail:m=>m.from_staff?'':ticks96(m.read_by_staff,m.delivered_staff,chatShowRead())});
-    if(old){ch.mode=old.mode;ch.ref=old.ref;}ch.msgs=chatMsgs;const ta=$43('#chatText');ta.value=draft;ta.dispatchEvent(new Event('input'));ch.render();};
-  draw();
+    if(old){ch.mode=old.mode;ch.ref=old.ref;ch.show=old.show;}ch.msgs=chatMsgs;const ta=$43('#chatText');ta.value=draft;ta.dispatchEvent(new Event('input'));ch.render();};
+  const cached=chatMsgs.length&&chatMsgs[0].user_id===authUser.id;if(cached)draw();
+  const [r,st,g]=await Promise.all([loadChat(),sb.from('support_status').select('*').eq('user_id',authUser.id).maybeSingle().then(x=>x,()=>({})),grant96(authUser.id)]);
+  if(!b.isConnected)return;
+  if(r===null){if(!cached)b.innerHTML='<p class="muted-note">'+T('הצ\'אט עוד לא זמין 🙏','Chat is not available yet 🙏')+'</p>';return;}
+  supStatus=st&&st.data||null;gr=g;draw();
   const unread=chatMsgs.filter(m=>m.from_staff&&!m.read_by_user).map(m=>m.id);if(unread.length)sb.from('support_messages').update({read_by_user:true}).in('id',unread).then(()=>{chatMsgs.forEach(m=>{if(unread.includes(m.id))m.read_by_user=true;});const bd=$43('#chatBadge');if(bd)bd.hidden=true;});
   b.onclick=async e=>{
     if(ch&&await ch.click(e))return;
@@ -165,7 +192,7 @@ openChat=async function(){
       const btn=e.target.closest('#chatSend');btn.disabled=true;const res=await ch.submit(t,{topic:newTicket?supTopic:''});btn.disabled=false;if(!res)return;
       $43('#chatText').value='';
       if(res==='sent'){supStatus={status:'open',topic:newTicket?supTopic:(supStatus&&supStatus.topic)||''};supTopic='';}
-      if(pic)gr=await grant96(authUser.id);await loadChat();draw();if(res!=='same')flash(res==='edited'?'✏️ '+T('ההודעה עודכנה','Message updated'):'💬 '+T('נשלח — נענה בהקדם','Sent'));}
+      if(grantOn96(gr))gr=await grant96(authUser.id);await loadChat();draw();if(res!=='same')flash(res==='edited'?'✏️ '+T('ההודעה עודכנה','Message updated'):'💬 '+T('נשלח — נענה בהקדם','Sent'));}
   };
   b.onkeydown=e=>{if(e.key==='Escape'&&ch&&ch.escape()){e.stopPropagation();return;}
     if(e.target.id==='chatText')enterSends96(e,$43('#chatSend'));};
@@ -318,5 +345,35 @@ window.boView&&window.boView('support',async function(){const main=$43('#boMain'
     if(e.target.closest('#supReopen')){if(await okq(setSt('open'),'↩️ נפתחה מחדש'))window.boShow('support');return;}
     if(e.target.closest('#supDel')&&(await uiConfirm('למחוק את כל השיחה עם המשתמש?'))&&await okq(sb.from('support_messages').delete().eq('user_id',sup96.uid),'🗑️ נמחק')){await sb.from('support_status').delete().eq('user_id',sup96.uid);sup96.uid=null;window.boShow('support');}};
 });
+
+/* ---------- 👩‍🍳 הצ'אט עם יאמי: אותו סרגל כמו בצ'אט עם האתר — אימוג'י, תגובה להודעה (ציטוט) והעתקה ----------
+   ההודעות מצוירות ב-renderBot (js/005.js); כאן רק הסרגל, פס "תגובה ל" מעל שורת הכתיבה, והלחיצות.
+   התגובה נשמרת בהודעה שלי (rt = הזמן של ההודעה המצוטטת, ראו meSay ב-js/006.js), והאימוג'י ב-re. */
+(function(){const box=$43('#botMsgs'),inp=$43('#botInput');if(!box||!inp)return;
+  const bar=document.createElement('div');bar.id='botBar96';bar.className='bar43';inp.parentNode.insertBefore(bar,inp);
+  /* לפי המקום ברשימה, ואם השיחה השתנתה בינתיים (הודעה חדשה, קיצור ל-150, סנכרון) — לפי הזמן של ההודעה */
+  const msg=row=>{const ts=+row.dataset.ts,m=state.bot[+row.dataset.yi];return m&&m.ts===ts?m:state.bot.find(x=>x.ts===ts);};
+  const who=m=>m.who==='me'?T('אני','Me'):T('יאמי','Yami');
+  const draw=()=>{const r=botReplyTo&&state.bot.find(x=>x.ts===botReplyTo);if(!r)botReplyTo=null;
+    bar.innerHTML=r?'<div class="it43"><span>↩️ '+T('תגובה ל','Reply to ')+'<b>'+esc(who(r))+'</b>: '+esc(botSnip(r))+'</span><button type="button" data-c43="cancel" aria-label="'+T('ביטול התגובה','Cancel reply')+'">✕</button></div>':'';};
+  window.yamiBar96=draw;
+  const build=row=>{const t=row&&row.querySelector('.tool43');if(!t||t.firstChild)return;const m=msg(row);if(m)t.innerHTML=tools96({react:m.re,body:!!m.txt});};
+  const hov=e=>{const r=e.target.closest&&e.target.closest('.r43');if(r)build(r);};
+  box.addEventListener('pointerover',hov);box.addEventListener('focusin',hov);
+  const close=except=>box.querySelectorAll('.r43.open').forEach(x=>{if(x!==except)x.classList.remove('open');});
+  const click=e=>{const b=e.target.closest('[data-c43]');
+    /* נגיעה בבועה (בטלפון) פותחת / סוגרת את הסרגל שלה — אבל לא קישור או כפתור תשובה מהירה שבתוכה */
+    if(!b){const row=box.contains(e.target)&&e.target.closest('.r43');if(row&&!e.target.closest('a,button')){close(row);build(row);row.classList.toggle('open');}else close();return;}
+    e.stopPropagation();const k=b.dataset.c43,row=b.closest('[data-yi]'),m=row&&msg(row);
+    if(k==='reply'&&m){botReplyTo=m.ts;row.classList.remove('open');draw();const t=$43('#botText');if(t)t.focus();}
+    else if(k==='copy'&&m){copy96(m.txt);row.classList.remove('open');}
+    else if(k==='pick'&&m){if(m.re===b.dataset.em)delete m.re;else m.re=b.dataset.em;save(true);renderBot();}
+    else if(k==='cancel'){botReplyTo=null;draw();}
+    else if(k==='jump'){const t=box.querySelector('.r43[data-ts="'+(+b.dataset.ts)+'"]');
+      if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('hl43');setTimeout(()=>t.classList.remove('hl43'),1500);}else flash(T('ההודעה המקורית כבר לא מופיעה כאן','The original message is no longer shown'));}};
+  box.addEventListener('click',click);bar.addEventListener('click',click);
+  document.addEventListener('click',e=>{if(!box.contains(e.target))close();});
+  const ta=$43('#botText');if(ta)ta.addEventListener('keydown',e=>{if(e.key==='Escape'&&botReplyTo){e.preventDefault();e.stopPropagation();botReplyTo=null;draw();}});
+  draw();})();
 
 }catch(e){console.warn('v43',e);}

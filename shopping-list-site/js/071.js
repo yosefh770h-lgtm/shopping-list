@@ -11,7 +11,7 @@ function isPro(){if(test)return !!test.pro;if(!authUser)return false;if(st)retur
 async function refresh(){if(test||!sb||!authUser)return st;
   try{const {data,error}=await sb.rpc('pro_status');if(error||!data)return st;const was=isPro();st=data;
     try{localStorage.setItem(ckey(),JSON.stringify({pro:!!data.pro}));localStorage.setItem('yam_pro2_last',data.pro?'1':'0');}catch(e){}
-    if(was!==!!data.pro&&window.th36Apply)th36Apply(th36Get());
+    if(was!==!!data.pro&&window.th36Apply)th36Apply(th36Get());mark();
     if(!was&&data.pro&&cached()&&!sessionStorage.getItem('pro2hi')){try{sessionStorage.setItem('pro2hi','1');}catch(e){}}
   }catch(e){}return st;}
 const N=(c,k)=>{const v=Number(c&&c[k]);return isFinite(v)&&v>=0?v:DEF[k];};
@@ -55,14 +55,23 @@ async function open(){
        ['✅',T('מישהו אישר שהמחיר שלך נכון','Someone confirmed your price'),N(c,'pts_confirm')],
        ['🛒',T('רשימה או טיפ לקהילה','A list or tip for the community'),N(c,'pts_shared')]]
        .filter(r=>r[2]>0).map(r=>'<div><span>'+r[0]+' '+r[1]+'</span><b>+'+r[2]+'</b></div>').join('')+'</div>'+
-    '<p class="muted-note" style="margin-top:10px">'+T('כל מה שחינם נשאר חינם. פרו רק מוסיף: ערכות צבעים לאתר, לאפליקציה, ללוגו ולאייקון.','Everything free stays free. Pro adds color themes for the site, app, logo and icon.')+'</p>';
+    '<p class="muted-note" style="margin-top:10px">'+T('כל מה שחינם נשאר חינם. פרו רק מוסיף: 🍲 מתכונים מיאמי, 📥 ייצוא התקציב לאקסל, ⭐ תג PRO ליד השם, וערכות צבעים לאתר, לאפליקציה, ללוגו ולאייקון.','Everything free stays free. Pro adds: recipes from Yami, budget export to Excel, a PRO badge, and color themes for the site, app, logo and icon.')+'</p>';
   const url='https://www.yamshopping.com/?ref='+code;
   b.onclick=async e=>{
     if(e.target.closest('[data-pro2theme]')){openTheme36();return;}
     if(e.target.closest('[data-pro2share]')&&typeof openShare18==='function'){openShare18({hash:'?ref='+code,title:T('רשימת קניות — ים שופינג','YamShopping'),text:T('אני עושה את הקניות עם "ים שופינג" — רשימה משותפת למשפחה, איפה הכי זול, ויאמי שעוזרת. בחינם 💚','I shop with YamShopping — free shared lists and price comparison 💚')});return;}
     if(e.target.closest('[data-pro2copy]')){try{await navigator.clipboard.writeText(url);flash('📋 '+T('הועתק','Copied'));}catch(er){await uiPrompt(T('להעתקה:','Copy:'),url);}}};
 }
-window.pro2={isPro,refresh,open,cfg:k=>N((test||st||{}).cfg||DEF,k),__test:o=>{test=Object.assign({points:0,photos:0,shared:0,friends:0,friends2:0,shares:0,reason:'',cfg:DEF},o);if(window.th36Apply)th36Apply(th36Get());}};
+/* ⭐ סימן PRO קבוע במסך הראשי: על עיגול האזור האישי (מחשב), על כפתור ⚙️ (טלפון) ובכרטיס האזור האישי בתפריט — רק לפרו */
+function mark(){try{const pro=isPro();document.documentElement.classList.toggle('is-pro',pro);
+  /* טלפון: קו ורוד שעוטף את גלגל ההגדרות בצורת הגלגל — שני עותקים של הסמל מאחוריו: קו ורוד עבה, ומעליו קו בצבע הרקע — כך נשאר מרווח דק בין הגלגל לקו.
+     העותקים נוצרים רק לפרו, ונמחקים כשאינו פרו — כך גם עם קובץ עיצוב ישן מהשמור (קליטה חלשה / סינון) משתמש רגיל לא רואה שלושה גלגלים */
+  const b=document.getElementById('btnMenu'),g=b&&b.querySelector('svg:not(.pro2halo)');
+  if(b&&!pro)b.querySelectorAll('.pro2halo').forEach(h=>h.remove());
+  if(pro&&g&&!b.querySelector('.pro2halo')){['pro2halo','pro2halo pro2gap'].forEach(c=>{const h=g.cloneNode(true);h.setAttribute('class',c);h.setAttribute('aria-hidden','true');b.insertBefore(h,g);});}
+}catch(e){}}
+window.pro2Mark=mark;
+window.pro2={isPro,refresh,open,cfg:k=>N((test||st||{}).cfg||DEF,k),__test:o=>{test=Object.assign({points:0,photos:0,shared:0,friends:0,friends2:0,shares:0,reason:'',cfg:DEF},o);if(window.th36Apply)th36Apply(th36Get());mark();}};
 /* בתפריט: ⭐ PRO, מתחת ל"ערכת צבעים" */
 {const t=document.querySelector('#miTheme');if(t&&!document.querySelector('#miPro2')){t.insertAdjacentHTML('afterend','<button id="miPro2">⭐<span>Yam shopping PRO</span></button>');document.querySelector('#miPro2').onclick=()=>{document.querySelector('#hMenu').classList.remove('open');open();};}}
 /* קישור ישיר: /#pro (מההתראה "קיבלת פרו") */
@@ -89,7 +98,7 @@ window.boView&&window.boView('pro2',async function(){const m=document.querySelec
   const F=[['h','🛤️ המסלול לפרו (כל השלושה יחד)'],['min_points','🏅 מוניטין'],['min_photos','📷 תמונות מוצרים'],['min_shared','🤝 שיתוף בקהילה'],['h','💯 מוניטין בלבד'],['solo_points','מוניטין = פרו גם בלי המסלול (0 = כבוי)'],['h','🚀 מסלול מהיר'],['fast_friends','חברים שנרשמו מהקישור = פרו מיד (0 = כבוי)'],
     ['h','🏅 מוניטין על כל פעולה (אותו מוניטין בכל האתר)'],['pts_friend','🤝 חבר שהצטרף מהקישור'],['pts_friend2','🔁 החבר הביא חבר (תוספת)'],['pts_share','📣 שיתוף שמשתמש חדש נרשם ממנו'],['share_day_max','📣 עד כמה שיתופים ביום'],['pts_photo','📷 תמונת מוצר שאושרה'],['pts_price','🏷️ דיווח מחיר שאושר'],['pts_shared','🛒 רשימה / טיפ לקהילה'],['pts_confirm','✅ מישהו אישר שהמחיר נכון'],['pts_bonus','⭐ שווי יחידת בונוס מהמנהל']];
   m.querySelector('#pro2cfgc').innerHTML='<h2>הגדרות</h2><div class="pro2cfg">'+F.map(([k,l])=>k==='h'?'<b style="grid-column:1/-1;margin-top:8px">'+l+'</b>':'<label for="pc_'+k+'">'+l+'</label><input id="pc_'+k+'" type="number" min="0" max="100000" inputmode="numeric" value="'+(+c[k]||0)+'">').join('')+'</div>'+
-    '<p class="muted" style="margin-top:10px">מספיקה אחת משלוש הדרכים. חבר נחשב רק כשנרשם בפועל דרך הקישור. מנהלים וצוות מקבלים פרו אוטומטית. הנקודות מחושבות מהמסד, כך שאי אפשר לזייף אותן. מה שפרו מקבל: ערכות צבע לאתר, לאפליקציה, ללוגו ולאייקון.</p><button class="btn" id="pro2save" style="margin-top:6px">💾 שמירה</button>';
+    '<p class="muted" style="margin-top:10px">מספיקה אחת משלוש הדרכים. חבר נחשב רק כשנרשם בפועל דרך הקישור. מנהלים וצוות מקבלים פרו אוטומטית. הנקודות מחושבות מהמסד, כך שאי אפשר לזייף אותן. מה שפרו מקבל: מתכונים מיאמי (הבינה המלאכותית), ייצוא התקציב לאקסל, תג PRO ליד השם, וערכות צבע לאתר, לאפליקציה, ללוגו ולאייקון.</p><button class="btn" id="pro2save" style="margin-top:6px">💾 שמירה</button>';
   m.querySelector('#pro2save').onclick=async()=>{const v={};F.forEach(([k])=>{if(k!=='h'){const x=Math.max(0,Math.min(100000,Math.round(+m.querySelector('#pc_'+k).value||0)));v[k]=x;}});
     const {error}=await sb.from('site_config').upsert({key:'rep',value:v,updated_at:new Date().toISOString()});flash(error?'⚠️ '+error.message:'✅ נשמר');if(!error)window.boShow('pro2');};
   const uc=m.querySelector('#pro2usersc');

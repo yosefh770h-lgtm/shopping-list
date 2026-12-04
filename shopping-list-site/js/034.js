@@ -166,19 +166,18 @@ try{[{e:'👶',n:'ברית',items:'לחמניות\nביצים\nדגים\nסלט�
   if(!READY165_DEFAULT.some(r=>r.n===x.n))READY165_DEFAULT.push(x);if(!READY165.some(r=>r.n===x.n)&&READY165.length===READY165_DEFAULT.length-1)READY165.push(x);});}catch(e){}
 
 /* ---------- 6. 🛍️ מצב קנייה: לפי סדר המחלקות, כפתורים גדולים, המסך לא נכבה ---------- */
-const AISLE26=['ירקות','פירות','לחמים','מוצרי חלב','בשר ועוף','דגים','שימורים','רטבים וממרחים','מאפים וחטיפים','שתייה','מוצרי ניקיון','היגיינה','אחר'];
 let wake26=null;
 async function wakeOn26(){try{if('wakeLock' in navigator){wake26=await navigator.wakeLock.request('screen');}}catch(e){wake26=null;}}
-/* מוצר שנשמר פעם כ"אחר" (לפני תיקון הקטגוריות) — מחשבים שוב */
-const cat26=i=>i.c&&i.c!=='אחר'?i.c:resolveCat(i.n);const aIdx26=i=>{const k=AISLE26.indexOf(cat26(i));return k<0?99:k;};
+/* אותן קטגוריות ובאותו סדר כמו בתצוגת הקטגוריות ברשימה (CATS — כולל הסדר והקטגוריות שהמנהל קבע), כדי שמצב קנייה לא ייראה אחרת מהרשימה */
+const cat26=i=>CATS.includes(i.c)?i.c:'אחר';const aIdx26=i=>CATS.indexOf(cat26(i));
 /* תמונה כמו ברשימה: התמונה שצילמתם למוצר, או התמונה של המוצר המדויק שנבחר להשוואת מחירים */
 const img26=i=>{const a=typeof safeImg==='function'?safeImg(i.img):'';if(a)return a;return i.bc&&i.bq===i.n&&typeof safeImg==='function'?safeImg(i.bimg):'';};
 function drawShop26(){const box=$26('#shop26');if(!box||box.hidden)return;const l=curList();
   const its=l.items.slice().sort((a,b)=>(a.done-b.done)||aIdx26(a)-aIdx26(b));
   const open=its.filter(i=>!i.done),done=its.filter(i=>i.done);let h='',last='';
-  open.forEach(i=>{const c=AISLE26.includes(cat26(i))?cat26(i):'אחר';if(c!==last){h+='<h3>'+esc(CATE[c]||'🛒')+' '+esc(c)+'</h3>';last=c;}h+=row(i);});
+  open.forEach(i=>{const c=cat26(i);if(c!==last){h+='<h3>'+esc(CATE[c]||'🛒')+' '+esc(c)+'</h3>';last=c;}h+=row(i);});
   if(done.length)h+=done.map(row).join('');
-  function row(i){const im=img26(i);return '<button class="srow'+(i.done?' done':'')+'" data-s26="'+esc(i.id)+'" aria-pressed="'+(i.done?'true':'false')+'"><span class="ck">'+(i.done?'✓':'')+'</span>'+(im?'<span class="sim26" data-s26img="'+esc(i.id)+'" title="'+T('הגדלת התמונה','View photo')+'"><img src="'+esc(im)+'" alt="" loading="lazy" referrerpolicy="no-referrer" data-gone="parent"></span>':'<span>'+esc(i.e||'')+'</span>')+'<span class="nmw"><span class="nm">'+esc(i.n)+'</span>'+(i.note&&!state.shopNoNotes?'<small class="snote">📝 '+esc(i.note)+'</small>':'')+'</span>'+(i.q?'<span class="q">×'+esc(i.q)+'</span>':'')+'</button>';}
+  function row(i){const im=img26(i);return '<button class="srow'+(i.done?' done':'')+'" data-s26="'+esc(i.id)+'" aria-pressed="'+(i.done?'true':'false')+'"><span class="ck">'+(i.done?'✓':'')+'</span>'+(im?'<span class="sim26" data-s26img="'+esc(i.id)+'" title="'+T('הגדלת התמונה','View photo')+'"><img src="'+esc(im)+'" alt="" loading="lazy" referrerpolicy="no-referrer" data-gone="parent"></span>':'<span>'+esc(i.e||'')+'</span>')+'<span class="nmw"><span class="nm">'+esc(i.n)+'</span>'+(i.note&&!state.shopNoNotes?'<small class="snote">📝 '+esc(i.note)+'</small>':'')+byTags15(i)+'</span>'+(i.q?'<span class="q">×'+esc(i.q)+'</span>':'')+'</button>';}
   /* הערות למוצרים (למשל "רק של חברה מסוימת") — שורה שנייה מתחת לשם; כפתור 📝 בכותרת מסתיר / מציג */
   const hasN=l.items.some(i=>i.note&&!i.done),nb=box.querySelector('[data-s26n]');
   if(nb){nb.hidden=!hasN;nb.setAttribute('aria-pressed',state.shopNoNotes?'false':'true');nb.classList.toggle('off',!!state.shopNoNotes);}
@@ -302,6 +301,77 @@ function scanOk20(code,name){const w=document.querySelector('#scanOverlay .scanw
   '.scanwrap .scanok20{position:absolute;top:14px;left:50%;transform:translate(-50%,-8px);max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#3ddc97;color:#0b3d2e;font-weight:700;font-size:16px;padding:10px 22px;border-radius:999px;opacity:0;transition:opacity .15s,transform .15s;pointer-events:none;z-index:3}'+
   '.scanwrap .scanok20.on{opacity:1;transform:translate(-50%,0)}'+
   '.scanwrap.ok20 .scanframe{border-color:#3ddc97}';document.head.appendChild(st);})();
+
+/* בבק אופיס: 📣 הסל הזול — איזה מוצרים בסל (site_config "sal", החישוב ב-js/sal-pick.js) */
+window.boReady(()=>{
+try{const nav=document.querySelector('#boNav');if(nav&&!nav.querySelector('[data-s="sal"]')){const after=nav.querySelector('[data-s="prices"]');const b=document.createElement('button');b.dataset.s='sal';b.textContent='📣 הסל הזול';if(after)after.after(b);else nav.appendChild(b);}
+  window.boView&&window.boView('sal',async function(){const m=document.querySelector('#boMain'),SP=window.SalPick;
+    const {data}=await sb.from('site_config').select('value').eq('key','sal').maybeSingle();const v=(data&&data.value)||{};
+    let items=SP.clean(v.items);if(items.length<SP.MIN)items=SP.DEFAULT.slice();let md=v.mode==='daily'||v.mode==='auto'?v.mode:'fixed',cnt=Math.max(SP.MIN,parseInt(v.count,10)||12);const counts={};
+    /* 📊 מי השתמש בדף, מי הוריד, שיתף והדפיס (admin_sal_stats) */
+    let stH='<p class="muted">⏳ טוען...</p>',stDays=30,stStaff=false;
+    const ACT={view:'👀 עשו השוואה',share:'📤 שיתפו (תפריט השיתוף של הטלפון)',wa:'💬 שלחו בוואטסאפ (דרך הקישור)',app:'📱 שיתפו מהאפליקציה',post:'⬇️ הורידו תמונה לקבוצה',status:'⬇️ הורידו תמונה לסטטוס',print:'🖨️ הדפיסו',arrive:'🔗 נכנסו מתמונה או QR ששותפו'};
+    const who=r=>r.guest?'👤 אורח':esc(r.name||'משתמש')+(r.staff?' <small class="muted">(צוות)</small>':'');
+    const when=t=>new Date(t).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});
+    async function loadStats(){const {data:d,error}=await sb.rpc('admin_sal_stats',{p_days:stDays,p_staff:stStaff});
+      if(error||!d){stH='<p class="muted">⚠️ '+esc((error&&error.message)||'אין נתונים')+(error&&/admin_sal_stats/.test(error.message)?' — צריך להריץ שוב את supabase/schema.sql':'')+'</p>';}
+      else{const a=d.actions||{};
+        stH='<p>'+d.people+' אנשים השתמשו ('+d.users+' רשומים, '+d.guests+' אורחים)'+(d.custom?' · '+d.custom+' השוואות עם סל שבחרו לעצמם':'')+'</p>'+
+          '<div class="tw" tabindex="0" role="region" aria-label="פעולות"><table><thead><tr><th>מה עשו</th><th>פעמים</th><th>אנשים</th></tr></thead><tbody>'+
+          Object.keys(ACT).map(k=>'<tr><td>'+ACT[k]+'</td><td>'+((a[k]&&a[k].n)||0)+'</td><td>'+((a[k]&&a[k].people)||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+          '<p class="muted">לאן בדיוק שיתפו (וואטסאפ, ג׳ימייל וכו׳) הטלפון לא מגלה לאתר — רואים "שיתפו", ו"וואטסאפ" רק כשנפתח דרך הקישור שלנו.</p>'+
+          (d.sharers.length?'<h3>מי שיתף, הוריד או הדפיס הכי הרבה</h3><ul>'+d.sharers.map(r=>'<li>'+who(r)+' — '+r.n+' פעמים <small class="muted">(אחרון: '+when(r.last)+')</small></li>').join('')+'</ul>':'')+
+          (d.cities.length?'<h3>ערים</h3><p>'+d.cities.map(c=>esc(c.city)+' '+c.n+(c.out?' (📤 '+c.out+')':'')).join(' · ')+'</p>':'')+
+          '<h3>אחרונים</h3><div class="tw" tabindex="0" role="region" aria-label="פעולות אחרונות"><table><thead><tr><th>מתי</th><th>מי</th><th>מה</th><th>עיר</th></tr></thead><tbody>'+
+          (d.recent.map(r=>'<tr><td>'+when(r.at)+'</td><td>'+who(r)+'</td><td>'+(ACT[r.action]||esc(r.action))+(r.custom?' <small class="muted">(סל שלו)</small>':'')+'</td><td>'+esc(r.city)+'</td></tr>').join('')||'<tr><td colspan="4" class="muted">עוד אין</td></tr>')+'</tbody></table></div>';}
+      const el=$26('#salStats');if(el)el.innerHTML=statsCard();}
+    const statsCard=()=>'<h2>📊 מי השתמש</h2><div class="row"><label>תקופה: <select id="salDays" style="width:auto">'+[7,30,90,365].map(n=>'<option value="'+n+'"'+(n===stDays?' selected':'')+'>'+n+' ימים</option>').join('')+'</select></label> <label><input type="checkbox" id="salStf" style="width:auto"'+(stStaff?' checked':'')+'> כולל הצוות</label></div>'+stH;
+    /* 🤖 "האתר בוחר": מה ייצא היום (אותו חישוב כמו בדף) */
+    async function autoPrev(){const el=$26('#salAuto');if(!el)return;
+      try{const {data}=await sb.rpc('sal_top_searches');const terms=(data||[]).map(x=>x.q);
+        const t=await SP.auto({terms,count:cnt,search:q=>fetch(PRICE_API+'/products?'+new URLSearchParams({q,limit:'6'})).then(r=>r.ok?r.json():[])});
+        const e2=$26('#salAuto');if(!e2)return;
+        e2.innerHTML=t.length>=SP.MIN?'היום האתר בחר '+t.length+' מוצרים (מ-'+terms.length+' מילות חיפוש נפוצות): '+esc(t.map(i=>i[0]).join(' · '))
+          :'⚠️ עוד אין מספיק חיפושים השבוע ('+terms.length+' מילים שלפחות 2 אנשים חיפשו) — בינתיים הדף מראה את הרשימה שלמטה.';}catch(err){el.textContent='⚠️ '+(err.message||err)+' — אם כתוב שהפונקציה לא קיימת, צריך להריץ שוב את supabase/schema.sql';}}
+    const today=()=>{if(md==='auto')return '<p class="muted" id="salAuto">⏳ האתר בוחר...</p>';const t=SP.pick({items,mode:md,count:cnt});return '<p class="muted">'+(md==='daily'?'היום ('+esc(SP.today())+') בסל '+t.length+' מוצרים: ':'בסל '+t.length+' מוצרים: ')+esc(t.map(i=>i[0]).join(' · '))+'</p>';};
+    const draw=()=>{m.innerHTML='<div class="card"><h2>📣 הסל הזול בעיר</h2><p class="muted">המוצרים שבודקים בדף "הסל הזול" (<a href="/sal-zol-hashavua.html" target="_blank" rel="noopener">לדף</a>). משווים רק חנויות שיש בהן את <b>כל</b> המוצרים, אז אפשר להוסיף רק מוצר שנמכר ב-1,000 סניפים לפחות (אותו מוצר בדיוק, לפי ברקוד). מוצר שנמכר בפחות — ברוב החנויות יש מוצר אחר במקומו, והחיפוש כותב את זה. שם החברה נכנס לשם המוצר, ואפשר לתקן את השם בטבלה. משתמשים יכולים לשנות לעצמם את הסל — זה לא משנה את ההגדרה כאן.</p>'+
+      '<div class="row"><label><input type="radio" style="width:auto;margin-inline-end:6px" name="salMd" value="fixed"'+(md==='fixed'?' checked':'')+'> אותם מוצרים כל יום (כל הרשימה)</label></div>'+
+      '<div class="row"><label><input type="radio" style="width:auto;margin-inline-end:6px" name="salMd" value="daily"'+(md==='daily'?' checked':'')+'> כל יום מבחר אחר מתוך הרשימה</label></div>'+
+      '<div class="row"><label><input type="radio" style="width:auto;margin-inline-end:6px" name="salMd" value="auto"'+(md==='auto'?' checked':'')+'> 🤖 האתר בוחר לבד: המוצרים שהכי מחפשים השבוע (כשאין מספיק חיפושים — הרשימה שלמטה)</label></div>'+
+      '<div class="row"'+(md==='fixed'?' hidden':'')+'><label>כמה מוצרים בכל יום: <input id="salCnt" type="number" min="'+SP.MIN+'" max="'+SP.MAX+'" value="'+cnt+'" style="width:80px"></label></div>'+
+      today()+'</div>'+
+      '<div class="card"><h2>🧺 הרשימה ('+items.length+')</h2><div class="tw" tabindex="0" role="region" aria-label="המוצרים בסל"><table><thead><tr><th>מוצר</th><th>ברקוד</th><th></th></tr></thead><tbody>'+
+      items.map((i,n)=>'<tr><td><input data-nm="'+n+'" value="'+esc(i[0])+'" maxlength="60" aria-label="שם המוצר"></td><td dir="ltr">'+esc(i[1])+(counts[i[1]]?' <small class="muted">('+counts[i[1]]+' סניפים)</small>':'')+'</td><td><button class="btn sec" data-rm="'+n+'">🗑️</button></td></tr>').join('')+'</tbody></table></div>'+
+      '<div class="row"><input id="salQ" type="search" placeholder="להוסיף מוצר: שם או ברקוד" maxlength="60" autocomplete="off"></div><div id="salRes"></div>'+
+      '<div class="row"><button class="btn" id="salSave">💾 שמירה</button> <button class="btn sec" id="salDef">↩️ חזרה ל-12 המוצרים המקוריים</button></div></div>'+
+      '<div class="card"><h2>🕎 הסל לחג</h2><p class="muted" id="salHoli">'+(SP.holiday()?'⏳ בודק...':'שבועיים לפני כל חג (וגם בחג עצמו) יופיע בדף לבד עוד כפתור: הסל לחג. עכשיו אין חג קרוב.')+'</p></div>'+
+      '<div class="card" id="salStats">'+statsCard()+'</div>';if(md==='auto')autoPrev();holiPrev();};
+    /* 🕎 הסל לחג — אותו חישוב כמו בדף (SP.holidayBasket), כפתור נוסף בדף ליד הסל הרגיל */
+    async function holiPrev(){if(!SP.holiday())return;
+      const h=await SP.holidayBasket({base:SP.DEFAULT,search:q=>fetch(PRICE_API+'/products?'+new URLSearchParams({q,limit:'6'})).then(r=>r.ok?r.json():[])}).catch(()=>null);
+      const el=$26('#salHoli');if(!el)return;
+      el.innerHTML=h?'עכשיו יש בדף גם כפתור "'+esc(h.icon+' הסל ל'+h.name)+'", חוץ מהסל הרגיל, עם '+h.items.length+' מוצרים: '+esc(h.items.map(i=>i[0]).join(' · '))+'. מוצרים לחג שלא נמכרים כמעט בכל החנויות (כמו נרות) לא נכנסים, כדי שיהיה אפשר להשוות.'
+        :'⚠️ לא נמצאו עכשיו מוצרים לחג שנמכרים כמעט בכל החנויות — אז אין כפתור של סל לחג.';}
+    draw();loadStats();
+    m.oninput=e=>{const t=e.target;if(t.dataset.nm!=null){items[+t.dataset.nm][0]=t.value.slice(0,60);return;}
+      if(t.id==='salCnt'){cnt=Math.max(SP.MIN,Math.min(SP.MAX,parseInt(t.value,10)||12));return;}
+      if(t.id==='salQ'){clearTimeout(m._t);const q=t.value.trim();if(q.length<2){$26('#salRes').innerHTML='';return;}
+        m._t=setTimeout(async()=>{try{const r=await fetch(PRICE_API+'/products?'+new URLSearchParams({q,limit:'8'}));const d=r.ok?await r.json():[];
+          d.forEach(p=>counts[p.code]=p.stores);
+          $26('#salRes').innerHTML=d.length?d.map(p=>'<div class="row"><button class="chip" data-addp="'+esc(p.code)+'" data-n="'+esc(SP.label(p))+'"'+(items.some(i=>i[1]===p.code)||!SP.ok(p)?' disabled':'')+'>➕ '+esc(SP.label(p))+'</button> <small class="muted">'+esc(SP.badge(p))+'</small></div>').join(''):'<p class="muted">לא נמצא</p>';}catch(err){$26('#salRes').innerHTML='<p class="muted">שרת המחירים לא ענה</p>';}},300);}};
+    m.onchange=e=>{if(e.target.name==='salMd'){md=e.target.value;draw();}
+      if(e.target.id==='salCnt'&&md==='auto')draw();
+      if(e.target.id==='salDays'||e.target.id==='salStf'){stDays=+$26('#salDays').value||30;stStaff=$26('#salStf').checked;stH='<p class="muted">⏳ טוען...</p>';$26('#salStats').innerHTML=statsCard();loadStats();}};
+    m.onclick=async e=>{const t=e.target;
+      if(t.closest('[data-rm]')){items.splice(+t.closest('[data-rm]').dataset.rm,1);draw();return;}
+      if(t.closest('[data-addp]')){const b=t.closest('[data-addp]');if(items.length>=200)return;items.push([b.dataset.n.slice(0,60),b.dataset.addp]);draw();$26('#salQ').focus();return;}
+      if(t.id==='salDef'){items=SP.DEFAULT.slice();md='fixed';draw();flash('לוחצים "שמירה" כדי שזה ייכנס לתוקף');return;}
+      if(t.id==='salSave'){if(items.length<SP.MIN){flash('⚠️ צריך לפחות '+SP.MIN+' מוצרים');return;}
+        const {error}=await sb.from('site_config').upsert({key:'sal',value:{items,mode:md,count:cnt},updated_at:new Date().toISOString()});
+        flash(error?'⚠️ '+error.message:'✔️ נשמר — הדף "הסל הזול" מתעדכן אצל כולם');}};
+  });
+}catch(e){console.warn('bo sal',e);}
+});
 
 /* בבק אופיס (מנהלים): 💌 מי נרשם דרך מי */
 /* מוסיף לבק אופיס — רץ כשהבק אופיס נטען (js/lazy.js) */

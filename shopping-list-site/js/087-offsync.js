@@ -47,7 +47,7 @@ const noImg=l=>Object.assign({},l,{items:(l.items||[]).map(i=>{if(!i||!i.img)ret
 /* opt.only = רק הרשימות האלה (שינוי בזמן חיבור חי: שולחים רק את מה שהשתנה, ובלי היסטוריה) */
 async function pack(qr,opt){seenAdd();opt=opt||{};const ls0=opt.only?state.lists.filter(l=>opt.only.includes(l.id)):state.lists;
   const o={v:1,dev:devId(),name:myName(),at:Date.now(),off:OFF_APP?1:0,net:netNow(),
-    lists:qr?ls0.map(slim):opt.bt?ls0.map(noImg):ls0,tomb:state.tomb,pantry:state.pantry,customPantry:state.customPantry,plans:state.plans,history:qr||opt.only?[]:(state.history||[]).slice(0,opt.bt?10:30)};/* ב-QR בלי היסטוריה — פחות קודים לסרוק */
+    lists:qr?ls0.map(slim):opt.bt?ls0.map(noImg):ls0,tomb:state.tomb,pantry:state.pantry,customPantry:state.customPantry,plans:state.plans,planMeta:state.planMeta,history:qr||opt.only?[]:(state.history||[]).slice(0,opt.bt?10:30)};/* ב-QR בלי היסטוריה — פחות קודים לסרוק */
   const ai=appInfo();o.kind=OFF_APP?'off':/YamShoppingApp\//.test(navigator.userAgent||'')?'app':'site';o.model=String(ai.model||uaDev()).slice(0,40);
   if(OFF_APP){o.ver=String(ai.ver||(navigator.userAgent.match(/YamShoppingOffline\/([0-9.]+)/)||[])[1]||'');o.android=String(ai.android||'');
     if(diagOk()==='1'){const d=jget(LS_DIAG,[]);if(Array.isArray(d)&&d.length)o.diag=d.slice(-20);}}
@@ -88,7 +88,7 @@ async function merge(code,via,peer){
   if(o.dev&&o.dev===devId()){flash(T('🙂 זה הקוד של הטלפון הזה עצמו — סורקים את הקוד בטלפון השני','🙂 That is this phone\'s own code'));return null;}
   /* רק נתוני רשימה עוברים (לא "האזור האישי", לא הגדרות, לא שיחות), ודרך אותו ניקוי של הענן */
   const remote={lists:o.lists.slice(0,60),tomb:o.tomb,pantry:obj(o.pantry),customPantry:arr(o.customPantry).filter(s=>typeof s==='string'&&s.length<=60).slice(0,500),
-    plans:obj(o.plans),history:arr(o.history).filter(h=>h&&typeof h==='object').slice(0,30)};
+    plans:obj(o.plans),planMeta:obj(o.planMeta),history:arr(o.history).filter(h=>h&&typeof h==='object').slice(0,30)};
   if(!(via==='bt'&&bt.hiClock))learnClock(o,via);
   seenAdd();dropGone(remote);
   align(remote);keepImg(remote);
@@ -232,7 +232,7 @@ async function got(code,via,peer){const r=await merge(code,via,peer);if(!r)retur
 const LS_BT='yam_off_bt';
 let bt={live:false,name:'',addr:'',code:'',role:'',st:'',retry:0,rt:0,sig:'',sendT:0,n:0,pend:null,tries:0,ack:false,hiClock:false};
 const btPeer=()=>{const p=obj(jget(LS_BT,null));return p.code&&p.role?p:null;};
-const sig=()=>hsh(JSON.stringify([state.lists,state.tomb,state.pantry,state.customPantry,state.plans]));
+const sig=()=>hsh(JSON.stringify([state.lists,state.tomb,state.pantry,state.customPantry,state.plans,state.planMeta]));
 const btSend=o=>{if(wb.dev)return wbSend(JSON.stringify(o));try{const a=nat();return !!(a&&a.btSend(JSON.stringify(o)));}catch(e){return false;}};
 /* בחיבור — הכל (בלי תמונות); אחר כך כל שמירה שולחת רק את הרשימות שהשתנו מאז (ומה שנמחק), כדי שההודעה קטנה ומגיעה מיד */
 const hsh=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return s.length+':'+h;};
@@ -488,7 +488,7 @@ document.addEventListener('change',e=>{const fi=e.target&&e.target.closest&&e.ta
 
 /* 📴 מסך הפתיחה באפליקציה האופליין: אותו מסך כניסה של האתר (לוגו ועיצוב), אבל רק "מה השם שלך?" ונכנסים.
    אין חשבון ואין סיסמה — השם נשמר רק בטלפון, ומוצג לטלפון השני בסנכרון ("מחובר ל..."). הוא לא נשלח אלינו */
-function offWelcome(){const lc=$o('#login .lcard');if(!lc)return;$o('#login').classList.add('offw');const le=$o('#loginErr');if(le)le.textContent='';
+function offWelcome(){const lc=$o('#login .lcard');if(!lc)return;$o('#login').classList.add('offw');$o('#login').classList.remove('haserr');const le=$o('#loginErr');if(le)le.textContent='';
   if(!$o('#offName')){const h=lc.querySelector('h1'),p=lc.querySelector('p');
     if(h)h.textContent=T('רשימת קניות אופליין','Offline shopping list');
     if(p)p.textContent=T('רשימת קניות לכל הבית — בלי אינטרנט בכלל. מסנכרנים עם המשפחה בבלוטות\', בקוד QR או בקוד שיתוף.','A shopping list with no internet at all. Sync with family by Bluetooth, QR or a share code.');

@@ -37,7 +37,7 @@ const STUB = `window.__stub=function(D){const mk=k=>{const c=new Proxy(function(
   auth:{getSession:()=>Promise.resolve({data:{session:null}}),onAuthStateChange(){return{data:{subscription:{unsubscribe(){}}}};},signOut:()=>Promise.resolve({})},storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})}};};`;
 
 async function newPage(opts = {}) {
-  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, locale: 'he-IL', permissions: opts.camera ? ['camera'] : [], userAgent: opts.userAgent });
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, deviceScaleFactor: opts.scale || 1, locale: 'he-IL', permissions: opts.camera ? ['camera'] : [], userAgent: opts.userAgent });
   await ctx.route(/supabase\.(co|js)/, (r) => r.abort());
   await ctx.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
   if (!opts.priceApi) await ctx.route(/\/api\/prices\//, (r) => r.abort());
@@ -80,6 +80,14 @@ await test('סידורים דרך יאמי + מלל ארוך לא בורח מה�
   const r = await page.evaluate(() => ({ e: state.errands.map((e) => e.t + (e.done ? '✓' : '')), sw: document.querySelector('#botMsgs').scrollWidth, cw: document.querySelector('#botMsgs').clientWidth }));
   assert(r.e.includes('לעבור אצל התופרת✓') && r.e.includes('לשלוח אישור מחלה'), 'סידורים: ' + r.e.join(','));
   assert(r.sw <= r.cw + 1, 'הצ\'אט רחב מהמסך: ' + r.sw + '>' + r.cw);
+  // ✏️ עריכת תזכורת: הטקסט, המקום והתאריך
+  await page.evaluate(() => { document.querySelector('#botSheet').classList.remove('open'); openErrands(false); });
+  const id = await page.evaluate(() => state.errands.find((e) => e.t === 'לשלוח אישור מחלה').id);
+  await page.click('[data-eedit="' + id + '"]'); await page.waitForSelector('#er17et');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/עריכת-תזכורת.png' });
+  await page.fill('#er17et', 'לשלוח אישור מחלה לגן'); await page.fill('#er17ep', 'הגן של יוסי'); await page.press('#er17et', 'Enter');
+  const ed = await page.evaluate((id) => { const e = state.errands.find((x) => x.id === id); return e.t + '|' + e.place; }, id);
+  assert(ed === 'לשלוח אישור מחלה לגן|הגן של יוסי' && !(await page.locator('.er17edit').count()), 'עריכת תזכורת: ' + ed);
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -514,7 +522,7 @@ await test('⌨️ הקלדה חכמה: אות אחת פותחת הצעות (מ�
   await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
   const c = await page.evaluate(() => ({ v: document.querySelector('#inCatSearch').value, list: document.querySelector('#catList').textContent }));
   assert(c.v.startsWith('עגבני'), 'נבחר: ' + c.v);
-  assert(c.list.includes('עגבניות') && !c.list.includes('חלב סויה'), 'רשימת המוצרים לא הסתננה');
+  assert(c.list.includes(c.v) && !c.list.includes('חלב סויה'), 'רשימת המוצרים לא הסתננה'); // "עגבניה" או "עגבניות" — שתיהן במאגר
   // אות באמצע מילה: "שרי" מוצא "עגבניות שרי" (מילה שנייה)
   await page.fill('#inCatSearch', ''); await page.keyboard.type('שרי');
   await page.waitForSelector('#smartAc:not([hidden]) li');
@@ -586,9 +594,10 @@ await test('🆕 v26: כמה חסכתי, הסל השבועי, התראת מחי�
   await page.click('[data-shop26]');
   assert(await page.evaluate(() => !document.querySelector('#shop26').hidden), 'מצב קנייה לא נפתח');
   const order = await page.$$eval('#shop26 h3', (h) => h.map((x) => x.textContent));
-  assert(order.findIndex((x) => x.includes('לחמים')) < order.findIndex((x) => x.includes('מוצרי חלב')), 'סדר המחלקות: ' + order.join('|'));
-  await page.click('#shop26 [data-s26]');
-  assert(await page.evaluate(() => curList().items.some((i) => i.done)), 'לחיצה לא סימנה');
+  // אותו סדר קטגוריות כמו בתצוגת הקטגוריות ברשימה (CATS) — מוצרי חלב לפני לחמים
+  assert(await page.evaluate((o) => o.findIndex((x) => x.includes('מוצרי חלב')) < o.findIndex((x) => x.includes('לחמים')) && CATS.indexOf('מוצרי חלב') < CATS.indexOf('לחמים'), order), 'סדר המחלקות: ' + order.join('|'));
+  await page.locator('#shop26 [data-s26]', { hasText: 'לחם' }).click();
+  assert(await page.evaluate(() => curList().items.some((i) => i.done && i.n === 'לחם')), 'לחיצה לא סימנה');
   await page.click('[data-s26x]');
   // 1. כמה חסכתי — השוואה ואז סיום קנייה בחנות הזולה
   await page.evaluate(async () => { await basketCompare(); state.history.unshift({ ts: Date.now() + 1000, listName: 'סופר', store: 'רמי לוי', items: [{ n: 'חלב' }] }); openSavings26(); });
@@ -764,6 +773,13 @@ await test('📢 פרסום עדכון: הודעה קצרה / מה חדש מהב
   // קישור אחר בכל שיתוף, והעתקה שואלת איפה מדביקים
   await page.click('#btnShareSite'); await page.waitForTimeout(300); await page.click('#shpop18 [data-net="copy"]');
   assert(await page.evaluate(() => !!document.querySelector('#shpop18 [data-place="other"]')), 'העתקה לא שואלת איפה');
+  // ✏️ "אחר": לא משתפים עד שכותבים לאן; ובכל דרך שיתוף (גם Gmail) שואלים לאן
+  await page.click('#btnShareSite'); await page.waitForTimeout(300); await page.click('#shpop18 [data-net="gm"]');
+  const ot = await page.evaluate(() => { window.__rpc = []; let opened = 0; const op = window.open; window.open = () => { opened++; return {}; };
+    document.querySelector('#shpop18 [data-place="other"]').click(); const blocked = { opened, rpc: window.__rpc.length, need: document.querySelector('#shPlace44').classList.contains('need44') };
+    document.querySelector('#shPlace44').value = 'פורום הורים'; document.querySelector('#shpop18 [data-place="other"]').click(); window.open = op;
+    return { blocked, opened, rpc: (window.__rpc.find((x) => x[0] === 'share_link_create') || [])[1] }; });
+  assert(ot.blocked.opened === 0 && ot.blocked.rpc === 0 && ot.blocked.need && ot.opened === 1 && ot.rpc && ot.rpc.p_channel === 'gm' && ot.rpc.p_place === 'other: פורום הורים', '"אחר" בשיתוף: ' + JSON.stringify(ot));
   await page.evaluate(() => { if (typeof closeShare18 === 'function') closeShare18(); });
   // בבק אופיס: מי שיתף, איפה, כמה נכנסו ומי הצטרף
   await page.evaluate(() => { sb = __stub({ 'rpc:admin_share_links': [{ token: 'abcdefghij', at: new Date().toISOString(), channel: 'wa', place: 'status', sharer: 'u1', name: 'משה', email: 'm@x.com', visits: 7, joins: [{ name: 'דוד', email: 'd@x.com', new: true, at: new Date().toISOString() }] },
@@ -885,6 +901,47 @@ await test('🧭 עדכון שנכשל: כפתור הורדה בדפדפן (גם
   assert(t.rows === 2 && /× 3 ניסיונות/.test(t.txt), 'שורות כפולות לא אוחדו: ' + t.rows + ' ' + t.txt.slice(0, 300));
   if (process.env.SHOTS) { await page.locator('#upf61').screenshot({ path: process.env.SHOTS + '/3-בק-אופיס-שורות-מאוחדות.png' });
  }
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('📦 2.3: קובץ העדכון נשמר באפליקציה — להתקין/לשתף/לשמור בהורדות/למחוק, ובחירה "רק להוריד"', async () => {
+  const APP = 'Mozilla/5.0 (Linux; Android 14; SM-S901B Build/AP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.3';
+  const { ctx, page, errors } = await newPage({ userAgent: APP, scale: process.env.SHOTS ? 2 : 1, init: () => {
+    window.__calls = []; window.__file = '';
+    window.YamApp = { appInfo: () => '{"selfUpdate":true,"ver":"2.3","model":"SM-S901B","savedUpd":true,"installWays":["auto","system"]}',
+      installUpdate() { __calls.push('auto'); }, installUpdateWith(w) { __calls.push(w); }, savedUpdate: () => __file,
+      savedUpdateDo(w) { __calls.push('do:' + w); if (w === 'delete') { __file = ''; yamNat66('update', 'deleted', 100, ''); } } }; } });
+  const shot = async (n) => { if (process.env.SHOTS) { await page.evaluate(() => document.querySelector('#flash').classList.remove('show')); await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOTS + '/' + n + '.png' }); } };
+  // לא היה קובץ — אין תיבה; בהגדרה "רק להוריד" הכפתור מוריד בלי להתקין
+  await page.evaluate(() => openNatUpd66());
+  assert(await page.locator('.saved66').isHidden(), 'אין קובץ — לא צריך תיבה');
+  await page.evaluate(() => document.querySelector('.mode66').scrollIntoView({ block: 'center' }));
+  await shot('1-חלון-העדכון-עם-הבחירה');
+  await page.locator('input[name="updMode66"][value="keep"]').check();
+  assert(/להוריד את הקובץ/.test(await page.locator('#nuGo66').innerText()), 'הכפתור לא השתנה ל"להוריד את הקובץ"');
+  await page.locator('#nuGo66').click();
+  assert((await page.evaluate(() => __calls)).includes('keep'), 'לא ביקש רק להוריד');
+  // הקובץ ירד ונשמר
+  await page.evaluate(() => { __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); yamNat66('update', 'saved', 100, '2.3'); });
+  assert(await page.locator('.saved66').isVisible(), 'הקובץ השמור לא מוצג');
+  await page.evaluate(() => document.querySelector('.saved66').scrollIntoView({ block: 'center' }));
+  await shot('2-הקובץ-ירד-ונשמר');
+  for (const w of ['install', 'share', 'downloads']) await page.locator('[data-sv66="' + w + '"]').click();
+  // טלפון עם סינון: ההתקנה נכשלה, הקובץ נשאר
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); prefs.updMode66 = 'install'; openNatUpd66(); yamNat66('update', 'install', 100, '2.3'); yamNat66('update', 'error', 0, 'install_2: INSTALL_FAILED_USER_RESTRICTED'); });
+  assert(await page.locator('.saved66').isVisible() && await page.locator('#nuAlt66').isHidden(), 'אחרי כישלון — הקובץ השמור לא מוצג (או שמופיע שוב "להוריד בדפדפן")');
+  await page.evaluate(() => document.querySelector('#nuSt66').scrollIntoView({ block: 'start' }));
+  await shot('3-הטלפון-לא-התקין-הקובץ-שמור');
+  // ⚙️ ← עדכוני האפליקציה
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); });
+  assert(await page.locator('.saved66').isVisible(), 'בהגדרות — הקובץ השמור לא מוצג');
+  await shot('4-הגדרות-עדכוני-האפליקציה');
+  await page.locator('[data-sv66="delete"]').click(); await page.locator('[data-sv66="delete"]').click();
+  assert(await page.locator('.saved66').isHidden(), 'אחרי מחיקה — התיבה נשארה');
+  if (process.env.SHOTS) { await page.evaluate(() => { document.body.classList.add('dark'); __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); }); await shot('5-מצב-כהה'); }
+  const calls = await page.evaluate(() => __calls);
+  assert(['do:install', 'do:share', 'do:downloads', 'do:delete'].every((c) => calls.includes(c)), 'פעולות חסרות: ' + calls);
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -1093,6 +1150,29 @@ await test('📢 פרסומות: מי רואה (כולם / רק מנהלים / �
   await ctx.close();
 });
 
+await test('💬 יאמי כמו הצ\'אט עם האתר: סרגל להודעה — אימוג\'י, תגובה להודעה (ציטוט שמגיע גם לבינה המלאכותית) והעתקה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { state.bot = []; openBot(); botSay('לשבת כדאי חלות ויין. להוסיף?'); });
+  const row = page.locator('#botMsgs .r43.them', { hasText: 'לשבת כדאי' });
+  await row.locator('.bub').hover();
+  const tools = await row.locator('.tool43 button').evaluateAll((bs) => bs.map((b) => b.dataset.c43));
+  assert(tools.includes('pick') && tools.includes('reply') && tools.includes('copy'), 'אין סרגל: ' + tools.join(','));
+  await row.locator('[data-c43="pick"][data-em="👍"]').click();
+  await row.locator('.bub').hover(); await row.locator('[data-c43="reply"]').click();
+  const bar = await page.evaluate(() => document.querySelector('#botBar96').textContent);
+  assert(bar.includes('יאמי') && bar.includes('לשבת כדאי'), 'אין פס "תגובה ל": ' + bar);
+  const r = await page.evaluate(async () => {
+    let sent = null; sb = window.__stub({}); authUser = { id: 'tester', email: 't@example.com' }; aiOff = false;
+    sb.functions.invoke = (n, o) => { sent = o.body.messages; return Promise.resolve({ data: { reply: 'בסדר' }, error: null }); };
+    sendToBot('רק חלות'); await new Promise((ok) => setTimeout(ok, 700));
+    const me = state.bot.find((m) => m.who === 'me'), y = state.bot.find((m) => m.txt.includes('לשבת כדאי'));
+    return { re: y.re, rt: me && me.rt === y.ts, q: (document.querySelector('#botMsgs .r43.me .q43') || {}).textContent || '', bar: document.querySelector('#botBar96').textContent, sent: JSON.stringify(sent) };
+  });
+  assert(r.re === '👍' && r.rt && r.q.includes('לשבת כדאי') && !r.bar, 'תגובה / אימוג\'י: ' + JSON.stringify(r));
+  assert(r.sent.includes('בתגובה להודעה') && r.sent.includes('רק חלות'), 'הציטוט לא הגיע לבינה המלאכותית: ' + r.sent);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
 await test('קישורים ביאמי: כתובת ארוכה הופכת לקישור עם שם בעברית ("עיתים לבינה"), ובלי הזרקת קוד', async () => {
   const { ctx, page, errors } = await newPage();
   const r = await page.evaluate(() => {
@@ -1293,9 +1373,9 @@ await test('💬 צ׳אט עם האתר: תגובה להודעה מסוימת, �
   ];
   await page.evaluate((M) => { sb = __stub({ support_messages: M }); authUser = { id: 'me', email: 'x@y.z' }; openChat(); }, M);
   await page.waitForTimeout(500);
-  const u = await page.evaluate(() => ({ rows: document.querySelectorAll('#chatBox [data-mid]').length, quote: document.querySelector('#m43-c2 .q43') && document.querySelector('#m43-c2 .q43').textContent,
+  const u = await page.evaluate(() => { document.querySelectorAll('.box43 .r43').forEach(r => r.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return { rows: document.querySelectorAll('#chatBox [data-mid]').length, quote: document.querySelector('#m43-c2 .q43') && document.querySelector('#m43-c2 .q43').textContent,
     img: document.querySelectorAll('#chatBox .img43').length, html: !!document.querySelector('#chatBox b:not(.nm43):not(.q43 b)'), edited: !!(document.querySelector('#m43-c2 .t43 i') || {}).textContent, re: document.querySelector('#m43-c1 .re43 svg[data-n="thumbs-up"]') ? '👍' : (document.querySelector('#m43-c1 .re43') || {}).textContent,
-    editMine: !!document.querySelector('#m43-c1 [data-c43="edit"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), pic: !!document.querySelector('[data-c43="pic"]') }));
+    editMine: !!document.querySelector('#m43-c1 [data-c43="edit"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), pic: !!document.querySelector('[data-c43="pic"]') }; });
   assert(u.rows === 3, 'הודעות: ' + u.rows);
   assert(u.quote && u.quote.includes('שלום, שאלה'), 'אין ציטוט של ההודעה שעליה ענו');
   assert(u.img === 1, 'רק תמונה תקינה (לא SVG) מוצגת: ' + u.img);
@@ -1313,9 +1393,94 @@ await test('💬 צ׳אט עם האתר: תגובה להודעה מסוימת, �
   assert((await page.inputValue('#chatText')) === 'שלום, שאלה', 'העריכה לא ממלאת את ההודעה');
   await page.evaluate((M) => { authUser = { id: 'adm', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openAdminChat161('me'); }, M);
   await page.waitForTimeout(600);
-  const a = await page.evaluate(() => ({ pic: !!document.querySelector('#adm161 [data-c43="pic"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), editUser: !!document.querySelector('#m43-c1 [data-c43="edit"]') }));
+  const a = await page.evaluate(() => { document.querySelectorAll('.box43 .r43').forEach(r => r.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))); return { pic: !!document.querySelector('#adm161 [data-c43="pic"]'), editStaff: !!document.querySelector('#m43-c2 [data-c43="edit"]'), editUser: !!document.querySelector('#m43-c1 [data-c43="edit"]') }; });
   assert(a.pic, 'למנהל יש כפתור תמונה');
   assert(a.editStaff && !a.editUser, 'המנהל עורך רק את הודעות הצוות');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('💬 צ׳אט מהיר: רק 60 הודעות אחרונות + "הודעות קודמות"; הורדה והעתקה של תמונה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const at = (m) => new Date(Date.now() - m * 60000).toISOString();
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const M = Array.from({ length: 150 }, (_, i) => ({ id: 'F' + i, user_id: 'me', from_staff: i % 2 === 1, author_name: 'x', body: 'הודעה ' + i, created_at: at(300 - i), read_by_staff: true, read_by_user: true, topic: '', reply_to: i === 149 ? 'F3' : null, edited_at: null, react_user: '', react_staff: '', image: i === 148 ? PNG : '' }));
+  await page.evaluate((M) => { sb = __stub({ support_messages: M }); authUser = { id: 'me', email: 'x@y.z' }; openChat(); }, M);
+  await page.waitForTimeout(500);
+  const r = await page.evaluate(() => ({ rows: document.querySelectorAll('#chatBox [data-mid]').length, more: !!document.querySelector('#chatBox [data-c43="more"]'), tools: document.querySelectorAll('#chatBox .tool43 button').length }));
+  assert(r.rows === 60 && r.more, 'צריכות להיות 60 הודעות וכפתור "הודעות קודמות": ' + JSON.stringify(r));
+  assert(r.tools === 0, 'הסרגלים לא אמורים להיבנות מראש: ' + r.tools);
+  await page.click('#chatBox [data-c43="more"]');
+  assert(await page.evaluate(() => document.querySelectorAll('#chatBox [data-mid]').length) === 150, 'אחרי "הודעות קודמות" כל ההודעות מוצגות');
+  // קפיצה להודעה ישנה שלא מוצגת (F3) — מרחיבים ומגיעים אליה
+  await page.evaluate((M) => { sb = __stub({ support_messages: M }); openChat(); }, M);
+  await page.waitForTimeout(500);
+  await page.click('#m43-F149 .q43');
+  assert(await page.evaluate(() => !!document.getElementById('m43-F3')), 'הקפיצה להודעה ישנה לא הציגה אותה');
+  // תמונה: בסרגל כפתור שמירה, ובתמונה מוגדלת — הורדה + העתקה
+  await page.click('#m43-F148 .t43');
+  assert(await page.evaluate(() => !!document.querySelector('#m43-F148 [data-c43="save"]')), 'אין כפתור שמירת תמונה בסרגל');
+  const dl = page.waitForEvent('download');
+  await page.click('#m43-F148 [data-c43="save"]');
+  const d = await dl;
+  assert(/^chat-\d{8}-\d{6}\.png$/.test(d.suggestedFilename()), 'שם קובץ: ' + d.suggestedFilename());
+  await page.click('#m43-F148 .img43');
+  assert(await page.evaluate(() => document.querySelectorAll('.lb43 [data-lb]').length) === 3, 'אין כפתורי הורדה / העתקה בתמונה המוגדלת');
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.click('.lb43 [data-lb="copy"]');
+  await page.waitForTimeout(400);
+  assert(await page.evaluate(async () => { try { const it = await navigator.clipboard.read(); return it[0].types.includes('image/png'); } catch (e) { return 'err ' + e.message; } }) === true, 'התמונה לא הועתקה ללוח');
+  await page.click('.lb43 [data-lb="x"]');
+  assert(!(await page.$('.lb43')), 'סגירה לא סגרה את התמונה');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('💬 צ׳אט ארוך בטלפון: ההודעות נגללות בתוך החלון (בלי :has, כמו ב-WebView ישן), שליחה בלי שגיאה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const at = (m) => new Date(Date.now() - m * 60000).toISOString();
+  const M = Array.from({ length: 40 }, (_, i) => ({ id: 'L' + i, user_id: 'me', from_staff: i % 2 === 1, author_name: i % 2 ? 'צוות האתר' : 'בודק', body: 'הודעה מספר ' + i + ' — טקסט קצת ארוך כדי למלא שורה', created_at: at(200 - i), read_by_staff: true, read_by_user: true, topic: i ? '' : 'שאלה כללית', reply_to: null, edited_at: null, react_user: '', react_staff: '', image: '' }));
+  await page.evaluate((M) => { sb = __stub({ support_messages: M }); authUser = { id: 'me', email: 'x@y.z' }; openChat(); }, M);
+  await page.waitForTimeout(600);
+  const s = await page.evaluate(() => { const b = document.querySelector('#chatBox'), body = document.querySelector('#v8SheetBody');
+    return { cls: document.querySelector('#v8Sheet').classList.contains('cu96s'), sh: b.scrollHeight, ch: b.clientHeight, st: b.scrollTop, bodyScroll: body.scrollHeight - body.clientHeight, head: getComputedStyle(document.querySelector('#v8Sheet .phead')).display }; });
+  assert(s.cls, 'חלון הצ׳אט בלי המחלקה cu96s');
+  assert(s.sh > s.ch + 200, 'ההודעות לא בתוך תיבה נגללת: ' + s.sh + '/' + s.ch);
+  assert(s.sh - s.st - s.ch < 40, 'הצ׳אט לא נפתח בהודעה האחרונה');
+  assert(s.bodyScroll <= 1, 'כל החלון נגלל במקום ההודעות: ' + s.bodyScroll);
+  assert(s.head === 'none', 'כותרת כפולה');
+  if (process.env.SHOT) { await page.mouse.wheel(0, -600); await page.waitForTimeout(200); await page.screenshot({ path: process.env.SHOT + '/chat-scrolled.png' }); }
+  await page.fill('#chatText', 'בדיקה');
+  await page.click('#chatSend');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => openSheet('x', '<p>x</p>'));
+  assert(!(await page.evaluate(() => document.querySelector('#v8Sheet').classList.contains('cu96s'))), 'חלון אחר נשאר בעיצוב הצ׳אט');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('📋 תוכנית להיום: יאמי שומר רק כשמבקשים ליום מסוים, ואפשר למחוק את הבאנר ב-✕', async () => {
+  const { ctx, page, errors } = await newPage();
+  const r = await page.evaluate(async () => { const d = new Date().getDay(); delete state.plans[d];
+    await botReply('יום ' + DAYS[d] + ' צריך להתקשר לאמא'); const junk = (state.plans[d] || []).length;
+    state.plans[d] = ['חלב', 'לחם']; save(); render(); const open = document.querySelector('#banner').classList.contains('open');
+    document.querySelector('#banner [data-plandel]').click();
+    return { junk, open, after: document.querySelector('#banner').classList.contains('open'), left: (state.plans[d] || []).length }; });
+  assert(!r.junk, 'משפט שמוזכר בו יום נשמר כתוכנית');
+  assert(r.open && !r.after && !r.left, 'הבאנר לא נמחק ב-✕');
+  // אחרי ✕ התוכנית לא חוזרת כשמכשיר אחר (או הענן) עוד מחזיק אותה — גם בלי planMeta (גרסה ישנה), ובשליחה לענן
+  const back = await page.evaluate(() => { const d = new Date().getDay(); applyRemote({ plans: { [d]: ['קשקוש'] } }, false); const a = (state.plans[d] || []).length;
+    const p = syncPayload(); return { a, sent: (p.plans[d] || []).length, meta: !!(p.planMeta[d] && p.planMeta[d].x) }; });
+  assert(!back.a && !back.sent && back.meta, 'התוכנית שנמחקה חזרה מהסנכרון: ' + JSON.stringify(back));
+  // תוכנית חדשה שנשמרה אחרי המחיקה כן מגיעה; ב-⚙️ רואים ומוחקים; כיבוי — אין באנר ויאמי לא שומרת
+  const st = await page.evaluate(async () => { const d = new Date().getDay(); applyRemote({ plans: { [d]: ['ביצים'] }, planMeta: { [d]: { s: Date.now() + 1000 } } }, false); render();
+    const got = document.querySelector('#banner').classList.contains('open');
+    openView66(); const row = !!document.querySelector('.v66 [data-pdel66="' + d + '"]');
+    document.querySelector('.v66 [data-pdel66="' + d + '"]').click(); const gone = !(state.plans[d] || []).length && !document.querySelector('.v66 [data-pdel66]');
+    const cb = document.querySelector('.v66 [data-v66="plans"]'); cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true }));
+    await botReply('תוכנית ליום ' + DAYS[d] + ': תוסיף חלב'); render();
+    return { got, row, gone, off: state.noPlans === true, saved: (state.plans[d] || []).length, banner: document.querySelector('#banner').classList.contains('open') }; });
+  assert(st.got && st.row && st.gone && st.off && !st.saved && !st.banner, 'תוכניות בהגדרות / כיבוי: ' + JSON.stringify(st));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -1399,6 +1564,19 @@ await test('🤝 קהילה: לוח הצעות עם "גם אני רוצה" וס�
   await ctx.close();
 });
 
+await test('⚙️ גלגל ההגדרות בטלפון: משתמש רגיל רואה גלגל אחד (לא שלושה), פרו — גלגל עם קו ורוד', async () => {
+  const { ctx, page, errors } = await newPage();
+  const vis = () => page.evaluate(() => [...document.querySelectorAll('#btnMenu svg')].filter((s) => getComputedStyle(s).display !== 'none').length);
+  assert(await vis() === 1, 'משתמש רגיל רואה יותר מגלגל אחד');
+  assert(await page.evaluate(() => !document.querySelector('#btnMenu .pro2halo')), 'עותקי הקו הוורוד נוצרו למשתמש רגיל');
+  await page.evaluate(() => window.pro2.__test({ pro: true }));
+  assert(await page.evaluate(() => { const h = document.querySelector('#btnMenu .pro2halo'); return h && getComputedStyle(h).position === 'absolute'; }), 'לפרו אין קו ורוד מסביב לגלגל');
+  await page.evaluate(() => window.pro2.__test({ pro: false }));
+  assert(await vis() === 1, 'אחרי שפרו נגמר נשארו שלושה גלגלים');
+  assert(errors.length === 0, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🎨 ערכות צבע (2.0): כחול כהה לכולם, השאר רק לפרו; "לילה" מדליק מצב כהה, והבחירה נשמרת אחרי רענון', async () => {
   const { ctx, page, errors } = await newPage();
   // בעיצוב 2.0 הערכות נבחרות ב"צבע הלוגו" בראש ההגדרות; החלון עצמו נשאר
@@ -1432,6 +1610,19 @@ await test('🗑️ מחיקת מוצר מהרשימה: במחשב ✕ שמופ�
     if (viewport.width > 1000) { await page.hover('#paneList [data-edititem="' + id + '"]'); await page.click('#paneList [data-delitem="' + id + '"]'); }
     else { await page.click('#paneList [data-edititem="' + id + '"]'); await page.locator('#v8Sheet.open button', { hasText: 'מחיקה' }).click(); }
     assert(await page.evaluate(() => !state.lists.find((l) => l.id === state.active).items.some((i) => i.n === 'חלב טרה')), viewport.width + ': המוצר לא נמחק');
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('🍅 שם מוצר לא נשבר באמצע מילה ("עגבניו/ת") כשליד הכמות יש מחיר ו"↩️ סופר" — הם יורדים שורה', async () => {
+  for (const width of [320, 427]) {
+    const { ctx, page, errors } = await newPage({ viewport: { width, height: 844 } });
+    await page.evaluate(() => { addItem('חלב', ''); addItem('עגבניות', '1 ק״ג'); document.querySelectorAll('#v8Sheet.open').forEach((x) => x.classList.remove('open')); });
+    /* כמו ש-094-runtotal.js מוסיף ליד המוצר: מחיר ו"להחזיר לסופר" */
+    await page.evaluate(() => document.querySelectorAll('#paneList .bub .bl2').forEach((b) => { const t = document.createElement('span'); t.className = 'rt94p'; t.textContent = '≈ 5.90 ₪ · שוק העיר'; const m = document.createElement('button'); m.className = 'rt94mv back'; m.textContent = '↩️ אושר עד'; b.append(t, m); }));
+    const lines = await page.evaluate(() => { const n = [...document.querySelectorAll('#paneList .nm')].find((e) => e.textContent === 'עגבניות'); const r = document.createRange(); r.selectNodeContents(n); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+    assert(lines === 1, width + ': "עגבניות" נשבר ל-' + lines + ' שורות');
     assert(!errors.length, errors.join(' | '));
     await ctx.close();
   }
@@ -1635,6 +1826,171 @@ await test('🏪 השוואת רשימה בין כל הסניפים בארץ (מ
   assert(asked.some((q) => q.startsWith('/compare') && /lat=32\.08/.test(q) && /lng=34\.83/.test(q)), 'קרוב אליי לא שלח מיקום: ' + asked.join(' , '));
   await page.locator('#srvCmp .srvSt summary').first().click();
   assert(/3 ב-10/.test(await page.locator('#srvCmp .srvSt').first().innerText()), 'המבצע לא מוצג בפירוט הסניף');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נשלחים לפי משקל, מחשבון, ו"כמה יצא בקופה"', async () => {
+  const asked = [];
+  const priceApi = (r) => {
+    const u = new URL(r.request().url()); asked.push(u.pathname.replace('/api/prices', '') + '?' + decodeURIComponent(u.searchParams.toString()));
+    const kl = (q, kg, per_kg, extra) => Object.assign({ q, qty: 1, kg, found: true, code: '1', name: q + ' במשקל', price: per_kg, per_kg, weighted: true, cost: Math.round(kg * per_kg * 100) / 100, regular: Math.round(kg * per_kg * 100) / 100 }, extra || {});
+    const items = (u.searchParams.get('items') || '').split('|');
+    const st = (chain_name, f) => { const lines = items.map((it) => { const m = it.match(/^(.*)\*([\d.]+)k$/); return m ? kl(m[1], +m[2], 6.9 * f) : { q: it, qty: 1, found: true, code: '2', name: it, price: 5, cost: 5, regular: 5 }; });
+      return { store: chain_name, chain: chain_name, chain_name, name: 'סניף מרכז', city: 'בני ברק', total: lines.reduce((a, l) => a + l.cost, 0), regular: 0, found: lines.length, lines }; };
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ items: items.map((q) => ({ q, qty: 1 })), missing: [], stores: [st('רשת א', 1), st('רשת ב', 1.3)] }) });
+  };
+  const { ctx, page, errors } = await newPage({ priceApi });
+  await page.evaluate(() => { sb = __stub({ 'rpc:weigh_list': [{ id: 'r1', product: 'עגבניות', product_key: 'עגבניה', chain: 'רשת א', branch: 'בני ברק', kg: 1.2, units: 8, paid: 8.4, per_kg: 7, est: 8.28, source: 'manual', match_n: 2, close_n: 1, off_n: 0, my_vote: null, is_mine: false, created_at: new Date().toISOString() }] });
+    authUser = { id: 'me', email: 'x@y.z' }; applyConfig('collector', { public: true }); curList().items = []; addItem('עגבניות', '1.5 ק״ג'); addItem('מלפפון', '3'); addItem('חלב', ''); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); render(); openBasket(); });
+  await page.waitForSelector('#srvCmp .srvSt');
+  const q = asked.find((x) => x.startsWith('/compare')) || '';
+  assert(/עגבניות\*1\.5k/.test(q) && /מלפפון\*0\.36k/.test(q) && /\|חלב/.test(q), 'הבקשה לשרת לא לפי משקל: ' + q);
+  await page.locator('#srvCmp .srvSt summary').first().click(); await page.waitForTimeout(300);
+  const t = await page.locator('#srvCmp .srvSt').first().innerText();
+  assert(/1\.5 ק״ג/.test(t) && /3 יח׳ ≈ 360 גרם/.test(t) && /כמה יצא בקופה/.test(t), 'שורת המשקל לא מוצגת: ' + t);
+  const share = await page.evaluate(() => document.querySelector('#srvRes')._share());
+  assert(/כמה תעלה הקנייה/.test(share) && /🥇 רשת א/.test(share) && /🥈 רשת ב/.test(share) && /עגבניות 1\.5 ק״ג/.test(share) && /מלפפון 3 יח׳ ≈ 360 גרם \(משוער\)/.test(share) && /המחיר הקובע הוא בקופה/.test(share), 'טקסט השיתוף: ' + share);
+  assert(await page.locator('#srvRes [data-srvshare]').isVisible(), 'אין כפתור שיתוף של הסכום');
+  // ✏️ את הטקסט אפשר לשנות לפני השליחה
+  await page.click('#srvRes [data-srvshare]'); await page.waitForSelector('#srvShTxt');
+  assert(/🥇 רשת א/.test(await page.inputValue('#srvShTxt')), 'הטקסט לעריכה ריק');
+  await page.fill('#srvShTxt', 'מי הולך לקנות?\n' + share); await page.click('#srvShGo'); await page.waitForSelector('#shpop18');
+  await page.evaluate(() => closeShare18());
+  assert(/7\.00.*לק״ג בקופה · .*3/.test(t), 'מה שאנשים שילמו בפועל לא מוצג: ' + t);
+  // המחשבון
+  await page.evaluate(() => openWeighCalc({ name: 'מלפפון', n: 4, u: 'u' }));
+  assert(/4 יח׳ × ~120 גרם ≈ 480 גרם/.test(await page.locator('#wcEst').innerText()), 'אין משקל משוער במחשבון');
+  await page.click('#wcGo'); await page.waitForSelector('.wg93st');
+  const calc = await page.locator('#wcRes').innerText();
+  assert(/רשת א/.test(calc) && /רשת ב/.test(calc) && asked.some((x) => /מלפפון\*0\.48k/.test(x)), 'המחשבון לא חישב: ' + calc);
+  // כמה יצא בקופה
+  await page.locator('.wg93st [data-wgrep]').first().click(); await page.waitForSelector('#wgPaid');
+  await page.fill('#wgPaid', '3.40'); await page.fill('#wgKg', '0.48'); await page.dispatchEvent('#wgPaid', 'input');
+  assert(/7\.08/.test(await page.locator('#wgCmp').innerText()), 'לא חישב מחיר לק״ג ממה ששולם');
+  // בק אופיס: מי פרסם, מי אישר, ומה חשוד
+  await page.evaluate(() => { closeSheet(); const t = new Date().toISOString(); sb = __stub({ 'rpc:admin_weigh_list': [
+    { id: 'w1', product: 'מלפפון', chain: 'רמי לוי', branch: 'בני ברק', kg: 0.5, units: 4, paid: 3, per_kg: 6, est: 2.95, source: 'manual', created_at: t, user_id: 'u1', user_name: 'דוד', user_reports_day: 1, votes: [{ name: 'משה', user_id: 'u2', vote: 'match', fix: null, at: t }] },
+    { id: 'w2', product: 'עגבניות', chain: 'שופרסל', branch: '', kg: 1, units: null, paid: 19, per_kg: 19, est: 6.9, source: 'receipt', created_at: t, user_id: 'u3', user_name: 'יעקב', user_reports_day: 2, votes: [{ name: 'משה', user_id: 'u2', vote: 'off', fix: 6.9, at: t }] }] });
+    authUser = { id: 'own', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openBO('weigh'); });
+  await page.waitForSelector('#boMain [data-wgdel]', { timeout: 5000 });
+  const bo = await page.locator('#boMain').innerText();
+  assert(/דוד/.test(bo) && /משה/.test(bo) && /תואם/.test(bo) && /הפרש \+175% מהאתר/.test(bo) && /רוב אמרו "לא נכון"/.test(bo), 'בבק אופיס לא רואים מי פרסם ומי אישר: ' + bo.slice(0, 300));
+  await page.check('#wgBad'); await page.waitForTimeout(100);
+  assert((await page.locator('#boMain [data-wgdel]').count()) === 1, 'הסינון "רק מה שכדאי לבדוק" לא עובד');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🧾 כמה עולה הרשימה: בוחרים סופר, מחיר ליד כל מוצר, סכום ותקציב בתחתית הרשימה', async () => {
+  const asked = [];
+  const S = { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'בני ברק', address: 'השומר 4', city: 'בני ברק' };
+  const P = { 'חלב': 6.2, 'לחם': 8.9, 'ביצים': 12.5 };
+  const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
+    const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(b) });
+    if (p === '/stores') return json([S, { store: '2:2', chain: 'SHUFERSAL', chain_name: 'שופרסל', name: 'דיל', address: 'ז׳בוטינסקי 1', city: 'בני ברק' }]);
+    if (p === '/prices') { const items = (u.searchParams.get('items') || '').split('|');
+      return json({ store: S, items: items.map((it) => { const m = it.match(/^(.*?)(?:#(\d+))?(?:\*([\d.]+)k)?$/); const n = m[1];
+        if (m[2] === '7') return { q: n, qty: 1, matches: [{ code: '7', name: 'ביצים L חופש', price: 9.9, cost: 9.9, regular: 9.9 }] };
+        m[2] = m[3];
+        if (m[2]) return { q: n, qty: 1, kg: +m[2], matches: [{ code: '9', name: n + ' במשקל', price: 6.9, cost: Math.round(+m[2] * 6.9 * 100) / 100, regular: 0 }] };
+        return P[n] ? { q: n, qty: 1, matches: [{ code: '1', name: n + ' תנובה', price: P[n], cost: P[n], regular: P[n], deal: n === 'ביצים' ? { text: '2 ב-22' } : null }].concat(n === 'ביצים' ? [{ code: '7', name: 'ביצים L חופש', price: 9.9, cost: 9.9, regular: 9.9 }] : []) } : { q: n, qty: 1, matches: [] }; }) }); }
+    if (p === '/compare') { const SH = { 'חלב': 5.5, 'לחם': 7.9, 'ביצים': 13 }; const items = (u.searchParams.get('items') || '').split('|');
+      const lines = items.map((it) => { const n = it.replace(/[#*].*$/, ''); return n === 'עגבניות' ? { q: n, qty: 1, found: true, code: '8', name: 'עגבניות', price: 7.5, cost: 7.5, kg: 1 } : SH[n] ? { q: n, qty: 1, found: true, code: '3', name: n + ' שופרסל', price: SH[n], cost: SH[n] } : { q: n, qty: 1, found: false }; });
+      const sh = { store: '2:2', chain: 'SHUFERSAL', chain_name: 'שופרסל', name: 'דיל', city: 'בני ברק', total: 0, found: 0, lines };
+      if (!u.searchParams.get('city')) return json({ items: [], missing: [], stores: [sh] });
+      // כל העיר: גם הסופר הראשי חוזר (לא סופרים אותו פעמיים), ועוד שלושה — אחד זול בביצים, אחד זול רק בעגבניות
+      const ln = (prices) => items.map((it) => { const n = it.replace(/[#*].*$/, ''); return prices[n] ? { q: n, qty: 1, found: true, code: '5', name: n, price: prices[n], cost: prices[n] } : { q: n, qty: 1, found: false }; });
+      return json({ items: [], missing: [], stores: [{ ...S, total: 0, found: 0, lines: ln(P) }, sh,
+        { store: '4:4', chain: 'YOCHANANOF', chain_name: 'יוחננוף', name: 'מרכז', city: 'בני ברק', total: 0, found: 0, lines: ln({ 'ביצים': 7.5, 'חלב': 6.4 }) },
+        { store: '5:5', chain: 'VICTORY', chain_name: 'ויקטורי', name: 'מרכז', city: 'בני ברק', total: 0, found: 0, lines: ln({ 'עגבניות': 6.5 }) }] }); }
+    return json({ items: [], missing: [], stores: [] }); };
+  const { ctx, page, errors } = await newPage({ priceApi, scale: process.env.SHOTS ? 2 : 1});
+  const shot = async (name, bottom, dark) => { if (!process.env.SHOTS) return; await page.evaluate(([b, d]) => { document.body.classList.toggle('dark', !!d); const p = document.querySelector('#paneList'); p.scrollTop = b ? p.scrollHeight : 0; }, [bottom, dark]); await page.waitForTimeout(3000); await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }); await page.evaluate(() => document.body.classList.remove('dark')); };
+  await page.evaluate(() => { applyConfig('collector', { public: true }); curList().items = []; ['חלב', 'לחם'].forEach((n) => addItem(n, '')); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); setTab('list'); render(); });
+  // מי שעוד לא הדליק רואה כפתור בפס העליון. אורח מקבל הצעה להירשם (כל שינוי ברשימה הוא חיפוש — לא לשרוף לו את החיפושים לניסיון)
+  await page.click('#paneList [data-rt94]'); await page.waitForSelector('#rtSign');
+  assert(!asked.length, 'אורח לא אמור לשלוח בקשות');
+  await page.evaluate(() => { closeSheet(); authUser = { id: 'me', email: 'x@y.z' }; render(); });
+  if (process.env.SHOTS) { await page.evaluate(() => { const b = document.querySelector('#paneList [data-rt94]'); b.style.outline = '3px solid #f9a825'; b.style.outlineOffset = '3px'; }); await shot('1-הכפתור-בראש-הרשימה'); await page.evaluate(() => { document.querySelector('#paneList [data-rt94]').style.outline = ''; }); }
+  await page.click('#paneList [data-rt94]'); await page.waitForSelector('#rtFind');
+  await page.click('#rtFind'); await page.waitForSelector('[data-rtst="1:1"]');
+  await page.click('[data-rtst="1:1"]'); await page.click('[data-rtx="2:2"]'); await page.fill('#rtBud', '30');
+  assert(/שופרסל/.test(await page.locator('#rtMore').innerText()), 'סופר להשוואה לא נוסף');
+  if (process.env.SHOTS) { await page.waitForTimeout(3000); await page.screenshot({ path: process.env.SHOTS + '/2-בוחרים-סופר-ותקציב.png' }); }
+  await page.click('#rtSave');
+  await page.waitForFunction(() => /15\.10/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  let bar = await page.locator('#rt94').innerText();
+  assert(/רמי לוי/.test(bar) && /נשארו.*14\.90/.test(bar) && /מתוך.*30/.test(bar), 'הסכום והתקציב לא מוצגים: ' + bar);
+  assert((await page.locator('#paneList .rt94p').count()) === 2, 'אין מחיר ליד כל מוצר');
+  assert(await page.evaluate(() => document.querySelector('#paneList').lastElementChild.id === 'rt94'), 'הפס צריך להיות בתחתית הרשימה');
+  // מוסיפים — הסכום מתעדכן לבד; כשעוברים את התקציב רואים בכמה
+  await page.evaluate(() => { addItem('ביצים', ''); render(); });
+  await page.waitForFunction(() => /27\.60/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  assert(!(await page.locator('#rt94w').count()), 'עוד בתוך התקציב — אין הודעה');
+  await shot('3-מחיר-ליד-כל-מוצר-וסכום-בתחתית', true);
+  await page.evaluate(() => { addItem('עגבניות', ''); addItem('משהו שאין', ''); render(); });
+  // פירות וירקות נכנסים בקילו כשלא כתבו כמות; שאר המוצרים — ביחידות
+  const qs = await page.evaluate(() => { const g = (n) => curList().items.find((i) => i.n === n).q; return [g('עגבניות'), g('ביצים'), stepQty('1 ק״ג', 1), unit1('מלפפון'), unit1('חלב')]; });
+  assert(qs[0] === '1 ק״ג' && qs[1] === '' && qs[2] === '1.5 ק״ג' && qs[3] === '1' && qs[4] === '', 'כמות ברירת מחדל לפי קילו: ' + JSON.stringify(qs));
+  await page.waitForFunction(() => /34\.50/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  bar = await page.locator('#rt94').innerText();
+  assert(/חורגים ב.*4\.50/.test(bar) && /אין מחיר ל-1/.test(bar) && await page.locator('#rt94.over').count(), 'חריגה מהתקציב: ' + bar);
+  assert(await page.locator('#paneList .rt94p.deal').count() === 1, 'מבצע לא מסומן');
+  assert(asked.some((x) => x.startsWith('/prices') && /store=1:1/.test(x) && /עגבניות\*1k/.test(x)), 'הבקשה לשרת: ' + asked.join(' ; '));
+  // ⚠️ העגבניות העבירו את התקציב → הודעה עם הצעה זולה יותר (ביצים L ב-9.90 במקום 12.50)
+  const w = await page.locator('#rt94w').innerText();
+  assert(/עם עגבניות הקנייה עוברת את התקציב ב-.*4\.50/.test(w) && /ביצים L חופש/.test(w) && /9\.90/.test(w) && /חוסכים.*2\.60/.test(w), 'הודעת תקציב: ' + w);
+  await page.evaluate(() => closeSheet()); // "משהו שאין" פותח שאלה לאיזו קטגוריה
+  await shot('4-חריגה-מהתקציב-עם-הצעה-זולה', true); await shot('5-מצב-כהה', true, true);
+  await page.click('#rt94w [data-rt94w="swap"]');
+  await page.waitForFunction(() => /31\.90/.test((document.querySelector('#rt94') || {}).textContent || ''), null, { timeout: 5000 });
+  assert(!(await page.locator('#rt94w').count()) && asked.some((x) => /ביצים#7/.test(x)), 'ההחלפה לא עבדה');
+  // 🏪 לחלק בין סופרים: חלב זול יותר בשופרסל → מעבירים; "הכי זול לכל מוצר" מעביר גם את הלחם; "הכול ב..." מחזיר
+  await page.waitForSelector('#paneList [data-rt94mv="חלב|2:2"]');
+  assert(/שופרסל.*5\.50/.test(await page.locator('#paneList [data-rt94mv="חלב|2:2"]').innerText()), 'אין הצעה לחלב בשופרסל');
+  assert(!(await page.locator('#paneList [data-rt94mv^="עגבניות|"]').count()), 'עגבניות יקרות יותר בשופרסל — בלי הצעה');
+  await page.click('#paneList [data-rt94mv="חלב|2:2"]');
+  await page.waitForFunction(() => /31\.20/.test(document.querySelector('#rt94').textContent));
+  assert(await page.locator('#paneList .rt94p.away').count() === 1 && await page.locator('#paneList [data-rt94mv="חלב|"]').count() === 1, 'החלב לא סומן כשופרסל');
+  assert(/חוסכים.*1\.00/.test(await page.locator('#rt94a [data-rt94a="best"]').innerText()), 'כפתור הכי זול');
+  await shot('6-מחלקים-בין-סופרים', true);
+  await page.click('#rt94a [data-rt94a="best"]');
+  await page.waitForFunction(() => /30\.20/.test(document.querySelector('#rt94').textContent));
+  const by = await page.locator('#rt94a .rt94by').innerText();
+  assert(/רמי לוי.*16\.80/.test(by) && /שופרסל.*13\.40/.test(by) && /מחולק בין 2 סופרים/.test(await page.locator('#rt94').innerText()), 'פירוט לפי סופר: ' + by);
+  // 📱 מסך של 5 אינץ׳: שום טקסט בפס ובשורה שמעליו לא נחתך
+  await page.setViewportSize({ width: 360, height: 640 }); await page.evaluate(() => { const p = document.querySelector('#paneList'); p.scrollTop = p.scrollHeight; }); await page.waitForTimeout(300);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('#rt94 *, #rt94a *')].filter((e) => e.children.length === 0 && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+  assert(!cut.length, 'נחתך במסך קטן: ' + cut.join(' | '));
+  await shot('7-מסך-קטן-חלוקה-בין-סופרים', true);
+  await page.click('#rt94a [data-rt94a="home"]');
+  await page.waitForFunction(() => /31\.90/.test(document.querySelector('#rt94').textContent));
+  // 🏙️ כל הסופרים בעיר: בקשה אחת לפי העיר של הסופר הראשי, והחלוקה לכל היותר ל-3 סופרים
+  // 📋 לחיצה על הפס: כל המחירים בחלון אחד (בטלפון קטן קשה לראות את התגיות ליד המוצרים), ומשם להגדרות
+  await page.click('#rt94'); await page.waitForSelector('#rt94sheet');
+  const ps = await page.locator('#rt94sheet').innerText();
+  assert(/חלב/.test(ps) && /6\.20/.test(ps) && /שופרסל.*5\.50/.test(ps) && /עגבניות/.test(ps) && /אין מחיר/.test(ps), 'חלון המחירים: ' + ps);
+  await shot('10-מסך-קטן-כל-המחירים-בחלון');
+  await page.click('#rt94sheet [data-rt94mv="חלב|2:2"]'); await page.waitForFunction(() => /31\.20/.test(document.querySelector('#rt94sheet .rt94sum').textContent));
+  assert(await page.locator('#rt94sheet [data-rt94mv="חלב|"]').count() === 1, 'העברה מתוך החלון לא עודכנה');
+  await page.click('#rt94sheet [data-rt94a="home"]'); await page.waitForFunction(() => /31\.90/.test(document.querySelector('#rt94sheet .rt94sum').textContent));
+  await page.click('[data-rt94set]'); await page.waitForSelector('#rtAll');
+  assert(/כל הסופרים בבני ברק/.test(await page.locator('label:has(#rtAll)').innerText()), 'אין אפשרות לכל העיר');
+  await page.check('#rtAll'); assert(await page.locator('#rtMore').isHidden(), 'בכל העיר לא צריך לבחור סופרים');
+  await page.click('#rtSave');
+  await page.waitForFunction(() => /מול 3 סופרים בבני ברק/.test((document.querySelector('#rt94a') || {}).textContent || ''), null, { timeout: 5000 });
+  assert(asked.some((x) => x.startsWith('/compare') && /city=בני[+ ]ברק/.test(x) && /online=0/.test(x)), 'לא השווה לפי עיר: ' + asked.filter((x) => x.startsWith('/compare')).join(' ; '));
+  await page.waitForSelector('#paneList [data-rt94mv^="ביצים|4:4"]');
+  await shot('8-כל-הסופרים-בעיר', true); await shot('9-מסך-קטן-מחירים-ליד-המוצרים');
+  await page.click('#rt94a [data-rt94a="best"]');
+  await page.waitForFunction(() => document.querySelectorAll('#rt94a .rt94bys').length >= 2);
+  assert(await page.locator('#rt94a .rt94bys').count() <= 3, 'חילק ליותר מ-3 סופרים');
+  await page.click('#rt94a [data-rt94a="home"]');
+  // כיבוי — הכל נעלם
+  await page.click('#rt94'); await page.click('[data-rt94set]'); await page.waitForSelector('#rtOn');
+  await page.uncheck('#rtOn'); await page.click('#rtSave');
+  assert(!(await page.locator('#rt94').count()) && !(await page.locator('#paneList .rt94p').count()), 'כיבוי לא מסתיר');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -1853,7 +2209,7 @@ await test('👁️ בק אופיס שולט מה המשתמשים רואים: �
   assert(saved.v && saved.v.public === true && JSON.stringify(saved.v.hidden) === '["SHUFERSAL"]' && JSON.stringify(saved.v.stores_off) === '["feed","dir"]' && saved.v.promo_off === false && saved.v.promo_until === '2026-11-01', 'השמירה: ' + JSON.stringify(saved.v));
   // מה שהמנהל הסתיר לא מופיע בלשונית החנויות; ביגוד וחתונה נשאר
   const segs = await page.evaluate(() => { document.querySelector('#bo').classList.add('hidden'); applyConfig('collector', { public: true, stores_off: ['feed', 'dir'] }); setTab('stores'); return Array.from(document.querySelectorAll('#paneStores .seg [data-sview]')).map((b) => b.dataset.sview).join(','); });
-  assert(segs === 'cmp,prices,branches,clothing', 'הכפתורים בלשונית החנויות: ' + segs);
+  assert(segs === 'cmp,prices,upd,branches,clothing', 'הכפתורים בלשונית החנויות: ' + segs);
   // לשונית אחת "מחירים וחנויות": מעבר בין דיווחי המחירים לחלקי החנויות בשורת כפתורים אחת; ♿ נשארת צפה (חובה)
   const mg = await page.evaluate(() => {
     const tabs = Array.from(document.querySelectorAll('.tabs .tab[data-t]')).filter((b) => !b.hidden).map((b) => b.dataset.t).join(','); // כפתור הקבלה (data-x) הוא פעולה, לא לשונית
@@ -1866,7 +2222,7 @@ await test('👁️ בק אופיס שולט מה המשתמשים רואים: �
     const back = document.querySelector('#paneStores').classList.contains('on');
     return { tabs, onPrices, tabOn, onClothing, back, fab: !!document.querySelector('#a11yFab'), a11y: !!document.querySelector('.hbtn#a11yBtn') };
   });
-  assert(mg.tabs === 'list,hist,home,prices' && mg.onPrices && mg.tabOn && mg.onClothing && mg.back && mg.fab && !mg.a11y, 'לשונית מחירים וחנויות: ' + JSON.stringify(mg));
+  assert(mg.tabs === 'list,prices,home,hist' && mg.onPrices && mg.tabOn && mg.onClothing && mg.back && mg.fab && !mg.a11y, 'לשונית מחירים וחנויות: ' + JSON.stringify(mg));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -2774,7 +3130,8 @@ await test('🎤🏠🔔 אפליקציה 2.2: כמה מוצרים בקול בל
   r = await said('שתי חלב שלוש ביצים');
   assert(r === 'חלב×2|ביצים×3', 'כמויות בהקלטה: ' + r);
   r = await said('גבינה צהובה עגבניות');
-  assert(r === 'גבינה צהובה|עגבניות', 'מוצר משתי מילים נשבר: ' + r);
+  assert(r === 'גבינה צהובה|עגבניות×1 ק״ג', // עגבניות נמכרות לפי קילו (js/093-weigh.js)
+    'מוצר משתי מילים נשבר: ' + r);
   r = await said('אפונה וגזר');
   assert(r === 'אפונה וגזר', 'אפונה וגזר התפרק: ' + r);
   // וידג'ט: אחרי שמירה — שם הרשימה, 4 מוצרים שלא נקנו ו"ועוד"
@@ -2845,10 +3202,302 @@ await test('🔁 חוזרים אחרי שבוע: המכשיר שולח רק מק
   await ctx.close();
 });
 
+await test('📣 הסל הזול: בחירת המוצרים בבק אופיס (קבוע / מבחר יומי), הסל של האתר או שלי, שם ויום ההשוואה בתמונה, צבע לפרו, ומי השתמש ושיתף', async () => {
+  const prods = [{ code: '7290000000011', name: 'טחינה 500 גרם', manufacturer: 'צבר', stores: 1200, chains: 22 }, { code: '7290000000028', name: 'במבה 80 גרם', manufacturer: 'אסם השקעות בע"מ', stores: 1800, chains: 26 }, { code: '7290000000035', name: 'רוטב מיוחד', manufacturer: 'מחלבת יטבתה', stores: 300, chains: 6 }];
+  const api = (r) => { const u = new URL(r.request().url()); const j = (b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    if (u.pathname.endsWith('/products')) return j(prods);
+    if (u.pathname.endsWith('/health')) return j({ ok: true, updated: 1795678052 });
+    if (u.pathname.endsWith('/stores')) return j([{ store: 'a:1', name: 'סניף א' }, { store: 'b:1', name: 'סניף ב' }, { store: 'c:1', name: 'און ליין' }]);
+    if (u.pathname.endsWith('/compare')) { const it = u.searchParams.get('items').split('|'); const st = u.searchParams.get('stores').split(',');
+      return j({ stores: st.map((k, n) => ({ store: k, chain: 'C' + n, chain_name: 'רשת ' + (n + 1), name: 'סניף ' + (n + 1), address: '', city: 'בני ברק', found: it.length, total: 50 + n * 7, regular: 50 + n * 7,
+        lines: it.map((x) => ({ q: x.split('#')[0], found: true, code: x.split('#')[1], name: 'שם בקובץ ' + x.split('#')[1].slice(-2) })) })) }); }
+    return r.abort(); };
+  // 1) בק אופיס
+  const { ctx, page, errors } = await newPage({ priceApi: api });
+  const pool = [['א', '7290000000101'], ['ב', '7290000000102'], ['ג', '7290000000103'], ['ד', '7290000000104'], ['ה', '7290000000105'], ['ו', '7290000000106']];
+  const pk = await page.evaluate((pool) => { const c = { items: pool, mode: 'daily', count: 4 }, d = new Date('2026-11-26T10:00:00Z'), a = SalPick.pick(c, d), b = SalPick.pick(c, d);
+    return { n: a.length, same: JSON.stringify(a) === JSON.stringify(b), fixed: SalPick.pick({ items: pool }).length, def: SalPick.pick({ items: [['x', '1']] }).length }; }, pool);
+  assert(pk.n === 4 && pk.same && pk.fixed === 6 && pk.def === 12, 'בחירת המוצרים: ' + JSON.stringify(pk));
+  // 🤖 האתר בוחר: לכל מילת חיפוש המוצר שבהכי הרבה סניפים, בלי שני מאותו סוג, בלי מוצר שנמכר במעט סניפים; ולפני חנוכה — סל לחג (שמן מהסל הרגיל, כי יש בו כבר שמן, ומשלימים מהסל הרגיל)
+  const au = await page.evaluate(async () => { const P = { 'חלב': [{ code: '1', name: 'חלב תנובה 3%', manufacturer: 'תנובה', stores: 1500 }, { code: '2', name: 'חלב טרה 3%', manufacturer: 'טרה', stores: 1700 }],
+      'חלב 1%': [{ code: '3', name: 'חלב יטבתה 1%', manufacturer: 'יטבתה', stores: 1600 }], 'במבה': [{ code: '4', name: 'במבה 80 גרם', manufacturer: 'אסם', stores: 1800 }],
+      'רוטב': [{ code: '5', name: 'רוטב מיוחד', stores: 300 }], 'שמן קנולה': [{ code: '6', name: 'שמן קנולה 1 ליטר', manufacturer: 'שמן', stores: 1400 }] };
+    const search = (q) => Promise.resolve(P[q] || []);
+    const a = await SalPick.auto({ terms: ['חלב', 'חלב 1%', 'במבה', 'רוטב'], search, count: 12, date: new Date('2026-11-20T10:00:00Z') });
+    const base = [['חלב תנובה 1 ליטר', '10'], ['שמן זית 750', '11'], ['במבה 80', '12']];
+    const h = await SalPick.holidayBasket({ search, base, date: new Date('2026-12-04T10:00:00Z') });
+    const none = await SalPick.holidayBasket({ search, base, date: new Date('2026-12-20T10:00:00Z') });
+    return { a: a.map((i) => i[1]).join(','), h: h && h.name + ':' + h.items.map((i) => i[1]).join(',') + '/' + h.only.map((i) => i[1]).join(','), none }; });
+  assert(au.a === '2,4' && au.h === 'חנוכה:11,10,12/11' && au.none === null, 'האתר בוחר / הסל לחג: ' + JSON.stringify(au));
+  await page.evaluate((pool) => { window.__up = []; sb = __stub({ 'site_config:one': { value: { items: pool, mode: 'daily', count: 4 } }, 'rpc:admin_sal_stats': { people: 3, users: 1, guests: 2, custom: 1, actions: { view: { n: 5, people: 3 }, share: { n: 2, people: 1 } }, days: [], cities: [{ city: 'בני ברק', n: 5, out: 2 }],
+      sharers: [{ name: 'דוד', guest: false, n: 2, last: '2026-11-26T12:00:00Z' }], recent: [{ at: '2026-11-26T12:00:00Z', name: 'דוד', guest: false, staff: false, action: 'share', city: 'בני ברק', custom: false, n: 12 }] } }); const f = sb.from; sb.from = (n) => { const q = f(n); return new Proxy(q, { get(t, p) { if (p === 'upsert') return (v) => { window.__up.push(v); return q; }; return t[p]; } }); };
+    authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openBO('sal'); }, pool);
+  await page.waitForTimeout(500);
+  let bo = await page.$eval('#boMain', (e) => e.textContent);
+  assert(bo.includes('כל יום מבחר אחר') && bo.includes('הרשימה (6)') && /היום .* בסל 4 מוצרים/.test(bo), 'בק אופיס: ' + bo.slice(0, 300));
+  // 📊 מי השתמש, מי שיתף
+  assert(bo.includes('3 אנשים השתמשו') && bo.includes('📤 שיתפו') && bo.includes('דוד — 2 פעמים') && bo.includes('בני ברק 5 (📤 2)'), 'מי השתמש: ' + bo.slice(bo.indexOf('📊'), bo.indexOf('📊') + 400));
+  await page.fill('#salQ', 'טחינה'); await page.waitForSelector('[data-addp]');
+  // 🏷️ שם החברה בשם המוצר, ומוצר שנמכר במעט סניפים — אי אפשר להוסיף, וכתוב שבשאר החנויות יש מוצר אחר
+  const res = await page.$eval('#salRes', (e) => ({ t: e.textContent, off: e.querySelector('[data-addp="7290000000035"]').disabled }));
+  assert(res.off && res.t.includes('בשאר החנויות יש מוצר אחר') && res.t.includes('טחינה 500 גרם · צבר') && res.t.includes('רוטב מיוחד · יטבתה'), 'תוצאות החיפוש: ' + JSON.stringify(res));
+  await page.click('[data-addp="7290000000011"]');
+  await page.click('input[name="salMd"][value="auto"]'); await page.waitForFunction(() => /עוד אין מספיק חיפושים/.test((document.querySelector('#salAuto') || {}).textContent || ''));
+  await page.click('[data-rm="0"]'); await page.click('input[name="salMd"][value="fixed"]'); await page.click('#salSave'); await page.waitForTimeout(200);
+  const up = await page.evaluate(() => window.__up[0]);
+  assert(up && up.key === 'sal' && up.value.mode === 'fixed' && up.value.items.length === 6 && up.value.items.some((i) => i[1] === '7290000000011') && !up.value.items.some((i) => i[0] === 'א') && up.value.items.some((i) => i[0] === 'טחינה 500 גרם · צבר'), 'שמירה: ' + JSON.stringify(up));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+  // 2) הדף: המשתמש משנה את המוצרים, והסל עובר בקישור
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL' });
+  await ctx2.route(/supabase\.co/, (r) => r.abort()); await ctx2.route(/\/api\/prices\//, api);
+  const p2 = await ctx2.newPage(); const err2 = []; p2.on('pageerror', (e) => err2.push(e.message));
+  await p2.goto(BASE.replace('index.html', 'sal-zol-hashavua.html') + '?city=' + encodeURIComponent('בני ברק'));
+  await p2.waitForSelector('#res li'); assert((await p2.textContent('#lead')).includes('12 מוצרים מוכרים'), 'ברירת המחדל: 12 מוצרים');
+  assert((await p2.$$eval('#res li', (l) => l.length)) === 2, 'סניף "און ליין" לא אמור להיכנס');
+  await p2.click('#srcMine'); await p2.click('[data-del="0"]'); await p2.fill('#edQ', 'במבה'); await p2.waitForSelector('[data-add]'); await p2.click('[data-add="7290000000028"]');
+  await p2.click('#edSave'); await p2.waitForFunction(() => document.querySelector('#h1').textContent.startsWith('הסל שלי'));
+  const c = await p2.evaluate(() => ({ url: __sal.cur.url, n: __sal.basket.length, mine: JSON.parse(localStorage.getItem('yam_sal_mine') || '[]').length }));
+  assert(c.n === 12 && c.mine === 12 && /&p=[\d,]+7290000000028/.test(c.url), 'עריכה: ' + JSON.stringify(c));
+  assert((await p2.evaluate(() => __sal.basket.some((b) => b[0] === 'במבה 80 גרם · אסם'))), 'שם החברה בסל של המשתמש');
+  // רשימת המוצרים בתמונה — רק כשמסמנים
+  const h = await p2.evaluate(async () => { const px = async () => { const cv = await __sal.draw(1080, 1350); return cv.toDataURL().length; }; const a = await px(); document.querySelector('#showItems').click(); const b = await px(); return { a, b, saved: localStorage.getItem('yam_sal_showitems') }; });
+  assert(h.b !== h.a && h.saved === '1', 'רשימת המוצרים בתמונה: ' + JSON.stringify(h));
+  // ✍️ השם בתמונה ובדף, ומי שלא פרו לא יכול לבחור צבע
+  await p2.fill('#who', 'משפחת כהן');
+  const cr = await p2.evaluate(() => ({ t: document.querySelector('#credit').textContent, saved: localStorage.getItem('yam_sal_who') }));
+  assert(cr.t === 'נוצר ע״י ים שופינג · המוצרים וההשוואה של משפחת כהן' && cr.saved === 'משפחת כהן', 'קרדיט: ' + JSON.stringify(cr));
+  assert(/^ההשוואה נעשתה ביום (ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת) \d+\.\d+\.\d{4} בשעה \d\d:\d\d$/.test(await p2.textContent('#when')), 'מתי נעשתה ההשוואה: ' + (await p2.textContent('#when')));
+  await p2.click('[data-col="mint"]');
+  const lk = await p2.evaluate(() => ({ hint: !document.querySelector('#proHint').hidden, col: localStorage.getItem('yam_sal_color'), hdr: document.documentElement.style.getPropertyValue('--hdr') }));
+  assert(lk.hint && !lk.col && lk.hdr === '#1e3a5f', 'צבע בלי פרו: ' + JSON.stringify(lk));
+  // חזרה ל"הסל של האתר" — הסל שלי נשאר שמור
+  await p2.click('#srcSite'); await p2.waitForFunction(() => !document.querySelector('#h1').textContent.startsWith('הסל שלי'));
+  assert((await p2.evaluate(() => JSON.parse(localStorage.getItem('yam_sal_mine') || '[]').length)) === 12 && (await p2.textContent('#lead')).includes('12 מוצרים מוכרים'), 'חזרה לסל של האתר');
+  await p2.click('#srcMine'); await p2.click('#edSave'); await p2.waitForFunction(() => document.querySelector('#h1').textContent.startsWith('הסל שלי'));
+  // מי שמקבל קישור עם ?p= רואה את אותו סל (בלי לשמור אצלו)
+  const p3 = await ctx2.newPage(); await p3.addInitScript(() => localStorage.clear());
+  await p3.goto(c.url.replace('https://www.yamshopping.com/', BASE.replace('index.html', '')).replace(/city=[^&]*/, 'city=' + encodeURIComponent('בני ברק')));
+  await p3.waitForSelector('#res li');
+  const r3 = await p3.evaluate(() => ({ h1: document.querySelector('#h1').textContent, n: __sal.basket.length, named: __sal.basket.every((b) => b[0] !== b[1]), mine: localStorage.getItem('yam_sal_mine') }));
+  assert(r3.h1.startsWith('הסל שלי') && r3.n === 12 && r3.named && !r3.mine, 'קישור עם סל: ' + JSON.stringify(r3));
+  assert(!err2.length, err2.join(' | '));
+  await ctx2.close();
+  // 3) ⭐ משתמש פרו (נבדק בשרת — pro_status): בוחר צבע, והדף והתמונה כותבים "משתמש פרו"
+  const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'he-IL' });
+  const rpc = [], logs = [];
+  await ctx4.route(/supabase\.co/, (r) => { const u = r.request().url(); if (u.includes('/rpc/sal_log')) { logs.push(JSON.parse(r.request().postData() || '{}')); return r.fulfill({ status: 204, body: '' }); } if (u.includes('/rpc/pro_status')) { rpc.push(r.request().headers().authorization); return r.fulfill({ contentType: 'application/json', body: '{"pro":true}' }); } return r.fulfill({ contentType: 'application/json', body: '[]' }); });
+  await ctx4.route(/\/api\/prices\//, api);
+  const p4 = await ctx4.newPage(); const err4 = []; p4.on('pageerror', (e) => err4.push(e.message));
+  await p4.addInitScript(() => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.clear(); localStorage.setItem('sb-ygyfodxfbebnkwdcbjrp-auth-token', JSON.stringify({ access_token: 'tok', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', user_metadata: { name: 'יוסי' } } })); } });
+  await p4.goto(BASE.replace('index.html', 'sal-zol-hashavua.html') + '?city=' + encodeURIComponent('בני ברק') + '&r=1');
+  await p4.waitForSelector('#res li'); await p4.waitForFunction(() => document.querySelector('#credit').textContent.includes('פרו'));
+  await p4.click('[data-col="mint"]');
+  const pr = await p4.evaluate(() => ({ t: document.querySelector('#credit').textContent, col: localStorage.getItem('yam_sal_color'), hdr: document.documentElement.style.getPropertyValue('--hdr'), hint: document.querySelector('#proHint').hidden, who: document.querySelector('#who').value }));
+  assert(rpc[0] === 'Bearer tok' && pr.t === 'נוצר ע״י ים שופינג · ההשוואה של יוסי · ⭐ משתמש פרו' && pr.col === 'mint' && pr.hdr === '#1b7d65' && pr.hint && pr.who === 'יוסי', 'פרו: ' + JSON.stringify(pr));
+  const px4 = await p4.evaluate(async () => { const cv = await __sal.draw(1080, 1350); const d = cv.getContext('2d').getImageData(5, 5, 1, 1).data; return [d[0], d[1], d[2]]; });
+  assert(Math.abs(px4[0] - 0x1b) < 6 && Math.abs(px4[1] - 0x7d) < 6, 'צבע התמונה של פרו: ' + px4);
+  // 📊 נשמר מה עשו: השוואה, הגיעו מתמונה ששותפה (פעם אחת), והורדת תמונה — בלי מזהה אורח כשמחוברים
+  await p4.click('#dlPost'); await p4.waitForTimeout(400);
+  const acts = logs.map((l) => l.p_action);
+  assert(acts.filter((a) => a === 'view').length === 1 && acts.filter((a) => a === 'arrive').length === 1 && acts.includes('post') && logs.every((l) => l.p_city === 'בני ברק' && l.p_guest === null && l.p_n === 12) && !(await p4.evaluate(() => location.search.includes('r=1'))), 'יומן הסל: ' + JSON.stringify(logs));
+  assert(!err4.length, err4.join(' | '));
+  await ctx4.close();
+});
+
+await test('📏 מחירים: שם מוצר ארוך ליד תגית מבצע לא נמעך לאות אחת בשורה (גם כשפותחים אותו במלואו)', async () => {
+  const { ctx, page } = await newPage({ viewport: { width: 400, height: 800 } });
+  const w = await page.evaluate(() => {
+    const row = (full) => '<div class="price-row deal' + (full ? ' full' : '') + '"><div class="price-row-main"><span>🐟</span><b class="pr-prod">פילה סלמון נורווגי 1.4-1.8 קג בדיצה עם עור</b><span class="pr-chain">נתיב החסד</span><span class="verified">✓ רשמי</span><span class="dealbadge">🔥 מבצע: סלמון- 59.9</span><span class="pr-amt">₪59.90</span></div></div>';
+    const d = document.createElement('div'); d.className = 'card'; d.style.cssText = 'position:fixed;top:0;right:0;width:376px;z-index:99999'; d.innerHTML = '<div class="grp latest">' + row(false) + row(true) + '</div>'; document.body.appendChild(d);
+    const r = [...d.querySelectorAll('.pr-prod')].map((b) => b.getBoundingClientRect().width); d.remove(); return r;
+  });
+  await ctx.close();
+  assert(w[0] >= 80 && w[1] >= 200, 'רוחב שם המוצר: ' + w.map(Math.round).join(' / '));
+});
+
+await test('🛡️ חומת הגנה: "מי חסמתי" עם ספק וסיבה, טווח חסום מכסה כתובות בתוכו, ואין "תמיד מותר" לתוקפים', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1366, height: 900 } });
+  const t = (m) => new Date(Date.now() - m * 60e3).toISOString();
+  const AD = { country_code: 'AD', country: 'Andorra', org: 'BestDC Limited', hosting: true };
+  const D = { security_events: [{ id: 1, src: 'server', kind: 'ssh', ip: '193.47.62.148', n: 10, detail: { min: 60, geo: AD }, at: t(5) },
+    { id: 2, src: 'server', kind: 'ssh', ip: '2.57.122.164', n: 12, detail: { min: 60, geo: { org: 'X', hosting: true } }, at: t(6) },
+    { id: 3, src: 'server', kind: 'flood', ip: '212.150.10.20', n: 0, detail: { min: 10, geo: { org: 'Bezeq' } }, at: t(7) }],
+  shield_load: [], rate_blocks: [], 'site_config:one': { value: { blocked: [{ ip: '193.47.62.0/24', note: 'BestDC SSH', at: t(1), geo: AD }], allow: [] } } };
+  await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openBO('shield'); }, D);
+  await page.waitForTimeout(2000);
+  const r = await page.evaluate(() => ({ list: (document.querySelector('#shLists [data-shpane=blocked]') || {}).textContent || '',
+    rows: [...document.querySelectorAll('#shTb tr')].map((tr) => ({ ip: tr.cells[2].textContent, acts: tr.cells[4].textContent })) }));
+  assert(r.list.includes('193.47.62.0/24') && r.list.includes('BestDC') && r.list.includes('256') && r.list.includes('ביטול החסימה'), 'הרשימה: ' + r.list.slice(0, 200));
+  const row = (ip) => r.rows.find((x) => x.ip.includes(ip)) || { acts: '' };
+  assert(row('193.47.62.148').acts.includes('חסום לתמיד') && !row('193.47.62.148').acts.includes('תמיד מותר'), 'כתובת בטווח חסום: ' + row('193.47.62.148').acts);
+  assert(!row('2.57.122.164').acts.includes('תמיד מותר') && row('2.57.122.164').acts.includes('כל הטווח'), 'תוקף SSH: ' + row('2.57.122.164').acts);
+  assert(row('212.150.10.20').acts.includes('תמיד מותר'), 'הצפה מכתובת רגילה (נטפרי) — אפשר להתיר');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('📷 תמונות מוצרים בבק אופיס: מי צילם, מי אישר ומתי, תמונה בגדול, ביטול; ממתינות בתור עם התמונה', async () => {
+  for (const vp of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
+    const { ctx, page, errors } = await newPage({ viewport: vp });
+    await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 240; c.height = 320; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 320);
+      x.fillStyle = '#1565c0'; x.fillRect(50, 40, 140, 240); x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.fillText('חלב', 85, 170); window.__img = c.toDataURL('image/jpeg', .8); });
+    const img = await page.evaluate(() => window.__img), now = Date.now(), iso = (h) => new Date(now - h * 36e5).toISOString();
+    const D = { profiles: [{ id: 'u1', name: 'משה כהן' }, { id: 'me', name: 'מנהל' }],
+      product_photos: [{ id: 'p1aaaaaaaa', barcode: '7290004131074', name: 'חלב 3% תנובה', image: img, status: 'approved', created_at: iso(30), by_id: 'u1', credit: 'צילום: משה', reviewed_at: iso(2), reviewed_by: 'me' },
+        { id: 'p2bbbbbbbb', barcode: '7290000066318', name: 'קפה נמס', image: img, status: 'approved', created_at: iso(50), by_id: 'u1', credit: '', reviewed_at: iso(26), reviewed_by: 'me' }] };
+    await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; window.__ppTab = 'approved'; openBO('pphotos'); }, D);
+    await page.waitForTimeout(700);
+    const t = await page.evaluate(() => document.querySelector('#boMain').innerText);
+    const ov = await page.evaluate(() => [...document.querySelectorAll('#boMain .pp53c')].some((c) => [...c.querySelectorAll('.btn')].some((b) => { const r = b.getBoundingClientRect(), k = c.getBoundingClientRect(); return r.left < k.left - 1 || r.right > k.right + 1; })));
+    assert(!ov, 'כפתור יוצא מגבולות הכרטיס');
+    assert(/צילם\/ה: משה כהן/.test(t) && /קרדיט: צילום: משה/.test(t) && /✅ מאושרת/.test(t) && /ע״י מנהל/.test(t) && /ביטול האישור/.test(t) && /נדחו \/ הוחלפו/.test(t), 'מאושרות: ' + t.slice(0, 600));
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '1-מאושרות-מחשב' : '3-מאושרות-טלפון') + '.png' });
+    await page.click('#boMain [data-ppbig="p1aaaaaaaa"]'); await page.waitForTimeout(200);
+    const z = await page.evaluate(() => { const w = document.querySelector('.pp53z img'); return w ? w.getBoundingClientRect().width : 0; });
+    assert(z > 200, 'התמונה לא נפתחה בגדול: ' + z);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '2-תמונה-בגדול-מחשב' : '4-תמונה-בגדול-טלפון') + '.png' });
+    await page.keyboard.press('Escape'); assert(!(await page.$('.pp53z')), 'Esc לא סגר');
+    await page.fill('#ppQ', 'קפה'); const vis = await page.evaluate(() => [...document.querySelectorAll('#boMain .pp53c')].filter((c) => !c.hidden).length);
+    assert(vis === 1, 'חיפוש: ' + vis);
+    // בתור "ממתין לאישור": תמונה חדשה עם התמונה עצמה, ואפשר לאשר
+    D['rpc:staff_pending_items'] = [{ kind: 'photo', ref: 'p3cccccccc', title: '📷 במבה — תמונה חדשה', detail: 'ברקוד 7290000066000', who: 'משה כהן', created_at: iso(0.1), pending: true }];
+    D.product_photos = [{ id: 'p3cccccccc', image: img }];
+    await page.evaluate((D) => { sb = __stub(D); openBO('pending'); }, D); await page.waitForTimeout(700);
+    const pd = await page.evaluate(() => ({ t: document.querySelector('#boMain').innerText, img: !!document.querySelector('#pg-photo img'), btn: !!document.querySelector('#pg-photo [data-pd="photo|p3cccccccc|1"]') }));
+    assert(/תמונת מוצר/.test(pd.t) && pd.img && pd.btn, 'ממתין לאישור: ' + JSON.stringify(pd).slice(0, 400));
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/' + (vp.width > 900 ? '5-ממתין-לאישור-מחשב' : '6-ממתין-לאישור-טלפון') + '.png' });
+    // מעבר מהיר למסך אחר בזמן שהתמונות נטענות — בלי "Cannot set properties of null"
+    await page.evaluate(() => { window.__ppTab = 'approved'; openBO('pphotos'); openBO('dash'); }); await page.waitForTimeout(600);
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינון שנשמר, ומעקב אחרי רשת שמביא לפעמון כשהיא מעלה מחירים', async () => {
+  const asked = [];
+  const now = Math.floor(Date.now() / 1000);
+  const G = [{ chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290004131074', name: 'חלב תנובה 3% 1 ליטר', old: 7.1, new: 6.5, pct: -8.5, at: now - 600, stores: 12, cities: ['בני ברק'] },
+    { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '7290000066318', name: 'במבה 80 גרם', old: 4.9, new: 5.4, pct: 10.2, at: now - 4000, stores: 1, store: { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'השומר', city: 'בני ברק' } },
+    { chain: 'SUPER_SAPIR', chain_name: 'סופר ספיר', code: '7290000171340', name: 'אורז פרסי סוגת 1 ק״ג', old: 11.9, new: 9.9, pct: -16.8, at: now - 5200, stores: 3, cities: ['בני ברק'] },
+    { chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290000042411', name: 'שמן קנולה 1 ליטר', old: 10.5, new: 11.9, pct: 13.3, at: now - 7000, stores: 8, cities: ['בני ברק'] }];
+  const CH = [{ chain: 'SHUFERSAL', name: 'שופרסל דיל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 },
+    { chain: 'SUPER_SAPIR', name: 'סופר ספיר', changes: 29, up: 9, down: 20, last: now - 5200, updated: now - 5000 }];
+  const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
+    const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    if (p === '/cities') return json([{ city: 'בני ברק', stores: 40 }]);
+    if (p === '/updates') { const q = u.searchParams; const d = q.get('dir'), ch = q.get('chain'), cn = q.get('cname');
+      const items = G.filter((g) => (d === 'down' ? g.new < g.old : d === 'up' ? g.new > g.old : true) && (!ch || g.chain === ch) && (!cn || g.chain_name === cn));
+      return json({ since: now - 86400, total: items.length, capped: false, items, chains: CH.filter((c) => !ch || c.chain === ch) }); }
+    return json([]); };
+  for (const [vp, dark, shot] of [[{ width: 390, height: 844 }, false, '1-טלפון'], [{ width: 1280, height: 900 }, false, '2-מחשב'], [{ width: 390, height: 844 }, true, '3-טלפון-מצב-כהה']]) {
+    const { ctx, page, errors } = await newPage({ priceApi, viewport: vp, scale: process.env.SHOTS ? 2 : 1 });
+    await page.evaluate((dark) => { applyConfig('collector', { public: true }); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); if (dark) document.body.classList.add('dark'); storesView = 'upd'; setTab('stores'); }, dark);
+    await page.waitForSelector('#u95Out .upd95r');
+    if (shot === '1-טלפון') {
+      assert(asked.some((q) => q.startsWith('/updates') && /city=בני[+ ]ברק/.test(q)), 'לא ביקשנו עדכונים בעיר של המשתמש: ' + asked.join(' , '));
+      const txt = await page.locator('#upd95').innerText();
+      assert(/חלב תנובה/.test(txt) && /12 סניפים/.test(txt) && /סופר ספיר/.test(txt) && /340 שינויים/.test(txt) && !/זכיין/.test(txt), 'הרשימה או הרשתות: ' + txt);
+      assert(!(await page.$('[data-u95code]')) && !(await page.$('#u95Watch')), 'נשאר מעקב אחרי מוצר או תצוגה');
+      // רק הוזלות, והבחירה נשמרת
+      await page.click('[data-u95dir="down"]'); await page.waitForTimeout(300);
+      assert(asked.some((q) => q.startsWith('/updates') && /dir=down/.test(q)), 'הסינון לא נשלח לשרת');
+      assert(!/במבה/.test(await page.locator('#u95Out').innerText()), 'התייקרות הופיעה ב"הוזלות"');
+      assert(await page.evaluate(() => meData().upd95.p.dir === 'down'), 'הבחירה לא נשמרה');
+      await page.click('[data-u95dir="all"]'); await page.waitForTimeout(300);
+      // לחיצה על רשת = רק הרשת הזו (לפי השם שמוצג), ושאר הרשתות נשארות לבחירה
+      await page.click('[data-u95chain="SHUFERSAL"]'); await page.waitForTimeout(300);
+      assert(asked.some((q) => q.startsWith('/updates') && /chain=SHUFERSAL/.test(q) && /cname=שופרסל[+ ]דיל/.test(q)), 'לחיצה על רשת לא סיננה');
+      assert(await page.locator('.upd95chip').count() === 3, 'הרשתות האחרות נעלמו אחרי בחירה');
+      // 🔔 מעקב אחרי רשת: נשמר, והבדיקה מביאה לפעמון "העלו מחירים חדשים"
+      await page.click('[data-u95fol="RAMI_LEVY"]');
+      const f = await page.evaluate(() => meData().upd95.follow);
+      assert(f.length === 1 && f[0].chain === 'RAMI_LEVY' && f[0].name === 'רמי לוי' && f[0].place === 'city' && f[0].city === 'בני ברק', 'המעקב לא נשמר: ' + JSON.stringify(f));
+      assert(await page.locator('.upd95fw').count() === 1, 'אין שורת "במעקב"');
+      asked.length = 0;
+      await page.evaluate(() => { meData().upd95.follow[0].seen = 1; inbox = []; prefs.nOff = {}; document.dispatchEvent(new Event('visibilitychange')); });
+      await page.waitForFunction(() => inbox.some((x) => x.id.startsWith('upd:')), null, { timeout: 8000 });
+      assert(asked.some((q) => q.startsWith('/updates') && /since=/.test(q) && /chain=RAMI_LEVY/.test(q)), 'בדיקת המעקב לא שאלה על הרשת "מה חדש מאז": ' + asked.join(' , '));
+      const it = await page.evaluate(() => inbox.find((x) => x.id.startsWith('upd:')));
+      assert(/רמי לוי העלו מחירים חדשים/.test(it.title) && /80 שינויי מחיר/.test(it.body) && /30 הוזלות/.test(it.body), 'ההתראה בפעמון: ' + JSON.stringify(it));
+      // מעקבים מהגרסה הקודמת: מעקב אחרי רשת נשאר, מעקב אחרי מוצר יורד
+      const mig = await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, watch: [{ id: 'a', p: { chain: 'SHUFERSAL', place: 'all' }, seen: 5 }, { id: 'b', p: { code: '7290004131074', place: 'city' } }] }; renderStores(); return m.upd95; });
+      assert(!mig.watch && mig.follow.length === 1 && mig.follow[0].chain === 'SHUFERSAL', 'המעבר מהמעקבים הישנים: ' + JSON.stringify(mig));
+      await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, follow: [{ id: 'fx', chain: 'RAMI_LEVY', name: 'רמי לוי', place: 'city', city: 'בני ברק', seen: 1, n: 4 }] }; renderStores(); });
+      await page.waitForSelector('#u95Out .upd95r');
+      // המנהל יכול להסתיר את הכפתור, וכשמחירי השרת כבויים למשתמשים — לא מוצג
+      const segs = await page.evaluate(() => { const a = storeSegsOn().includes('upd'); applyConfig('collector', { public: true, stores_off: ['upd'] }); const b = storeSegsOn().includes('upd'); applyConfig('collector', { public: false }); const c = storeSegsOn().includes('upd'); applyConfig('collector', { public: true }); return [a, b, c]; });
+      assert(segs[0] && !segs[1] && !segs[2], 'הכפתור: ' + segs);
+      await page.evaluate(() => { storesView = 'upd'; renderStores(); }); await page.waitForSelector('#u95Out .upd95r');
+    } else {
+      await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, follow: [{ id: 'fx', chain: 'RAMI_LEVY', name: 'רמי לוי', place: 'city', city: 'בני ברק', seen: 1, n: 4 }] }; renderStores(); });
+      await page.waitForSelector('#u95Out .upd95r');
+    }
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert(wide <= 1, 'גלילה הצידה במסך ' + vp.width + ': ' + wide);
+    if (process.env.SHOTS) { await page.waitForTimeout(300); await page.screenshot({ path: process.env.SHOTS + '/' + shot + '.png', fullPage: false }); }
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+});
+
+await test('קטגוריה שבחרתי למוצר חדש נשמרת — גם כשהענן מחזיר את העותק הישן', async () => {
+  const { ctx, page, errors } = await newPage();
+  const name = 'מוצר בדיקה קטגוריה';
+  await page.evaluate((n) => addItem(n, ''), name);
+  // העותק שכבר נשלח לענן: עם הקטגוריה שהמערכת ניחשה
+  const before = await page.evaluate((n) => { const i = curList().items.find((x) => x.n === n); return { c: i.c, lists: JSON.parse(JSON.stringify(state.lists)) }; }, name);
+  await page.waitForSelector('#unkOk', { timeout: 6000 });
+  const pick = before.c === 'מוצרי ניקיון' ? 'שתייה' : 'מוצרי ניקיון';
+  await page.selectOption('[data-unk] [data-f=cat]', pick);
+  await page.click('#unkOk');
+  await page.waitForTimeout(200);
+  // הענן מחזיר את הרשימה (הד של מה שנשלח לפני הבחירה) — הבחירה לא נדרסת
+  const r = await page.evaluate(([n, lists]) => { applyRemote({ lists }); const i = curList().items.find((x) => x.n === n); return { c: i.c, idx: curList().items.indexOf(i), len: curList().items.length }; }, [name, before.lists]);
+  assert(r.c === pick, 'הקטגוריה חזרה לניחוש: ' + r.c + ' במקום ' + pick);
+  assert(r.idx === r.len - 1, 'המוצר זז ממקומו ברשימה');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('👤 מי הוסיף — גם בתצוגת קטגוריות וגם במצב קנייה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { const l = curList(); l.items.push({ id: 'by1', n: 'חלב', q: '', c: 'מוצרי חלב', e: '🥛', done: false, ts: Date.now(), by: 'רחל' }, { id: 'by2', n: 'לחם', q: '', c: 'לחמים', e: '🍞', done: false, ts: Date.now(), by: myName15() }); save(); render(); });
+  const chat = await page.evaluate(() => document.querySelectorAll('#paneList .by15').length);
+  await page.evaluate(() => { state.group = true; render(); });
+  const grp = await page.evaluate(() => [...document.querySelectorAll('#paneList .it .by15')].map((x) => x.textContent));
+  await page.evaluate(() => openShop26());
+  const shop = await page.evaluate(() => [...document.querySelectorAll('#shop26 .srow .by15')].map((x) => x.textContent));
+  assert(chat === 1, 'בתצוגה הרגילה: ' + chat);
+  assert(grp.length === 1 && grp[0].includes('רחל'), 'בתצוגת קטגוריות: ' + JSON.stringify(grp));
+  assert(shop.length === 1 && shop[0].includes('רחל'), 'במצב קנייה: ' + JSON.stringify(shop));
+  const wide = await page.evaluate(() => { closeShop26(); return document.documentElement.scrollWidth - innerWidth; });
+  assert(wide <= 1, 'גלילה הצידה: ' + wide);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🛍️ מצב קנייה מסודר בדיוק כמו תצוגת הקטגוריות ברשימה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const r = await page.evaluate(() => {
+    const l = curList(); const t = Date.now();
+    [['ירקות', 'עגבניות'], ['מוצרי חלב', 'חלב'], ['בריאות ותרופות', 'אקמול'], ['ירקות', 'מלפפונים'], ['אחר', 'נרות שבת'], ['מוצרי חלב', 'גבינה'], ['לחמים', 'לחם']]
+      .forEach(([c, n], k) => l.items.push({ id: 'o' + k, n, q: '', c, e: '🛒', done: false, ts: t + k }));
+    save(); state.group = true; render();
+    const list = [...document.querySelectorAll('#paneList .grp')].map((g) => [g.querySelector('h3').textContent.replace(/\s*\(\d+\)$/, '').trim(), [...g.querySelectorAll('[data-edititem]')].map((x) => x.textContent.trim())]);
+    openShop26();
+    const shop = []; document.querySelectorAll('#shop26 .sbody > *').forEach((el) => { if (el.tagName === 'H3') shop.push([el.textContent.trim(), []]); else shop[shop.length - 1][1].push(el.querySelector('.nm').textContent.trim()); });
+    closeShop26(); return { list, shop };
+  });
+  assert(JSON.stringify(r.list) === JSON.stringify(r.shop), 'ברשימה: ' + JSON.stringify(r.list) + ' · במצב קנייה: ' + JSON.stringify(r.shop));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🚧 מצב שיפוצים: סגירה בלחיצה, בדיקה לפני פתיחה, ומסך "בשיפוצים" למי שמחובר', async () => {
   const { ctx, page, errors } = await newPage();
   const now = new Date().toISOString();
-  const ev = [{ at: now, kind: 'perm', n: 0, detail: { what: 'mod@x.com נוסף/ה לצוות (moderator)' } }, { at: now, kind: 'sys_change', n: 1, detail: { what: '/home/ubuntu/.ssh/authorized_keys' } }];
+  const ev = [{ at: now, kind: 'role_change', n: 0, detail: { what: 'mod@x.com נוסף/ה לצוות (moderator)' } }, { at: now, kind: 'sys_change', n: 1, detail: { what: '/home/ubuntu/.ssh/authorized_keys' } }];
   const D = { 'site_lock:one': { id: 1, locked: false, server_seen: now, auto_tamper: true, auto_new_device: false }, security_events: ev };
   await page.evaluate((D) => { sb = __stub(D); window.__rc = []; const rpc = sb.rpc; sb.rpc = (n, a) => { window.__rc.push([n, a]); return Promise.resolve({ data: 3, error: null }); };
     authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; window.uiConfirm = async () => true; openBO('lockdown'); }, D);

@@ -1,7 +1,7 @@
 
 /* ================= v25: 🔁 פריטים קבועים — שיהיה קל למצוא =================
    1. יאמי שמה לב: מוצר שנוסף שוב ושוב (≥3 פעמים ב-30 יום, במרווח די קבוע) — מציעה פעם אחת להפוך אותו לקבוע.
-      לכל היותר הצעה אחת ביום, אף פעם לא על מוצר שכבר קבוע, ו"לא תודה" נזכר. יאמי סגורה → בועה קטנה ליד יאמי; לחיצה פותחת את ההצעה.
+      לכל היותר הצעה אחת ביום, אף פעם לא על מוצר שכבר קבוע, ו"לא תודה" נזכר. יאמי סגורה → בועה קטנה ליד הכפתור של יאמי; יאמי פתוחה (או מוצגת כעמודה במחשב) → ההצעה נכתבת בתוך יאמי, ולא בועה מעליה.
    2. במסך "עריכת מוצר" (לחיצה על שם המוצר ברשימה): "🔁 להוסיף אוטומטית" + בחירת תדירות; אם כבר קבוע — "🔁 כל X" עם שינוי/הפסקה.
    3. כפתור קבוע אצל יאמי: "🔁 פריט קבוע". */
 const RC25_STEPS=[1,2,3,4,5,7,14,30],RC25_WIN=30,RC25_DAY=864e5;
@@ -34,7 +34,7 @@ function rc25Text(s){const lab=rc24Label({every:s.every});
 function rc25Post(){const s=rc25Pending;if(!s)return;rc25Pending=null;
   if(rc25HasRule(s.n))return;const d=rc25Data();d.asked[norm(s.n)]=Date.now();
   rc25Sug=s;rc24Say(rc25Text(s),[{l:'✅ '+T('כן, '+rc24Label({every:s.every}),'Yes, '+rc24Label({every:s.every})),s:T('כן, '+rc24Label({every:s.every}),'yes')},{l:T('לא תודה','No thanks'),s:T('לא תודה','no thanks')}]);}
-const rc25BotOpen=()=>{const b=document.querySelector('#botSheet');return !!(b&&b.classList.contains('open'));};
+const rc25BotOpen=()=>{const b=document.querySelector('#botSheet');return !!(b&&b.classList.contains('open'))||yamiDocked();};
 /* אחרי שהמשתמש הוסיף מוצר (בכל דרך) */
 function rc25Added(name){try{
   if(!name||!state.user||(typeof uiCfg!=='undefined'&&uiCfg.botHidden)||document.body.classList.contains('bizmode'))return;

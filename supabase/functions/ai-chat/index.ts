@@ -36,7 +36,7 @@ const SYSTEM_HEAD = `את "יאמי" — העוזרת החכמה של האתר "
 - האתר משמש משפחות בישראל ובחו"ל — שימי לב למטבע, לעיר ולמנהגי ארץ ישראל/חו"ל שמופיעים בהקשר.
 %%TOPIC%%
 - כשצריך מידע עדכני מהאינטרנט (למשל מחירים או חנויות) — השתמשי בחיפוש ברשת, וסכמי במילים שלך.
-- אין באתר מתכונים ואין דברי תורה: אל תתני ואל תציעי מתכונים, הוראות בישול או דברי תורה, ואל תזכירי אותם כחלק מהאתר. אם מבקשים — אמרי בנימוס שזה לא זמין, והציעי עזרה ברשימה, בבית או במחירים.
+%%RECIPES%%
 - שמרי על לשון נקייה ומכבדת. אסור בשום אופן לכתוב קללות, גסויות או תוכן לא צנוע — בשום שפה. אם מבקשים — סרבי בנימוס.
 - אם המשתמש מבקש פעולה באתר (להוסיף/למחוק פריטים, לסיים קנייה, לעבור לשונית, לנווט לסופר וכו') — הפעילי את הכלי site_action עם הפעולות המתאימות, ואחר כך כתבי משפט קצר מה עשית.
 - אל תמציאי מחירים או כתובות. אם אינך יודעת — אמרי זאת.`;
@@ -57,8 +57,30 @@ const TOPIC_USER = `- את עוזרת רק בנושאים האלה: קניות, 
 - על כל נושא אחר (פוליטיקה, חדשות, טכנולוגיה, לימודים, בריאות שאינה תזונה כללית, שיעורי בית, וכו') — עני בנימוס במשפט אחד בלבד שאת עוזרת רק בענייני קניות ומשק הבית, והציעי משהו קשור (למשל רשימה או השוואת מחירים). אל תעני על התוכן עצמו, גם אם מתעקשים.`;
 const TOPIC_ADMIN = `- המשתמש הזה הוא מנהל האתר: מותר לך לעזור לו בכל נושא שהוא מבקש (גם מחוץ לקניות), בכבוד ובצניעות, וכולל שאלות על ניהול האתר.`;
 // מתכונים ודברי תורה הוסרו מהאתר — שורות במדריך של המנהל שמזכירות אותם לא נשלחות לבינה המלאכותית
+// 🍲 מתכונים — רק מהבינה המלאכותית, ורק למשתמשי פרו (נבדק כאן בשרת, לא בדפדפן). אין ספר מתכונים באתר.
+const RECIPES_OFF = `- אין דברי תורה: אל תתני ואל תציעי דברי תורה.
+- מתכונים, רעיונות לבישול והוראות בישול זמינים רק למשתמשי פרו ⭐, והמשתמש הזה עוד לא פרו. אם מבקשים — אל תתני מתכון ואל הוראות בישול. אמרי בנימוס במשפט אחד שמתכונים מיאמי זמינים למשתמשי פרו, ושאפשר לקבל פרו בחינם (מוניטין מדיווחי מחירים ותמונות, או חברים שנרשמים מהקישור האישי) — באזור האישי ← PRO. אחר כך הציעי עזרה ברשימה, בבית או במחירים.`;
+const RECIPES_PRO = `- אין דברי תורה: אל תתני ואל תציעי דברי תורה.
+- 🍲 המשתמש הזה הוא משתמש פרו ⭐: מותר לך לתת מתכונים, רעיונות לארוחות ולשבת, תחליפים ועצות בישול ואפייה — רק על אוכל ובישול (זה בנוסף לנושאים שלמעלה).
+  · כל מתכון כשר בלבד: בלי בשר וחלב יחד (גם לא חמאה/שמנת במנה בשרית), בלי מוצרים לא כשרים. בראש המתכון כתבי אם הוא 🥩 בשרי, 🧀 חלבי או 🥕 פרווה.
+  · שאלות הלכה (בישול בשבת, הפרשת חלה, בדיקת תולעים, המתנה בין בשר לחלב וכו') — אל תפסקי. אמרי בקצרה שבשאלות הלכה יש לשאול רב.
+  · כתבי את המתכון במילים שלך, מסודר וקצר: מצרכים עם כמויות, ואז שלבים ממוספרים. אל תעתיקי מתכונים מאתרים.
+  · בסוף המתכון הוסיפי שורה קצרה: "⚠️ כדאי לבדוק רגישויות ואלרגיות לרכיבים".
+  · אחרי המתכון שאלי: "להוסיף לרשימה את מה שחסר לך?". אם המשתמש מאשר — הפעילי site_action עם add_items רק למצרכים שלא מופיעים ב"מה יש בבית" שבהקשר (ובלי מים, מלח ופלפל), וכתבי מה הוספת ומה דילגת כי כבר יש.`;
+async function proOf(url: string, token: string): Promise<boolean> {
+  // מפתח ציבורי קודם; אם מפתחות legacy כבויים — מפתח השרת (ה-Authorization של המשתמש הוא שקובע מי שואל)
+  for (const key of [Deno.env.get("SUPABASE_ANON_KEY") || "", ...serverKeys()].filter(Boolean)) {
+    try {
+      const c = createClient(url, key, { auth: { persistSession: false }, global: { headers: { Authorization: "Bearer " + token } } });
+      const { data, error } = await c.rpc("pro_status");
+      if (!error) return !!(data as { pro?: boolean } | null)?.pro;
+      console.error("pro_status", error.message);
+    } catch (e) { console.error("pro_status", e); }
+  }
+  return false;
+}
 const cleanGuide = (g: string) => g.split("\n").filter((l) => !/(מתכון|מתכונים|מתכוני|דבר תורה|דברי תורה|וורט|ד״ת)/.test(l)).join("\n");
-const systemFor = (isAdmin: boolean, guide?: string) => SYSTEM_HEAD.replace("%%TOPIC%%", isAdmin ? TOPIC_ADMIN : TOPIC_USER) + "\n\n" + (guide && guide.trim() ? "מידע על האתר (ממנהל האתר):\n" + cleanGuide(guide).slice(0, 6000) : SITE_GUIDE);
+const systemFor = (isAdmin: boolean, guide?: string, isPro = false) => SYSTEM_HEAD.replace("%%TOPIC%%", isAdmin ? TOPIC_ADMIN : TOPIC_USER).replace("%%RECIPES%%", isPro || isAdmin ? RECIPES_PRO : RECIPES_OFF) + "\n\n" + (guide && guide.trim() ? "מידע על האתר (ממנהל האתר):\n" + cleanGuide(guide).slice(0, 6000) : SITE_GUIDE);
 
 
 const SITE_ACTION_TOOL = {
@@ -161,7 +183,7 @@ Deno.serve(withOriginCheck(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
 
-  let reqBody: { ping?: boolean; messages?: ChatTurn[]; context?: string; diag?: boolean; vision?: string; images?: string[]; text?: string; webprices?: { query?: string; city?: string }; nearby?: { where?: string; kind?: string }; categorize?: { items?: unknown[]; cats?: unknown[] } } = {};
+  let reqBody: { ping?: boolean; transcribe?: { audio?: string; lang?: string }; messages?: ChatTurn[]; context?: string; diag?: boolean; vision?: string; images?: string[]; text?: string; webprices?: { query?: string; city?: string }; nearby?: { where?: string; kind?: string }; categorize?: { items?: unknown[]; cats?: unknown[] } } = {};
   try { reqBody = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   // "חימום": האתר שולח ping כשפותחים את יאמי, כדי שהשאלה עצמה לא תחכה להפעלה של השרת
   if (reqBody.ping) return json({ ok: true });
@@ -209,7 +231,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const out: Record<string, unknown> = {
       version: 2, enabled: !!cfg.enabled, audience: cfg.audience === "all" ? "all" : "admin", provider: prov,
       hasGeminiKey: geminiKeys().length > 0, geminiKeys: geminiKeys().length, hasClaudeKey: !!Deno.env.get("ANTHROPIC_API_KEY"),
-      geminiModel: String(cfg.geminiModel || "gemini-2.5-flash"),
+      geminiModel: String(cfg.geminiModel || GEMINI_DEFAULT),
     };
     if (prov === "gemini" && out.hasGeminiKey) {
       const t = await geminiCall(geminiKeys()[0], String(out.geminiModel), "ענה במילה אחת.", [{ role: "user", parts: [{ text: "שלום" }] }], false);
@@ -256,6 +278,27 @@ Deno.serve(withOriginCheck(async (req) => {
 
   const body = reqBody;
 
+  // 🎤 רשימה קולית בטלפון שאין בו זיהוי דיבור (בלי אפליקציית Google, או שהסינון חוסם אותה): האתר מקליט בעצמו (WAV קצר)
+  // ושולח לכאן — Gemini כותב מה נאמר. ההקלטה לא נשמרת אצלנו. נספר במכסה היומית כמו כל שאלה
+  if (body.transcribe && typeof body.transcribe === "object") {
+    const audio = String(body.transcribe.audio || "");
+    if (!/^data:audio\/wav;base64,/.test(audio) || audio.length > 2_000_000) return json({ error: "no_input" }, 400);
+    const gKey = provider === "gemini" ? apiKey : geminiKeys()[0];
+    if (!gKey) return json({ disabled: true, reason: "no_key" });
+    const en = /^en/i.test(String(body.transcribe.lang || ""));
+    const mime = "audio/wav", data = audio.slice(audio.indexOf(",") + 1);
+    const r = await geminiFetch(gKey, GEMINI_DEFAULT, {
+      contents: [{ role: "user", parts: [
+        { text: (en ? "Transcribe this short recording of someone saying grocery items, in English. "
+          : "תמללי את ההקלטה הקצרה הזאת בעברית, בדיוק כפי שנאמרה (בדרך כלל רשימת מוצרים לקנייה). ")
+          + "Return only the spoken words, no comments. If nothing was said, return an empty string." },
+        { inline_data: { mime_type: mime, data } },
+      ] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 600 },
+    }, { timeoutMs: 25000 });
+    if (!r.ok) return json({ error: "ai_failed", ...(isAdmin ? { detail: `Gemini ${r.status} (${r.model}): ${r.error}` } : {}) }, r.status === 429 ? 429 : 502);
+    return json({ transcript: partsText(r.data).replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 1000) });
+  }
   // הצעת קטגוריה למוצרים חדשים שלא במאגר (המשתמש מאשר או משנה)
   if (body.categorize && typeof body.categorize === "object") {
     const items = (Array.isArray(body.categorize.items) ? body.categorize.items : []).map((x) => String(x).slice(0, 60)).filter(Boolean).slice(0, 30);
@@ -264,7 +307,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const prompt = `סווגי כל מוצר לאחת מהקטגוריות האלה בלבד: ${cats.join(" | ")}.\nהחזירי JSON בלבד במבנה {"items":[{"name":"שם המוצר בדיוק כמו שקיבלת","category":"אחת מהקטגוריות"}]}. אם לא בטוחה — "אחר".`;
     try {
       const raw = provider === "gemini"
-        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash", prompt, [], items.join("\n"))
+        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT, prompt, [], items.join("\n"))
         : await visionClaude(apiKey, ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5", prompt, [], items.join("\n"), isAdmin ? 8000 : USER_MAX_TOKENS);
       const m = raw.match(/\{[\s\S]*\}/);
       const parsed = m ? JSON.parse(m[0]) : null;
@@ -292,7 +335,7 @@ Deno.serve(withOriginCheck(async (req) => {
         return json({ receipt: rc });
       }
       const raw = provider === "gemini"
-        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash", prompt, imgs, txt)
+        ? await visionGemini(apiKey, /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT, prompt, imgs, txt)
         : await visionClaude(apiKey, ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5", prompt, imgs, txt);
       const m = raw.match(/\{[\s\S]*\}/);
       const parsed = m ? JSON.parse(m[0]) : null;
@@ -314,7 +357,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const where = String(nb.where || "").slice(0, 160), kind = String(nb.kind || "סופרמרקטים וחנויות מכולת").slice(0, 60);
     if (!where.trim()) return json({ error: "no_input" }, 400);
     if (provider !== "gemini") return json({ text: "", web: false });
-    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash";
+    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT;
     const r = await geminiFetch(apiKey, gm, {
       contents: [{ role: "user", parts: [{ text: `חפשי בגוגל ${kind} הכי קרובים ל: ${where}. כתבי בעברית רשימה של עד 8 מקומות, מהקרוב לרחוק: שם — כתובת — מרחק משוער — שעות פתיחה אם ידוע — טלפון אם ידוע. אל תמציאי מקומות או כתובות; אם לא בטוחה — אל תכללי.` }] }],
       tools: [{ google_search: {} }],
@@ -330,7 +373,7 @@ Deno.serve(withOriginCheck(async (req) => {
     const wq = String(body.webprices.query || "").slice(0, 120), city = String(body.webprices.city || "").slice(0, 40);
     if (!wq.trim()) return json({ error: "no_input" }, 400);
     if (provider !== "gemini") return json({ text: "", web: false });
-    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash";
+    const gm = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT;
     const r = await geminiFetch(apiKey, gm, {
       contents: [{ role: "user", parts: [{ text: `חפשי ברשת מחירים עדכניים בישראל של: ${wq}${city ? ` (באזור ${city})` : ""} ברשתות סופרמרקט (שופרסל, רמי לוי, ויקטורי, יוחננוף, אושר עד, יינות ביתן, חצי חינם, קרפור ועוד) ובאתרי השוואת מחירים. כתבי בעברית רשימה קצרה: רשת — מחיר — מקור, מהזול ליקר, ומשפט אחד מה הכי משתלם. אם לא מצאת מחיר אמין — אמרי זאת. אל תמציאי מחירים.` }] }],
       tools: [{ google_search: {} }],
@@ -366,16 +409,18 @@ Deno.serve(withOriginCheck(async (req) => {
     ],
   });
 
+  // ⭐ פרו? נבדק כאן בשרת עם הטוקן של המשתמש (pro_status — אותו חישוב כמו מסך הפרו), כדי שאי אפשר לעקוף מהדפדפן
+  const isPro = isAdmin || await proOf(url, token);
   const instructions = String(cfg.instructions || "").slice(0, 6000);
   if (provider === "gemini") {
-    const gModel = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : "gemini-2.5-flash";
-    return await askGemini(apiKey, gModel, isAdmin, systemFor(isAdmin, String(cfg.siteGuide || "")) + "\n- (בחיבור הזה אין חיפוש ברשת — עני מהידע שלך, ואם אינך בטוחה, אמרי זאת.)" + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), turns, context);
+    const gModel = /^[a-z0-9.\-]{3,60}$/.test(String(cfg.geminiModel || "")) ? String(cfg.geminiModel) : GEMINI_DEFAULT;
+    return await askGemini(apiKey, gModel, isAdmin, systemFor(isAdmin, String(cfg.siteGuide || ""), isPro) + "\n- (בחיבור הזה אין חיפוש ברשת — עני מהידע שלך, ואם אינך בטוחה, אמרי זאת.)" + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), turns, context);
   }
 
   const model = ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5";
   const effort = ["low", "medium", "high"].includes(String(cfg.effort)) ? String(cfg.effort) : "medium";
   const system: Anthropic.Beta.BetaTextBlockParam[] = [
-    { type: "text", text: systemFor(isAdmin, String(cfg.siteGuide || "")) + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), cache_control: { type: "ephemeral" } },
+    { type: "text", text: systemFor(isAdmin, String(cfg.siteGuide || ""), isPro) + (instructions ? `\n\nהנחיות אישיות ממנהל האתר (עדיפות עליונה):\n${instructions}` : ""), cache_control: { type: "ephemeral" } },
   ];
   const tools: Anthropic.Beta.BetaToolUnion[] = [
     { type: "web_search_20260209", name: "web_search", max_uses: isAdmin ? 3 : USER_TOOL_ROUNDS, user_location: { type: "approximate", country: "IL", timezone: "Asia/Jerusalem" } },
@@ -464,7 +509,10 @@ const GEMINI_TOOLS = [{
 
 type GPart = { text?: string; functionCall?: { name: string; args?: Record<string, unknown> }; functionResponse?: unknown; thought?: boolean };
 // מודלים חלופיים — אם גוגל הפסיקה מודל, מנסים את הבא בתור
-const GEMINI_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-lite-latest"];
+// נובמבר 2026: גוגל סגרה את gemini-2.0 / 2.5 למפתחות חדשים (404 "no longer available to new users") — ומכאן כל הבינה המלאכותית נפלה.
+// לכן ברירת המחדל היא הכינוי "latest" (גוגל מעבירה אותו לבד לדגם הנוכחי), ואחריו הדגמים שגוגל עצמה המליצה עליהם בהודעת השגיאה
+const GEMINI_DEFAULT = "gemini-flash-latest";
+const GEMINI_FALLBACKS = ["gemini-flash-latest", "gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"];
 // שליחה לגוגל עם גיבוי: אם המודל עמוס (503), נכשל (5xx), במכסה (429) או לא קיים (404) — עוברים למודל הבא.
 // אחרי שכל המודלים עמוסים — מחכים רגע ומנסים סיבוב נוסף. שגיאת מפתח/הרשאה — עוצרים מיד.
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -923,7 +971,7 @@ async function readReceipt(provider: string, apiKey: string, cfg: Record<string,
   const deadline = Date.now() + RECEIPT_DEADLINE_MS;
   const okName = (x: unknown) => /^[a-z0-9.\-]{3,60}$/.test(String(x || "")) ? String(x) : "";
   // Gemini: קודם המודל החזק (Pro), ואם הוא לא זמין/במכסה — המודל שנבחר בבק אופיס ושאר המודלים. אפשר לקבוע אחר ב-site_config.ai.receiptModel
-  const strong = okName(cfg.receiptModel) || "gemini-2.5-pro", flash = okName(cfg.geminiModel) || "gemini-2.5-flash";
+  const strong = okName(cfg.receiptModel) || "gemini-pro-latest", flash = okName(cfg.geminiModel) || GEMINI_DEFAULT;
   const claudeModel = ALLOWED_MODELS.includes(String(cfg.model)) ? String(cfg.model) : "claude-opus-5";
   const ask = async (prompt: string, schema?: Record<string, unknown>) => provider === "gemini"
     ? await receiptGemini(apiKey, strong, flash, prompt, imgs, txt, deadline, schema)

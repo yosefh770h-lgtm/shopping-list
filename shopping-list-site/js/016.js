@@ -93,7 +93,7 @@ async bot(){
   '<div class="card"><h2>🧠 בינה מלאכותית</h2><p class="muted">כשהבוט לא יודע לענות — הוא שואל את הבינה המלאכותית, שיכולה לחפש באינטרנט מתכונים ותשובות, ולבצע פעולות באתר. דורש הגדרה חד־פעמית של פונקציית השרת ומפתח API (ראו README). שאלות היום: '+usedToday+'</p>'+
   '<div class="check"><input type="checkbox" id="aiOn" '+(ai.enabled?'checked':'')+'><label for="aiOn" style="margin:0;color:var(--text)">הבינה המלאכותית פעילה</label></div>'+
   '<div class="row"><div><label>ספק הבינה המלאכותית</label><select id="aiProv"><option value="gemini"'+(ai.provider!=='claude'?' selected':'')+'>Google Gemini — חינם (עם מגבלה יומית)</option><option value="claude"'+(ai.provider==='claude'?' selected':'')+'>Claude — בתשלום לפי שימוש</option></select></div>'+
-  '<div><label>מודל Gemini</label><input id="aiGModel" list="aiGModels" dir="ltr" value="'+esc(ai.geminiModel||'gemini-2.5-flash')+'"><datalist id="aiGModels"><option value="gemini-2.5-flash"><option value="gemini-2.5-flash-lite"></datalist></div></div>'+
+  '<div><label>מודל Gemini</label><input id="aiGModel" list="aiGModels" dir="ltr" value="'+esc(ai.geminiModel||'gemini-flash-latest')+'"><datalist id="aiGModels"><option value="gemini-flash-latest"><option value="gemini-3.8-flash"><option value="gemini-flash-lite-latest"></datalist></div></div>'+
   '<p class="muted">💡 Gemini החינמי: מפתח בחינם מ-Google AI Studio (הוראות ב"⚙️ הגדרה ראשונית" ← שלב 3). יש מגבלת שאלות לדקה וליום (גוגל קובעת ומשנה אותה), ובמסלול החינמי גוגל רשאית להשתמש בשאלות לשיפור השירות שלה.</p>'+
   '<div class="row"><div><label>למי זה פתוח</label><select id="aiAud"><option value="admin"'+(ai.audience!=='all'?' selected':'')+'>רק לי (המנהל) — לבדיקה</option><option value="all"'+(ai.audience==='all'?' selected':'')+'>לכל המשתמשים</option></select></div>'+
   '<div><label>מודל</label><select id="aiModel">'+[['claude-opus-5','Claude Opus 5 — הכי חכם (מומלץ)'],['claude-sonnet-5','Claude Sonnet 5 — חכם וזול יותר'],['claude-haiku-4-5','Claude Haiku 4.5 — מהיר וזול'],['claude-fable-5-1','Claude Fable 5.1 — הכי חזק, יקר']].map(([v,l])=>'<option value="'+v+'"'+((ai.model||'claude-opus-5')===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>'+
@@ -139,7 +139,7 @@ async bot(){
     }else h+=row(data.hasClaudeKey,'המפתח ANTHROPIC_API_KEY שמור בשרת','ב-<a href="'+secUrl+'" target="_blank" rel="noopener">Supabase ← Secrets</a>: Name <code dir="ltr">ANTHROPIC_API_KEY</code> ← Save.');
     o.innerHTML=h+(data.enabled&&(!data.test||data.test.ok)?'<p class="muted">💡 יאמי עונה קודם בעצמה על דברים שהיא מכירה (רשימה, מתכונים, זמנים...) ופונה לבינה המלאכותית רק בשאלות אחרות. כדי לשאול את הבינה ישירות כותבים: <b>בינה: השאלה שלך</b></p>':'');
   };
-  $('#aiSave').onclick=()=>setCfg('ai',{provider:$('#aiProv').value,geminiModel:($('#aiGModel').value.trim()||'gemini-2.5-flash').slice(0,60),enabled:$('#aiOn').checked,audience:$('#aiAud').value,model:$('#aiModel').value,effort:$('#aiEffort').value,dailyLimit:Math.max(1,Math.min(1000,+$('#aiLimit').value||30)),instructions:$('#aiInstr').value.trim()});
+  $('#aiSave').onclick=()=>setCfg('ai',{provider:$('#aiProv').value,geminiModel:($('#aiGModel').value.trim()||'gemini-flash-latest').slice(0,60),enabled:$('#aiOn').checked,audience:$('#aiAud').value,model:$('#aiModel').value,effort:$('#aiEffort').value,dailyLimit:Math.max(1,Math.min(1000,+$('#aiLimit').value||30)),instructions:$('#aiInstr').value.trim()});
   $('#bSave').onclick=()=>setCfg('bot',{welcome:$('#bWelcome').value.trim(),bannedExtra:$('#bBanned').value.split(',').map(x=>x.trim()).filter(Boolean)});
   }
   $('#kAdd').onclick=async()=>{const q=$('#kQ').value.trim(),a=$('#kA').value.trim();if(!q||!a)return;if(await ok(sb.from('bot_knowledge').insert({question:q,answer:a,author_id:me.id,author_name:'מנהל האתר',status:'approved'}),'✅ נוסף'))show('bot');};
@@ -505,7 +505,7 @@ VIEWS.stores=async function(){
 VIEWS.reporters=async function(){
   const {data,error}=await sb.rpc('reporter_scores');const list=data||[];
   $('#boMain').innerHTML='<div class="card"><h2>⭐ דירוג המדווחים</h2><p class="muted">זה אותו מוניטין שקובע פרו (הערכים נקבעים ב⭐ מוניטין ופרו): דיווח מאושר +'+repPts('pts_price')+', אישור ממשתמש אחר +'+repPts('pts_confirm')+', תמונה +'+repPts('pts_photo')+', וגם חברים ושיתופים. אפשר להוסיף או להוריד בונוס. תגים: 🥉 5 · 🥈 15 · 🥇 40 · 💎 70 — מוצגים ליד השם בכל מחיר.</p>'+(error?'<p class="muted">⚠️ צריך להריץ שוב את קוד ה-SQL</p>':'')+
-    (list.length?'<div class="tw"><table><thead><tr><th>#</th><th>מדווח</th><th>דיווחים</th><th>אישורים</th><th>בונוס</th><th>מוניטין</th><th></th></tr></thead><tbody>'+list.map((r,i)=>'<tr data-id="'+r.user_id+'"><td>'+(i+1)+'</td><td>'+esc(r.name)+' '+repBadge(r.score)+'</td><td>'+r.reports+'</td><td>'+r.confirms+'</td><td>'+r.bonus+'</td><td><b>'+r.score+'</b></td><td style="white-space:nowrap"><button class="btn sm" data-d="5">+'+5*repPts('pts_bonus')+'</button> <button class="btn sm sec" data-d="-5">−'+5*repPts('pts_bonus')+'</button></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">עוד אין דיווחים</p>')+'</div>';
+    (list.length?'<div class="tw"><table><thead><tr><th>#</th><th>מדווח</th><th>דיווחים</th><th>אישורים</th><th>בונוס</th><th>מוניטין</th><th></th></tr></thead><tbody>'+list.map((r,i)=>'<tr data-id="'+r.user_id+'"><td>'+(i+1)+'</td><td>'+esc(r.name)+' '+repBadge(r.score,r.pro)+'</td><td>'+r.reports+'</td><td>'+r.confirms+'</td><td>'+r.bonus+'</td><td><b>'+r.score+'</b></td><td style="white-space:nowrap"><button class="btn sm" data-d="5">+'+5*repPts('pts_bonus')+'</button> <button class="btn sm sec" data-d="-5">−'+5*repPts('pts_bonus')+'</button></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">עוד אין דיווחים</p>')+'</div>';
   $('#boMain').onclick=async e=>{const b=e.target.closest('[data-d]');if(!b)return;const id=b.closest('[data-id]').dataset.id;if(await ok(sb.rpc('rep_bonus_add',{p_user:id,p_delta:+b.dataset.d}),'✔ עודכן'))show('reporters');};
 };
 
@@ -1317,17 +1317,19 @@ VIEWS.clothing=async function(){
 
 /* ---------- ✅ ממתין לאישור — הכל במקום אחד ---------- */
 if(!MOD_TABS.includes('pending'))MOD_TABS.push('pending');
-const PK={bot:'🤖 לימוד לבוט',review:'⭐ חוות דעת על האתר',chain:'🏪 חנות חדשה',branch:'📍 סניף חדש',price:'💰 מחיר',post:'📣 מבצע של חנות',flag:'⚠️ מחיר שסומן "לא נכון"',feedback:'💌 הערה',chat:'💬 הודעה בצ׳אט',message:'📨 פנייה לחנות',bizreq:'🏢 בקשת הצטרפות של עסק',abuse:'🚫 שפה לא נקייה',tip:'💰 טיפ לחיסכון',suggest:'💡 הצעה חדשה בלוח (✔ = ראיתי · ✖ = הסתרה)',torah:'📜 דבר תורה',recipe:'🍲 מתכון',error:'🐞 תקלה באתר',scrape:'🕵️ מישהו מעתיק מחירים'};
+const PK={bot:'🤖 לימוד לבוט',review:'⭐ חוות דעת על האתר',chain:'🏪 חנות חדשה',branch:'📍 סניף חדש',price:'💰 מחיר',post:'📣 מבצע של חנות',flag:'⚠️ מחיר שסומן "לא נכון"',feedback:'💌 הערה',chat:'💬 הודעה בצ׳אט',message:'📨 פנייה לחנות',bizreq:'🏢 בקשת הצטרפות של עסק',abuse:'🚫 שפה לא נקייה',tip:'💰 טיפ לחיסכון',suggest:'💡 הצעה חדשה בלוח (✔ = ראיתי · ✖ = הסתרה)',torah:'📜 דבר תורה',recipe:'🍲 מתכון',error:'🐞 תקלה באתר',scrape:'🕵️ מישהו מעתיק מחירים',photo:'📷 תמונת מוצר'};
 /* לאן כל סוג נפתח בבק אופיס (לחיצה על פריט = קפיצה ישר אליו) */
-const PSEC={bot:'bot',review:'reviews',chain:'chains',branch:'chains',price:'prices',post:'posts',flag:'prices',feedback:'feedback',chat:'support',message:'messages',bizreq:'bizreq',abuse:'abuse',tip:'community',suggest:'community',error:'errors',scrape:'scrapers'};
+const PSEC={bot:'bot',review:'reviews',chain:'chains',branch:'chains',price:'prices',post:'posts',flag:'prices',feedback:'feedback',chat:'support',message:'messages',bizreq:'bizreq',abuse:'abuse',tip:'community',suggest:'community',error:'errors',scrape:'scrapers',photo:'pphotos'};
 /* סוגים שאפשר לאשר/לדחות בשרת (staff_decide). השאר — פותחים ומטפלים במקום */
-const DECIDE_KINDS=['bot','review','chain','branch','price','post','flag','feedback','chat','message','abuse','tip','suggest','torah','recipe','error'];
+const DECIDE_KINDS=['bot','review','chain','branch','price','post','flag','feedback','chat','message','abuse','tip','suggest','torah','recipe','error','photo'];
 const READ_ONLY_KINDS=['chat','message','abuse'];
 const PCR23={bot:'kb',review:'reviews',price:'prices',flag:'prices',post:'posts',chain:'chains',branch:'branches'};
 async function pendingData(){
   const [p,cs,cr,cv]=await Promise.all([sb.rpc('staff_pending_items'),sb.from('clothing_shops').select('id,name,city,created_at').eq('status','pending').limit(200),sb.from('store_recs').select('id,kind,shop,body,section,created_at').eq('status','pending').limit(300),sb.from('cloth_votes').select('id,target,reason,by_name,created_at').eq('vote',-1).eq('handled',false).limit(300)]);
   const seen=await pendSeen();
   const items=(p.data||[]).filter(x=>(isAdmin()||!['feedback','chat','message','abuse'].includes(x.kind))&&!seen[x.kind+':'+x.ref]);
+  /* 📷 תמונות מוצרים: מביאים גם את התמונה עצמה, כדי לראות אותה לפני שמאשרים */
+  const ph=items.filter(x=>x.kind==='photo');if(ph.length){try{const {data}=await sb.from('product_photos').select('id,image').in('id',ph.map(x=>x.ref));const im={};(data||[]).forEach(y=>{im[y.id]=y.image;});ph.forEach(x=>{x.img=im[x.ref]||'';});}catch(e){}}
   const cloth=[].concat((cs.data||[]).map(x=>({c:'shop',id:x.id,title:'👗 חנות ביגוד: '+x.name,detail:x.city,crk:'shops',at:x.created_at})),
     (cr.data||[]).map(x=>({c:x.kind==='category'?'cat':'rec',id:x.id,title:(x.kind==='category'?'🗂️ בקשה לקטגוריה: ':x.kind==='item'?'💡 מוצר לחתונה: ':'⭐ המלצה: ')+(x.kind==='store'?x.shop:x.body),detail:x.kind==='store'?x.body:'',crk:'clothing',at:x.created_at})),
     (cv.data||[]).map(x=>({c:'report',id:x.id,title:'❌ דיווח "לא נכון" על '+(x.target==='shop'?'חנות ביגוד':'המלצה'),detail:x.reason,who:x.by_name,at:x.created_at})));
@@ -1349,7 +1351,7 @@ const _v18OpenBO=window.openBO;window.openBO=async function(){const args=argumen
 function boJump(sec,ref,hint,prep){if(!allowed(sec)){flash('אין הרשאה למסך הזה');return;}
   if(prep)prep();show(sec);const t0=Date.now();hint=String(hint||'').replace(/\s+/g,' ').trim().slice(0,40);
   const find=()=>{const m=$('#boMain');if(!m||cur!==sec)return null;
-    if(ref&&String(ref).length>=8){const r=String(ref);for(const el of m.querySelectorAll('*'))for(const a of el.attributes)if(a.name.startsWith('data-')&&a.value===r)return el.closest('.item,tr,.c44,article,li,.card')||el;}
+    if(ref&&String(ref).length>=8){const r=String(ref);for(const el of m.querySelectorAll('*'))for(const a of el.attributes)if(a.name.startsWith('data-')&&a.value===r)return el.closest('.item,tr,.c44,.pp53c,article,li,.card')||el;}
     if(hint.length>=3){let best=null;m.querySelectorAll('.item,tr,.c44,article,li,details').forEach(el=>{if(el.textContent.replace(/\s+/g,' ').includes(hint)&&(!best||best.contains(el)))best=el;});return best;}
     return null;};
   const tick=()=>{if(cur!==sec)return;const el=find();
@@ -1363,7 +1365,7 @@ function boJump(sec,ref,hint,prep){if(!allowed(sec)){flash('אין הרשאה ל
 /* כל פריט ממתין בתבנית אחת: [מסך, מזהה, טקסט לחיפוש, הכנה לפני הפתיחה] */
 function pendTarget(x){if(x.c){return ['clothing',x.id,x.title,()=>{VIEWS.clothing.tab='pending';}];}
   const sec=PSEC[x.kind];if(!sec)return null;
-  return [sec,x.kind==='scrape'?'':x.ref,x.kind==='scrape'?String(x.ref||'').split(' ').pop():x.kind==='error'?x.title:(x.detail||x.title),x.kind==='tip'?()=>{window.__bo44tab='tips';}:null];}
+  return [sec,x.kind==='scrape'?'':x.ref,x.kind==='scrape'?String(x.ref||'').split(' ').pop():x.kind==='error'?x.title:(x.detail||x.title),x.kind==='tip'?()=>{window.__bo44tab='tips';}:x.kind==='photo'?()=>{window.__ppTab='pending';}:null];}
 function pendGoAttr(x){const t=pendTarget(x);return t?' data-pjump="'+esc(JSON.stringify([x.c?'c':x.kind,x.c?x.id:x.ref]))+'"':'';}
 function pendRow(x,inner,btns){const t=pendTarget(x);
   return '<div class="item">'+(t?'<button class="pdgo"'+pendGoAttr(x)+'>'+inner+'<span class="pdsee">👁️ לפתוח ולראות ←</span></button>':inner)+'<div class="row" style="margin-top:6px">'+btns+'</div></div>';}
@@ -1376,7 +1378,7 @@ VIEWS.pending=async function(){
     (n?'<div class="pdsum">'+kinds.map(k=>'<button data-pgrp="'+esc(k)+'">'+esc(label(k))+' · <b>'+groups[k].length+'</b></button>').join('')+(d.cloth.length?'<button data-pgrp="cloth">👗 ביגוד וחתונה · <b>'+d.cloth.length+'</b></button>':'')+'</div>':'<p style="font-size:18px;margin-top:10px">🎉 הכל מטופל!</p>')+'</div>';
   kinds.forEach(k=>{const dec=DECIDE_KINDS.includes(k),ro=READ_ONLY_KINDS.includes(k)||k==='error';
     h+='<div class="card" id="pg-'+esc(k)+'"><h2>'+esc(label(k))+' ('+groups[k].length+')</h2>'+groups[k].map(x=>pendRow(x,
-      '<b>'+esc(x.title||'')+'</b>'+(x.detail?'<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(String(x.detail).slice(0,400))+'</div>':'')+'<div class="muted">'+(PCR23[k]?crSlot(PCR23[k],x.ref,{f:x.who||''}):esc(x.who||''))+' · '+esc(fmt(x.created_at))+'</div>',
+      (x.img&&/^data:image\/jpeg;base64,/.test(x.img)?'<img src="'+esc(x.img)+'" alt="" style="width:96px;height:96px;object-fit:contain;background:#fff;border-radius:10px;float:inline-start;margin-inline-end:10px">':'')+'<b>'+esc(x.title||'')+'</b>'+(x.detail?'<div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(String(x.detail).slice(0,400))+'</div>':'')+'<div class="muted">'+(PCR23[k]?crSlot(PCR23[k],x.ref,{f:x.who||''}):esc(x.who||''))+' · '+esc(fmt(x.created_at))+'</div>',
       !dec?(isAdmin()?'<button class="btn sm" data-pseen="'+esc(k+':'+x.ref)+'">✔ קראתי</button>':''):ro?'<button class="btn sm" data-pd="'+esc(k)+'|'+esc(x.ref)+'|1">✔ טופל</button>':'<button class="btn sm" data-pd="'+esc(k)+'|'+esc(x.ref)+'|1">✔ אישור</button><button class="btn sm bad" data-pd="'+esc(k)+'|'+esc(x.ref)+'|0">✖ דחייה</button>')).join('')+'</div>';});
   if(d.cloth.length)h+='<div class="card" id="pg-cloth"><h2>👗 ביגוד וחתונה ('+d.cloth.length+')</h2>'+d.cloth.map(x=>pendRow(x,
     '<b>'+esc(x.title)+'</b>'+(x.detail?'<div>'+esc(x.detail)+'</div>':'')+'<div class="muted">'+(x.crk?crSlot(x.crk,x.id):esc(x.who||''))+' · '+esc(fmt(x.at))+'</div>',
@@ -1597,7 +1599,7 @@ VIEWS.prices=async function(){
       'גם המחירים מהשרת עולים לאתר (להשוואה הרגילה) רק כשזה דלוק. בעמודה 👁️ בטבלה בוחרים אילו רשתות המשתמשים רואים: רשת בלי 👁️ ממשיכה להיאסף בשרת, אבל לא מוצגת לאף אחד, והמחירים שלה יורדים מהאתר.</p></div>'+
     '<div style="margin:8px 0"><label style="display:flex;gap:6px;align-items:center;cursor:pointer;margin:0;color:var(--text)"><input type="checkbox" id="colNear" '+(c.near_deals_off?'':'checked')+'> <b>📍 מבצעים בסניפים הקרובים — לכל המשתמשים</b></label><p class="muted" style="margin:4px 0 0">המבצעים האמיתיים מקבצי הרשתות בסניפים הכי קרובים למשתמש (עם כפתור Waze), ב"מחירים ← מבצעים", וגם מעקב מבצעים עם התראות. עובד גם כשהשוואת החנויות כבויה.</p></div>'+
     '<div style="margin:8px 0"><b>🏪 לשונית החנויות — אילו כפתורים המשתמשים רואים:</b><div class="row" style="flex-wrap:wrap;gap:14px;margin-top:6px">'+
-      [['feed','📰 מבצעים ועדכונים'],['dir','🏪 החנויות'],['branches','📍 סניפים ווייז'],['clothing','👗 ביגוד וחתונה']].map(([k,l])=>'<label style="display:flex;gap:6px;align-items:center;cursor:pointer;margin:0;color:var(--text)"><input type="checkbox" data-colseg="'+k+'" '+((c.stores_off||[]).includes(k)?'':'checked')+'> '+l+'</label>').join('')+
+      [['upd','🕘 עדכוני מחירים'],['feed','📰 מבצעים ועדכונים'],['dir','🏪 החנויות'],['branches','📍 סניפים ווייז'],['clothing','👗 ביגוד וחתונה']].map(([k,l])=>'<label style="display:flex;gap:6px;align-items:center;cursor:pointer;margin:0;color:var(--text)"><input type="checkbox" data-colseg="'+k+'" '+((c.stores_off||[]).includes(k)?'':'checked')+'> '+l+'</label>').join('')+
       '</div><p class="muted" style="margin:4px 0 0">"💰 איפה הכי זול" מופיע ראשון כשהשוואת החנויות מוצגת (המתג למעלה).</p></div>'+
     '<div style="margin:8px 0"><b>📣 באנר קטן "איפה הכי זול" בראש הרשימה:</b><div class="row" style="flex-wrap:wrap;gap:14px;align-items:center;margin-top:6px">'+
       '<label style="display:flex;gap:6px;align-items:center;cursor:pointer;margin:0;color:var(--text)"><input type="checkbox" id="colPromo" '+(c.promo_off?'':'checked')+'> להציג</label>'+

@@ -210,6 +210,70 @@ def test_api_compare_and_cors(built):
     assert "access-control-allow-origin" not in bad.headers
 
 
+def test_compare_by_weight(built):
+    """מוצר במשקל: "עגבניות*1.5k" = 1.5 ק"ג ← המחיר לק"ג כפול המשקל, לא מחיר של "יחידה"."""
+    _, api = built
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app)
+    body = c.get("/compare", params={"items": "עגבניות*1.5k|במבה*2", "city": "בני ברק"}).json()
+    assert body["items"][0] == {"q": "עגבניות", "qty": 1, "kg": 1.5}
+    shu = next(s for s in body["stores"] if s["chain"] == "SHUFERSAL")
+    tom = shu["lines"][0]
+    assert tom["found"] and tom["weighted"] and tom["per_kg"] == 6.9 and tom["kg"] == 1.5 and tom["cost"] == 10.35
+    assert shu["lines"][1]["cost"] == 11.8 and "kg" not in shu["lines"][1]
+    one = c.get("/prices", params={"store": "7290027600007:202", "items": "עגבניות*0.5k"}).json()["items"][0]
+    assert one["kg"] == 0.5 and one["matches"][0]["cost"] == 3.45
+    assert api.per_kg(3.5, 1, "100 גרם", 1) == 35 and api.per_kg(10, 500, "גרם", 0) == 20 and api.per_kg(7.1, 1, "ליטר", 0) is None
+    assert api.kg_cost(10, 1.2, 20, 0, None)[3] == 3  # 1.2 ק"ג מאריזות של חצי ק"ג ← 3 אריזות
+    # יחיד/רבים: "עגבנייה" מוצא את "עגבניות" הטריות
+    sg = c.get("/prices", params={"store": "7290027600007:202", "items": "עגבנייה*1k"}).json()["items"][0]["matches"]
+    assert sg and sg[0]["per_kg"] == 6.9 and sg[0]["cost"] == 6.9
+    # בלי חמוצים / מרוסק כשמבקשים ירק טרי; פרי/ירק בלי נתון משקל ← המחיר לק"ג (הערכה)
+    assert api.PROCESSED.search("מלפפון במלח 13-17 בית השיטה") and api.PROCESSED.search("עגבניות מרוסקות יכין") and not api.PROCESSED.search("מלפפון")
+    assert api.assumed_per_kg("מלפפון", 7.9, None, None) == (7.9, True)
+    assert api.assumed_per_kg("עגבניות שרי 250 גרם", 6.9, None, None) == (None, False)
+    assert api.assumed_per_kg("מלפפון", 7.9, 7.9, 1) == (7.9, False)
+
+
+FRESH = """<?xml version="1.0" encoding="utf-16"?>
+<prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>501</itemcode><itemname>עגבניות שרי</itemname><itemprice>20.90</itemprice></product>
+<product><itemcode>502</itemcode><itemname>עגבניה</itemname><itemprice>7.90</itemprice></product>
+<product><itemcode>503</itemcode><itemname>עגבניות מרוסקות 180 גרם</itemname><itemprice>5.00</itemprice></product>
+<product><itemcode>504</itemcode><itemname>מלפפונים קורנישונים 670 גרם</itemname><itemprice>15.90</itemprice></product>
+<product><itemcode>505</itemcode><itemname>דאו ספריי דאב מלפפון</itemname><itemprice>41.40</itemprice></product>
+<product><itemcode>506</itemcode><itemname>מלפפון</itemname><itemprice>7.90</itemprice></product>
+<product><itemcode>507</itemcode><itemname>שוופס תפוח מוגז 1.5 ליטר</itemname><itemprice>7.20</itemprice></product>
+<product><itemcode>508</itemcode><itemname>תפוח אדמה לבן</itemname><itemprice>4.90</itemprice></product>
+<product><itemcode>509</itemcode><itemname>תפוח עץ גרני סמית</itemname><itemprice>9.90</itemprice></product>
+<product><itemcode>510</itemcode><itemname>חזה עוף קפוא פרימה</itemname><itemprice>24.90</itemprice></product>
+<product><itemcode>511</itemcode><itemname>חזה עוף טרי עטרה</itemname><itemprice>39.90</itemprice></product>
+<product><itemcode>512</itemcode><itemname>אפרסמון</itemname><itemprice>12.90</itemprice></product>
+</products></prices>"""
+
+
+def test_fresh_by_weight_real_names(built):
+    """שמות אמיתיים מהרשתות: "עגבניות" ← עגבניה רגילה (לא שרי / מרוסקות), "מלפפונים" ← מלפפון (לא חמוצים / דאודורנט),
+    "תפוחים" ← תפוח עץ (לא שוופס / תפוח אדמה), "תפוחי אדמה" ← תפוח אדמה, "חזה עוף" ← טרי (לא קפוא)."""
+    con, api = built
+    cid, sid, items = xmlparse.parse_prices(zipped(FRESH))
+    db.save_prices(con, db.ItemCache(con, "RAMI_LEVY"), db.store_id_for(con, "RAMI_LEVY", cid, sid), items, full=False)
+    con.commit()
+    db.rebuild_popularity(con)
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app)
+    rami = next(s["store"] for s in c.get("/stores", params={"city": "בני ברק"}).json() if s["chain"] == "RAMI_LEVY")
+    got = c.get("/prices", params={"store": rami, "items": "עגבניות*1k|מלפפונים*1k|תפוחים*1k|תפוחי אדמה*1k|חזה עוף*1k"}).json()["items"]
+    first = [it["matches"][0]["name"] if it["matches"] else "" for it in got]
+    assert first == ["עגבניה", "מלפפון", "תפוח עץ גרני סמית", "תפוח אדמה לבן", "חזה עוף טרי עטרה"], first
+    names = {m["name"] for it in got for m in it["matches"]}
+    assert not names & {"עגבניות מרוסקות 180 גרם", "מלפפונים קורנישונים 670 גרם", "דאו ספריי דאב מלפפון", "שוופס תפוח מוגז 1.5 ליטר", "אפרסמון"}, names
+    assert got[0]["matches"][0]["cost"] == 7.9
+    # מי שכותב "עגבניות שרי" מקבל שרי
+    cherry = c.get("/prices", params={"store": rami, "items": "עגבניות שרי*0.5k"}).json()["items"][0]["matches"]
+    assert cherry[0]["name"] == "עגבניות שרי"
+
+
 def test_api_stores_prices_cities(built):
     _, api = built
     from fastapi.testclient import TestClient
@@ -219,7 +283,144 @@ def test_api_stores_prices_cities(built):
     assert c.get("/cities", params={"q": "בני"}).json()[0]["stores"] == 2
     p = c.get("/prices", params={"store": "7290027600007:202", "items": "7290000066318"}).json()
     assert p["items"][0]["matches"][0]["price"] == 5.9
+    # מוצר מדויק שלא נמכר בסניף הזה → ההתאמה הקרובה לפי השם, מסומנת "דומה"
+    name = p["items"][0]["matches"][0]["name"]
+    sim = c.get("/prices", params={"store": "7290027600007:202", "items": name + "#7290000000999"}).json()["items"][0]["matches"]
+    assert sim and sim[0]["similar"] is True
+    exact = c.get("/prices", params={"store": "7290027600007:202", "items": name + "#7290000066318"}).json()["items"][0]["matches"]
+    assert exact[0]["code"] == "7290000066318" and "similar" not in exact[0]
     assert c.get("/compare", params={"items": "חלב"}).status_code == 400
+
+
+def test_prices_exact_pick_falls_back_to_same_size(built):
+    """נבחרה "תבנית 30 L" (ברקוד של רשת אחת) שלא נמכרת בסניף ← ההצעה היא תבנית 30 "גדול" של הסניף,
+    לא "ביצים 18 בינוני" ולא 30 "בינוני" — ומסומנת similar (הלקוח מחליט אם להחליף)."""
+    con, api = built
+    from fastapi.testclient import TestClient
+
+    def add(chain, xml):
+        cid, sid, items = xmlparse.parse_prices(xml.encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>7290006680006</itemcode><itemname>תבנית 30 L ארוז</itemname><itemprice>36.35</itemprice><quantity>30</quantity><unitqty>יחידה</unitqty></product>
+</products></prices>""")
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>7290001201619</ItemCode><ItemName>תבנית ביצים 18 יח בינוני</ItemName><ItemPrice>19.90</ItemPrice><Quantity>18</Quantity><UnitQty>יחידה</UnitQty></Item>
+<Item><ItemCode>7290001201510</ItemCode><ItemName>ביצים 30 יח בינוני ל</ItemName><ItemPrice>33.40</ItemPrice><Quantity>30</Quantity><UnitQty>יחידה</UnitQty></Item>
+<Item><ItemCode>7290011778323</ItemCode><ItemName>ביצים 30 יח' גדול מן</ItemName><ItemPrice>35.90</ItemPrice><Quantity>30</Quantity><UnitQty>יחידה</UnitQty></Item>
+</Items></root>""")
+    con.commit()
+    c = TestClient(api.app)
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "תבנית ביצים#7290006680006"}).json()["items"][0]["matches"]
+    assert m[0]["code"] == "7290011778323" and m[0]["similar"] is True and m[0]["cost"] == 35.9
+    assert api._marks("ביצים גדול 18")[1] == {"l", "18"}
+
+
+def test_absurd_deal_price_uses_description(built):
+    """שוק העיר: DiscountedPrice 0.07 ל"פלפל ירוק 6.9 מוגבל 6 ק\"ג" ← 6.90, לא 4 אגורות. בלי מחיר סביר בתיאור — בלי מבצע."""
+    _, api = built
+    t, reg, deal = api.cost(9.9, 0.6, {"discounted_price": 0.07, "min_qty": 1, "description": 'פלפל ירוק 6.9 מוגבל 6 ק"ג'})
+    assert (t, reg, deal["price"]) == (4.14, 5.94, 6.9)
+    assert api.cost(9.9, 1, {"discounted_price": 0.07, "min_qty": 1, "description": "מבצע"}) == (9.9, 9.9, None)
+    assert xmlparse.unit_deal_price(10, 7.5, "") == 7.5
+
+
+def test_fresh_tomato_beats_canned_and_short_codes_per_chain(built):
+    """אושר עד: "עגבניות" לפי ק"ג החזיר "עגבניות קוביות יכין" (שימורים) ולא "עגבניה" הטרייה.
+    וקוד פנימי קצר הוא מוצר אחר בכל רשת — "402" עגבניה בשופרסל אבל לא ברמי לוי."""
+    con, api = built
+    from fastapi.testclient import TestClient
+
+    def add(chain, xml):
+        cid, sid, items = xmlparse.parse_prices(xml.encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    canned = "".join(f"<Item><ItemCode>72900002074{i:02d}</ItemCode><ItemName>עגבניות קוביות יכין {i}</ItemName><ItemPrice>9.9</ItemPrice></Item>" for i in range(14))
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>7290009000122</ItemCode><ItemName>עגבניה</ItemName><ItemPrice>8.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>8005110170300</ItemCode><ItemName>עגבניות חתוכות דק 3*400</ItemName><ItemPrice>19.9</ItemPrice></Item>
+<Item><ItemCode>402</ItemCode><ItemName>עגבניה..</ItemName><ItemPrice>7.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290009000115</ItemCode><ItemName>עגבניות שרי</ItemName><ItemPrice>20.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>""" + canned + "</Items></root>")
+    add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>402</itemcode><itemname>עמלת החזרת צק</itemname><itemprice>28</itemprice><bisweighted>1</bisweighted></product>
+</products></prices>""")
+    con.execute("insert or replace into item_pop(code, stores, chains) values ('7290009000115', 900, 12)")  # שרי פופולרית מאוד
+    con.commit()
+    c = TestClient(api.app)
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "עגבניות*1k"}).json()["items"][0]["matches"]
+    assert m[0]["weighted"] and m[0]["name"].startswith("עגבני") and "שרי" not in m[0]["name"] and not any("קוביות" in x["name"] or "חתוכות" in x["name"] for x in m)
+    body = c.get("/compare", params={"items": "עגבניות*1k", "city": "בני ברק"}).json()
+    rami = next(s for s in body["stores"] if s["chain"] == "RAMI_LEVY")
+    assert not rami["lines"][0]["found"]  # לא "עמלת החזרת צ'ק" במקום עגבניות
+    assert api.PROCESSED.search("מלפפון מלח 15/20 יבנה") and not api.PROCESSED.search("מלפפון")
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>667</ItemCode><ItemName>פלפל אדום</ItemName><ItemPrice>9.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>475017</ItemCode><ItemName>תמר מגהול גמבו במשקל</ItemName><ItemPrice>49</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+</Items></root>""")
+    con.commit()
+    g = c.get("/prices", params={"store": "7290027600007:202", "items": "גמבה*0.6k"}).json()["items"][0]["matches"]
+    assert g[0]["name"] == "פלפל אדום"
+    # אותו ברקוד, שם אחר בכל רשת: ברמי לוי "עגבניה", בסניף הזה "עגבניות קוביות" — לא נבחר כאן. ו"אשכולות" רק אחרי הרגילה
+    add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>7290000207438</itemcode><itemname>עגבניה</itemname><itemprice>6.9</itemprice><bisweighted>1</bisweighted></product>
+</products></prices>""")
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>7290000207438</ItemCode><ItemName>עגבניות קוביות A2.5 יכין</ItemName><ItemPrice>9.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290000999901</ItemCode><ItemName>עגבניה אשכולות</ItemName><ItemPrice>15.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+</Items></root>""")
+    con.execute("insert or replace into item_pop(code, stores, chains) values ('7290000207438', 950, 14), ('7290000999901', 940, 13)")
+    con.commit()
+    for n in ("עגבניות לקוביות יכין", "עגבניות איטלקיות קוביות שלישיה", "עגבניות מוחמצות", "עגבניות שרי", "עגבניות תמר", "עגבניה אשכולות",
+              "עגבניות מחנה יהודה ווינפוד 400ג", "ברוסקטות עם עגבניות 150ג", "היינץ מתבל עגבניות 7", "עגבניות פסאטה יכין 6",
+              "עגבניות חתוכ400*3 מוריני", "עגבניות איטלקיות מרו",
+              "עגבניות לחות (תקוע)", "עגבניות קלופות שלמות", "עגבניות שלישייה קובי", "עגבניה לב השור", "עגבניות יבשות שקית"):
+        assert api.fresh_rank("עגבניות", n) == 0, n  # מעובד או סוג אחר — לא מחליפים בלי אישור
+    assert api.fresh_rank("עגבניות", "עגבניה") == 2 and api.fresh_rank("עגבניות שרי", "עגבניות שרי") == 2
+    for q in ("עגבניות*1k", "עגבינה*1k", "עגבניה*2k"):
+        m = c.get("/prices", params={"store": "7290027600007:202", "items": q}).json()["items"][0]["matches"]
+        assert m[0]["name"].startswith("עגבני") and not any(w in m[0]["name"] for w in ("שרי", "אשכולות")) and not any("קוביות" in x["name"] for x in m), (q, m)
+        body = c.get("/compare", params={"items": q, "city": "בני ברק"}).json()
+        for st in body["stores"]:
+            ln = st["lines"][0]
+            assert not ln["found"] or (ln["name"].startswith("עגבני") and "קוביות" not in ln["name"] and "אשכולות" not in ln["name"]), (q, st["chain"], ln)
+
+
+def test_compare_finds_store_tomato_missing_from_city_list(built, monkeypatch):
+    """אושר עד חיפה: העגבניה של הסניף לא נכנסה לרשימת המועמדים של כל העיר — חיפוש בסניף עצמו מוצא אותה."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    cid, sid, items = xmlparse.parse_prices("""<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290103152017</ChainId><StoreId>30</StoreId><Items>
+<Item><ItemCode>7290009000122</ItemCode><ItemName>עגבניה</ItemName><ItemPrice>6.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290009000115</ItemCode><ItemName>עגבניות שרי</ItemName><ItemPrice>20.9</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290000208100</ItemCode><ItemName>עגבניות שלמות מקולפות יכין 800ג</ItemName><ItemPrice>9.9</ItemPrice></Item>
+</Items></root>""".encode())
+    db.save_prices(con, db.ItemCache(con, "OSHER_AD"), db.store_id_for(con, "OSHER_AD", cid, sid), items, full=False)
+    con.commit()
+    monkeypatch.setattr(api, "fresh_candidates", lambda c, q, k=16, stores=None: ["7290009000115", "7290000208100"])
+    body = TestClient(api.app).get("/compare", params={"items": "עגבניות*1k", "stores": "7290103152017:30"}).json()
+    ln = body["stores"][0]["lines"][0]
+    assert ln["found"] and ln["name"] == "עגבניה" and ln["price"] == 6.9, ln
+
+
+def test_products_offers_plain_fresh_cucumber_first(built):
+    """"מלפפון" במוצר מדויק: ריבוע ראשון "מלפפון" טרי לפי ק״ג מכל הרשתות, בלי ריבוע לכל רשת — והחמוצים אחריו."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    for chain, cid, sid, code, name, price in [("OSHER_AD", "7290103152017", "31", "7290009000201", "מלפפון", 4.9),
+                                               ("OSHER_AD", "7290103152017", "32", "7290009000201", "מלפפון", 5.9),
+                                               ("YOHANANOF", "7290803800003", "5", "2000123", "מלפפון.", 6.9)]:
+        _, _, items = xmlparse.parse_prices(f"""<?xml version="1.0" encoding="utf-8"?><root><ChainId>{cid}</ChainId><StoreId>{sid}</StoreId><Items>
+<Item><ItemCode>{code}</ItemCode><ItemName>{name}</ItemName><ItemPrice>{price}</ItemPrice><bIsWeighted>1</bIsWeighted></Item>
+<Item><ItemCode>7290000301122</ItemCode><ItemName>מלפפון במלח 18-25 560 גר</ItemName><ItemPrice>8.9</ItemPrice></Item>
+</Items></root>""".encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    con.commit()
+    ps = TestClient(api.app).get("/products", params={"q": "מלפפון", "fresh": 1}).json()
+    assert ps[0]["fresh"] and ps[0]["code"] == "" and ps[0]["name"] == "מלפפון" and ps[0]["stores"] == 3, ps
+    assert ps[0]["min"] == 4.9 and ps[0]["max"] == 6.9
+    assert not any(p.get("code") in ("7290009000201", "2000123") for p in ps[1:]), ps
+    assert any("במלח" in p["name"] for p in ps[1:]), ps
+    assert not any(p.get("fresh") for p in TestClient(api.app).get("/products", params={"q": "מלפפון במלח", "fresh": 1}).json())
+    assert not any(p.get("fresh") for p in TestClient(api.app).get("/products", params={"q": "מלפפון"}).json())
 
 
 def test_rate_limit(built, monkeypatch):
@@ -637,6 +838,14 @@ def test_sub_brands_shown_separately():
     assert api.shown_chain("NETIV_HASED", "שירה מרקט", "") == "שירה מרקט"
     assert api.shown_chain("NETIV_HASED", "", "ברכל אלעד") == "ברכל טוב"
     assert api.shown_chain("RAMI_LEVY", "", "רמי לוי תלפיות") == "רמי לוי"
+    # בלי מילים פנימיות של הרשת ובלי מילה כפולה: הלקוח לא צריך לדעת שהסניף של זכיין
+    assert api.shown_chain("SUPER_SAPIR", "זכיין סופר ספיר", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "סופר ספיר זכיין", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "ספיר בשכונה", "") == "סופר ספיר בשכונה"
+    assert api.shown_chain("SUPER_SAPIR", "ד.מ.", "") == "סופר ספיר"
+    assert api.shown_chain("SUPER_SAPIR", "וולט", "") == "סופר ספיר"
+    assert api.shown_chain("NETIV_HASED", "נתיב", "") == "נתיב החסד"
+    assert api.shown_chain("SHUFERSAL", "דיל", "") == "שופרסל דיל" and api.shown_chain("SHUFERSAL", "BE", "") == "BE"
 
 
 def test_every_chain_has_its_own_name():
@@ -1178,7 +1387,7 @@ def test_shield_reads_api_events_and_blocks(tmp_path, monkeypatch):
     sh.api_file = str(tmp_path / "shield-api.jsonl")
     sh.cfg = S.settings({})
     sh.own, sh.bots, sh.ip_allow, sh.known = {"84.13.86.86"}, ["66.249.64.0/27"], ["9.9.9.0/24"], ([], ["2.2.2.2"])
-    sh.events, sh.api_counts, sh.geo = [], __import__("collections").Counter(), None
+    sh.events, sh.api_counts, sh.geo, sh.supa = [], __import__("collections").Counter(), None, None
     lines = [{"kind": "probe", "ip": "45.83.64.5", "path": "/.env"}, {"kind": "direct", "ip": "45.83.64.6", "path": "/compare"},
              {"kind": "direct", "ip": "2.2.2.2", "path": "/chains"}, {"kind": "probe", "ip": "84.13.86.86", "path": "/.git"},
              {"kind": "probe", "ip": "9.9.9.9", "path": "/.env"}, {"kind": "probe", "ip": "66.249.64.3", "path": "/x.php"}, "not json"]
@@ -1189,6 +1398,53 @@ def test_shield_reads_api_events_and_blocks(tmp_path, monkeypatch):
     assert set(ev) == {("probe", "45.83.64.5"), ("direct", "45.83.64.6"), ("direct", "2.2.2.2")}
     assert ev[("direct", "2.2.2.2")]["detail"]["shared"] is True and ev[("direct", "2.2.2.2")]["detail"]["min"] == 0
     assert not (tmp_path / "shield-api.jsonl").exists()  # נקרא פעם אחת ונמחק
+
+
+def test_shield_undo_release_reblocks_in_order(monkeypatch):
+    """שחרור בטעות ואז "חסום שוב": הכתובת נחסמת שוב לאתר ול-SSH; כתובת מותרת לא נחסמת; כל פעולה רק פעם אחת."""
+    from yam import shield as S
+    ops = []
+    monkeypatch.setattr(S, "remove", lambda ip: ops.append(("remove", ip)))
+    monkeypatch.setattr(S, "add_timed", lambda name, ip, mins: ops.append((name, ip, mins)) or True)
+    import time
+    iso = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago))
+    sh = S.Shield.__new__(S.Shield)
+    sh.cfg = S.settings({"unblock": [{"ip": "193.47.62.149", "at": iso(120)}, {"ip": "5.5.5.5", "at": iso(3600)}],
+                         "reblock": [{"ip": "193.47.62.149", "at": iso(60), "min": 60},
+                                     {"ip": "9.9.9.9", "at": iso(50)}, {"ip": "45.83.64.9", "at": iso(40)},
+                                     {"ip": "6.6.6.6", "at": iso(7200)}],
+                         "blocked": [{"ip": "45.83.64.0/24"}]})
+    sh.own, sh.bots, sh.ip_allow, sh.known = set(), [], ["9.9.9.0/24"], ([], [])
+    sh.events, sh.flood_seen, sh.done_unblock, sh.geo = [], {}, set(), None
+    sh.do_unblocks()
+    assert ops == [("remove", "193.47.62.149"), ("flood", "193.47.62.149", 60), ("ssh", "193.47.62.149", 60)]
+    assert [(e["kind"], e["ip"]) for e in sh.events] == [("unblock", "193.47.62.149"), ("reblock", "193.47.62.149")]
+    sh.do_unblocks()
+    assert len(ops) == 3  # ישנים (מעל רבע שעה) לא מבוצעים שוב, וכתובת שחסומה לתמיד לא נחסמת "זמנית"
+
+
+def test_shield_permanent_block_covers_ssh_and_escalates(monkeypatch):
+    """חסום לתמיד = כל הפורטים (גם SSH). מי שנחסם 3 פעמים בשבוע על SSH עובר לבד לחסומים לתמיד."""
+    from yam import shield as S
+    r = S.rules(S.settings({}))
+    assert "input ip saddr @manual4 counter name dropped drop" in r and "web ip saddr @manual4" not in r
+    calls = []
+
+    class FakeSupa:
+        def req(self, method, path, body=None, prefer=""):
+            calls.append((method, path, body))
+            return [{"id": 1}, {"id": 2}] if method == "GET" else True
+    sh = S.Shield.__new__(S.Shield)
+    sh.cfg, sh.supa, sh.events, sh.geo = S.settings({"blocked": [{"ip": "193.47.62.0/24"}]}), FakeSupa(), [], None
+    sh.escalate("ssh", "193.47.62.148")  # כבר בתוך טווח חסום — לא פונים בכלל
+    assert calls == []
+    sh.escalate("ssh", "104.244.79.113", {"org": "FranTech"})
+    assert calls[-1][1] == "rpc/shield_autoblock" and calls[-1][2]["p_ip"] == "104.244.79.113" and "3 פעמים" in calls[-1][2]["p_note"]
+    assert "104.244.79.113" in sh.cfg["blocked"] and sh.events[-1]["kind"] == "perm"
+    sh.cfg["repeat_perm"] = 0
+    n = len(calls)
+    sh.escalate("ssh", "2.57.122.164")
+    assert len(calls) == n  # כבוי
 
 
 def test_api_history(built, monkeypatch):
@@ -1376,3 +1632,70 @@ def test_seo_pages(built, monkeypatch):
     assert "רמי לוי" not in c.get("/mechir/chalav/בני-ברק").text
     # דף לגוגל לא נספר במכסה של ה-API
     assert not api._daily or all(not v for v in api._daily.values())
+
+
+def test_bad_file_does_not_stop_chain(tmp_path, monkeypatch):
+    """קובץ קטוע / XML שבור (דור אלון, חצי חינם 11/2026) נרשם כשגיאה, ושאר הקבצים של הרשת ממשיכים."""
+    from yam import scrape, sources
+    monkeypatch.setattr(sources, "list_files", lambda http, chain, kind, day: [("PriceFull1-bad.xml", "u1"), ("PriceFull1-ok.xml", "u2")])
+    monkeypatch.setattr(sources.Http, "get", lambda self, url, **kw: type("R", (), {"content": b"<x/>"})())
+    seen = []
+
+    def on_file(kind, name, path):
+        if "bad" in name:
+            raise EOFError("Compressed file ended before the end-of-stream marker was reached")
+        seen.append(name)
+
+    n, errors = scrape.download("DOR_ALON", "pricefull", str(tmp_path), str(tmp_path), on_file, threads=1)
+    assert n == 1 and seen == ["PriceFull1-ok.xml"]
+    assert len(errors) == 1 and "EOFError" in errors[0]
+
+
+def test_gentle_http_pauses_between_requests(monkeypatch):
+    from yam import sources
+    waits = []
+    monkeypatch.setattr(sources.time, "sleep", waits.append)
+    h = sources.Http(pause=1.5)
+    h._wait()
+    h._wait()
+    assert waits and waits[-1] > 1.0
+    assert "SUPER_PHARM" in __import__("yam.chains", fromlist=["GENTLE"]).GENTLE
+
+
+def test_api_updates_latest_changes(built, monkeypatch):
+    """🕘 עדכוני מחירים: השינוי האחרון בכל סניף, לפני ← אחרי, החדשים קודם; סינון לפי סניף/רשת/מוצר, הוזלות בלבד, ו-since למעקב."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    store = con.execute("select id from stores where key='7290027600007:202'").fetchone()[0]
+    cache = db.ItemCache(con, "SHUFERSAL")
+    t = db.now()
+    monkeypatch.setattr(db, "now", lambda: t - 7200)
+    db.save_prices(con, cache, store, [{"code": "7290004131074", "name": "חלב", "price": 6.5}], full=False)  # 7.1 ← 6.5
+    monkeypatch.setattr(db, "now", lambda: t - 3600)
+    db.save_prices(con, cache, store, [{"code": "7290004131074", "name": "חלב", "price": 6.9}], full=False)  # 6.5 ← 6.9
+    db.save_prices(con, cache, store, [{"code": "7290000066318", "name": "במבה", "price": 4.9}], full=False)
+    con.commit()
+    monkeypatch.setattr(db, "now", lambda: t)
+    api._upd_cache.clear()
+    c = TestClient(api.app)
+    r = c.get("/updates", params={"chain": "SHUFERSAL"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    milk = [g for g in body["items"] if g["code"] == "7290004131074"]
+    assert [(g["old"], g["new"]) for g in milk] == [(6.5, 6.9), (7.1, 6.5)]  # החדש קודם, והמחיר "אחרי" נכון בכל שלב
+    assert milk[0]["store"]["store"] == "7290027600007:202" and milk[0]["stores"] == 1
+    assert body["chains"][0]["chain"] == "SHUFERSAL" and body["chains"][0]["changes"] == 3
+    down = c.get("/updates", params={"store": "7290027600007:202", "dir": "down", "sort": "down"}).json()["items"]
+    assert down and all(g["new"] < g["old"] for g in down) and down[0]["pct"] <= down[-1]["pct"]
+    assert [g["new"] for g in c.get("/updates", params={"chain": "SHUFERSAL", "code": "7290004131074", "since": t - 5000}).json()["items"]] == [6.9]
+    assert c.get("/updates", params={"chain": "SHUFERSAL", "exclude": "SHUFERSAL"}).json()["items"] == []
+    assert c.get("/updates", params={"city": "עיר שלא קיימת"}).json()["total"] == 0
+    assert c.get("/updates", params={"dir": "sideways"}).status_code == 422
+    # רק השם שמוצג (cname), וקפיצה של פי 3 ויותר (טעות בקובץ) לא מוצגת
+    assert c.get("/updates", params={"chain": "SHUFERSAL", "cname": "שם שלא קיים"}).json()["items"] == []
+    monkeypatch.setattr(db, "now", lambda: t - 1800)
+    db.save_prices(con, cache, store, [{"code": "7290000066318", "name": "במבה", "price": 34.9}], full=False)  # 4.9 ← 34.90
+    con.commit()
+    monkeypatch.setattr(db, "now", lambda: t)
+    api._upd_cache.clear()
+    assert not [g for g in c.get("/updates", params={"chain": "SHUFERSAL"}).json()["items"] if g["new"] == 34.9]

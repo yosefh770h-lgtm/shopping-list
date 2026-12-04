@@ -15,7 +15,7 @@
   /* עיגול האזור האישי (במחשב) */
   if(hb&&!$('#r2av')){hb.insertAdjacentHTML('beforeend','<button type="button" id="r2av" title="'+tt('האזור האישי שלי','My account')+'" aria-label="'+tt('האזור האישי שלי','My account')+'"></button>');
     $('#r2av').onclick=()=>{const m=$('#miMe');if(m)m.click();};}
-  function av(){const a=$('#r2av');if(!a)return;const n=(typeof state!=='undefined'&&state.user&&state.user.name)||'';a.textContent=(n.trim()[0]||'·');}
+  function av(){const a=$('#r2av');if(!a)return;const n=(typeof state!=='undefined'&&state.user&&state.user.name)||'';a.textContent=(n.trim()[0]||'·');if(window.pro2Mark)pro2Mark();}
   /* כותרת הרשימה + שדה ההוספה מעל הרשימה */
   if(!$('#r2lh')){$('#paneList').insertAdjacentHTML('beforebegin','<div id="r2lh"><div class="r2t"><div><h2 id="r2ln"></h2><div class="r2s" id="r2ls"></div></div><span class="r2badge" id="r2lb" hidden></span><div class="r2acts"><button type="button" id="r2share">'+tt('שיתוף','Share')+'</button><button type="button" class="pri" id="r2shop">'+tt('מצב קנייה','Shopping mode')+'</button></div></div></div>');
     $('#r2share').onclick=()=>{const b=$('#btnShare');if(b)b.click();};
@@ -56,6 +56,8 @@
     const sh=l.members&&l.members.length?l.members.length:0;const b=$('#r2lb');b.hidden=!sh;if(sh)b.textContent=tt('משותפת עם '+sh,'Shared with '+sh);}
   function card(){const p=$('#paneList');const rows=[...p.children].filter(x=>x.classList.contains('row'));if(!rows.length)return;
     const c=document.createElement('div');c.className='r2card';rows[0].before(c);rows.forEach(r=>c.appendChild(r));
+    /* בלי :has() — WebView ישן (Chrome 91) לא מכיר אותו: אייקון עם תמונה מסומן במחלקה */
+    c.querySelectorAll('.em').forEach(e=>e.classList.toggle('hasimg',!!e.querySelector('img')));
     /* כמות עם יחידה ("1 ק\"ג") מוצגת כמו בהדמיה, בלי × */
     c.querySelectorAll('.qv,.q').forEach(q=>{const m=q.textContent.match(/^×(\d+(?:\.\d+)?\s*\D.*)$/);if(m){q.textContent=m[1];q.style.direction='rtl';}});}
   const _rl=renderList;renderList=function(){const r=_rl.apply(this,arguments);try{card();head();side();av();}catch(e){console.warn('r2',e);}return r;};

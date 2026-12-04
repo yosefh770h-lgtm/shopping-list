@@ -41,9 +41,9 @@ HEBREW = {
     "COFIX": "סופר קופיקס",
 }
 
-# רשתות שהאתר שלהן חוסם כתובת ששולחת הרבה בקשות (laibcatalog חסם את השרת ב-10/2026): פונים אליהן רק בריצה
-# המלאה של הבוקר, וקובץ אחד בכל פעם
-GENTLE = {"VICTORY_NEW_SOURCE", "MAHSANI_ASHUK_NEW_SOURCE", "HET_COHEN_NEW_SOURCE"}
+# רשתות שהאתר שלהן חוסם כתובת ששולחת הרבה בקשות (laibcatalog חסם את השרת ב-10/2026; סופר פארם מחזירה 492
+# מ-17.11.2026): פונים אליהן רק בריצה המלאה של הבוקר, בקשה אחת בכל פעם עם הפסקה ביניהן
+GENTLE = {"VICTORY_NEW_SOURCE", "MAHSANI_ASHUK_NEW_SOURCE", "HET_COHEN_NEW_SOURCE", "SUPER_PHARM"}
 OFF_BY_DEFAULT = {"TIV_TAAM", "SUPER_PHARM", "DOR_ALON", "YELLOW", "WOLT"}
 
 # ריצת הבדיקה בסוף ההתקנה

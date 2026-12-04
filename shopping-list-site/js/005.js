@@ -62,7 +62,7 @@ const CATE={'מוצרי חלב':'🧀','ירקות':'🥕','פירות':'🍎','
 const P={};
 [['חלב','🥛'],['חלב סויה','🥛'],['שוקו','🥛'],['יוגורט','🥛'],['מעדן','🍮'],['קוטג׳','🥣'],['גבינה','🧀'],['גבינה לבנה','🧀'],['גבינה צהובה','🧀'],['שמנת','🥛'],['חמאה','🧈'],['ביצים','🥚'],
 ['לחם','🍞'],['פיתה','🫓'],['לחמניות','🥖'],
-['עגבניות','🍅'],['עגבניות שרי','🍅'],['מלפפונים','🥒'],['גזר','🥕'],['בצל','🧅'],['תפוחי אדמה','🥔'],['פלפלים','🫑'],['חסה','🥬'],['שום','🧄'],['ברוקולי','🥦'],['תירס','🌽'],['זיתים','🫒'],
+['עגבניות','🍅'],['עגבניה','🍅'],['עגבניות שרי','🍅'],['מלפפונים','🥒'],['גזר','🥕'],['בצל','🧅'],['תפוחי אדמה','🥔'],['פלפלים','🫑'],['חסה','🥬'],['שום','🧄'],['ברוקולי','🥦'],['תירס','🌽'],['זיתים','🫒'],
 ['תפוחים','🍎'],['בננות','🍌'],['תותים','🍓'],['ענבים','🍇'],['תפוזים','🍊'],['לימונים','🍋'],['אבוקדו','🥑'],['אבטיח','🍉'],['מנגו','🥭'],
 ['עוף','🍗'],['עוף טחון','🍗'],['הודו טחון','🦃'],['חזה עוף','🍗'],['חזה עוף פרוס לשניצלים','🍗'],['בשר טחון','🥩'],['קציצות','🥩'],['קבב','🥩'],['נקניקים','🌭'],
 ['טונה','🐟'],['סלמון','🐟'],
@@ -92,7 +92,7 @@ const EXTRA=[
 ['בשר לחמין','🥩','בשר ועוף'],['גריסים','🌾','רטבים וממרחים'],['חיטה','🌾','רטבים וממרחים'],['שמן','🫗','רטבים וממרחים'],['רוטב טריאקי','🍶','רטבים וממרחים'],['סילאן','🍯','רטבים וממרחים'],['חמין מוכן','🍲','אחר'],['חומץ','🫗','רטבים וממרחים'],['חומץ תפוחים','🍎','רטבים וממרחים'],['חומץ בלסמי','🫗','רטבים וממרחים'],['חומץ בן יין','🍇','רטבים וממרחים'],['אפונה וגזר','🥫','שימורים']
 ];
 EXTRA.forEach(([n,e,c])=>{if(!P[n])P[n]={e:e,c:c};});
-const ALIAS={'קוקה':'קולה','קוקה קולה':'קולה','שניצל':'חזה עוף פרוס לשניצלים','שניצלים':'חזה עוף פרוס לשניצלים','טישו':'טישו לאף','קייסמי':'קיסמי אוזניים','קיסמי':'קיסמי אוזניים','בקבוק מים':'מים','קרטון מים':'שישיית מים','ארגז מים':'שישיית מים','שישייה':'שישיית מים','במבה':'חטיף במבה','עגבניה':'עגבניות','מלפפון':'מלפפונים','תפוח':'תפוחים','תפוח אדמה':'תפוחי אדמה','בננה':'בננות','תפוז':'תפוזים','לימון':'לימונים','תות':'תותים','ביצה':'ביצים','צ׳ילי מתוק':'רוטב צ׳ילי מתוק','ברביקיו':'רוטב ברביקיו','חלווה':'ממרח חלווה','נוטלה':'ממרח שוקולד','בצלים':'בצל','גזרים':'גזר','טריאקי':'רוטב טריאקי','טאריקי':'רוטב טריאקי','שועית':'שעועית','חומס':'חומוס','קופסת טונה':'טונה','קופסת תירס':'תירס בקופסה','חמוצים':'מלפפונים חמוצים','מלפפון חמוץ':'מלפפונים חמוצים','שימורי תירס':'תירס בקופסה','אננס משומר':'אננס בקופסה','פטריות משומרות':'פטריות בקופסה','צולנט':'בשר לחמין','בשר לצולנט':'בשר לחמין','בשר לטשולנט':'בשר לחמין','תפוא':'תפוחי אדמה','תפו"א':'תפוחי אדמה','חרדה':'חרדל','פיצוחי יער':'פירות יער'};
+const ALIAS={'עגבנייה':'עגבניה','עגבינה':'עגבניה','עגבינות':'עגבניות','קוקה':'קולה','קוקה קולה':'קולה','שניצל':'חזה עוף פרוס לשניצלים','שניצלים':'חזה עוף פרוס לשניצלים','טישו':'טישו לאף','קייסמי':'קיסמי אוזניים','קיסמי':'קיסמי אוזניים','בקבוק מים':'מים','קרטון מים':'שישיית מים','ארגז מים':'שישיית מים','שישייה':'שישיית מים','במבה':'חטיף במבה','עגבניה':'עגבניות','מלפפון':'מלפפונים','תפוח':'תפוחים','תפוח אדמה':'תפוחי אדמה','בננה':'בננות','תפוז':'תפוזים','לימון':'לימונים','תות':'תותים','ביצה':'ביצים','צ׳ילי מתוק':'רוטב צ׳ילי מתוק','ברביקיו':'רוטב ברביקיו','חלווה':'ממרח חלווה','נוטלה':'ממרח שוקולד','בצלים':'בצל','גזרים':'גזר','טריאקי':'רוטב טריאקי','טאריקי':'רוטב טריאקי','שועית':'שעועית','חומס':'חומוס','קופסת טונה':'טונה','קופסת תירס':'תירס בקופסה','חמוצים':'מלפפונים חמוצים','מלפפון חמוץ':'מלפפונים חמוצים','שימורי תירס':'תירס בקופסה','אננס משומר':'אננס בקופסה','פטריות משומרות':'פטריות בקופסה','צולנט':'בשר לחמין','בשר לצולנט':'בשר לחמין','בשר לטשולנט':'בשר לחמין','תפוא':'תפוחי אדמה','תפו"א':'תפוחי אדמה','חרדה':'חרדל','פיצוחי יער':'פירות יער'};
 const NORMP={};Object.keys(P).forEach(n=>NORMP[norm(n)]=n);Object.keys(ALIAS).forEach(a=>NORMP[norm(a)]=ALIAS[a]);
 function resolveCat(n){if(P[n]&&P[n].c)return P[n].c;for(const[cc,rx]of CATR)if(rx.test(n))return cc;return 'אחר';}
 function emojiOf(n){return (P[n]&&P[n].e)||CATE[resolveCat(n)]||'🛒';}
@@ -128,6 +128,7 @@ function cleanRoom(d){if(!d||typeof d!=='object')return d;
   if('templates' in d){if(Array.isArray(d.templates))d.templates=objArr(d.templates).map(t=>Object.assign({},t,{id:cleanId(t.id),name:cleanStr(t.name,40),items:(Array.isArray(t.items)?t.items:[]).filter(i=>isObj(i)&&typeof i.n==='string').map(i=>Object.assign({},i,{n:cleanStr(i.n,200),q:cleanStr(i.q,40)}))}));else delete d.templates;}
   if('errands' in d){if(Array.isArray(d.errands))d.errands=objArr(d.errands).filter(x=>x.id!=null).map(x=>Object.assign({},x,{id:cleanId(x.id),ts:cleanTs(x.ts)}));else delete d.errands;}
   if('plans' in d){if(isObj(d.plans))d.plans=objMap(d.plans,v=>Array.isArray(v)?strArr(v,200):undefined);else delete d.plans;}
+  if('planMeta' in d){if(isObj(d.planMeta))d.planMeta=objMap(d.planMeta,v=>{if(!isObj(v))return undefined;const o={};['s','x'].forEach(k=>{const n=Number(v[k]);if(isFinite(n)&&n>0)o[k]=Math.min(n,Date.now()+864e5);});return o;});else delete d.planMeta;}
   if('pantry' in d){if(isObj(d.pantry))d.pantry=objMap(d.pantry,v=>v?true:undefined);else delete d.pantry;}
   if('stats' in d){if(isObj(d.stats))d.stats=objMap(d.stats,v=>{v=Number(v);return isFinite(v)&&v>0?Math.min(v,1e6):undefined;});else delete d.stats;}
   if('stock' in d){if(isObj(d.stock))d.stock=objMap(d.stock,v=>{if(!isObj(v))return undefined;const o=Object.assign({},v);const q=Number(o.q);o.q=isFinite(q)?q:1;if(o.ts!==undefined)o.ts=cleanTs(o.ts);return o;});else delete d.stock;}
@@ -147,6 +148,16 @@ function tombUnion(a,b){const A=cleanTomb(a),B=cleanTomb(b);['items','lists'].fo
 const itemKey=i=>Number(i&&i.o!=null?i.o:i&&i.ts)||0;
 function listMtime(l){let m=Math.max(Number(l.created)||0,Number(l.nameTs)||0,Number(l.mtime)||0);(l.items||[]).forEach(i=>{const v=Number(i&&i.ts)||0;if(v>m)m=v;});return m;}
 function tombApply(lists,t){t=t||cleanTomb(null);return (lists||[]).filter(l=>!(t.lists[l.id]>=listMtime(l))).map(l=>{const its=(l.items||[]).filter(i=>!(t.items[i.id]>=(i.ts||0)));return its.length===(l.items||[]).length?l:Object.assign({},l,{items:its});});}
+/* 📋 תוכנית ליום מיאמי: planMeta[יום]={s: מתי נשמרה, x: מתי נמחקה}. מחיקה במכשיר אחד לא חוזרת מהענן או ממכשיר אחר
+   (קודם המיזוג החזיר כל תוכנית שעוד הייתה שמורה במקום אחר — ולכן "תוכנית להיום" חזרה שוב ושוב גם אחרי ✕) */
+function planSet(d,items){state.planMeta=state.planMeta||{};state.plans[d]=items;state.planMeta[d]={s:Date.now()};}
+function planDel(d){state.planMeta=state.planMeta||{};delete state.plans[d];state.planMeta[d]=Object.assign({},state.planMeta[d],{x:Date.now()});}
+function planMerge(rPlans,rMeta){const lp=state.plans||{},lm=state.planMeta||{};rPlans=rPlans||{};rMeta=rMeta||{};const P2={},M2={};
+  new Set(Object.keys(lp).concat(Object.keys(rPlans),Object.keys(lm),Object.keys(rMeta))).forEach(d=>{const a=lm[d]||{},b=rMeta[d]||{};
+    const s=Math.max(a.s||0,b.s||0),x=Math.max(a.x||0,b.x||0);if(s||x)M2[d]=Object.assign(s?{s}:{},x?{x}:{});
+    if(x&&x>=s)return;
+    const p=rPlans[d]&&(b.s||0)>(a.s||0)?rPlans[d]:(lp[d]||rPlans[d]);if(p&&p.length)P2[d]=p;});
+  state.plans=P2;state.planMeta=M2;}
 const BASE=['חלב','לחם','ביצים','גבינה','חמאה','עגבניות','מלפפונים','בצל','תפוחי אדמה','אורז','פסטה','שמן זית','סוכר','קמח','קפה','תה','מלח','קטשופ','מיונז','טונה','חומוס','נייר טואלט','סבון כלים','שמפו','מים'];
 
 /* ================= נתונים ================= */
@@ -277,7 +288,7 @@ function mergeQty(oldQ,newQ){
 function addItem(name,qty){
   const l=curList();const ex=l.items.find(i=>i.n===name&&!i.done);
   if(ex){const merged=mergeQty(ex.q,qty);if(merged!==ex.q){ex.q=merged;ex.ts=Date.now();}flash('⚠️ כבר ברשימה — הכמות עודכנה ל'+(merged?(' ×'+merged):'ללא כמות'));}
-  else{l.items.push({id:uid(),n:name,q:qty||'',c:resolveCat(name),e:emojiOf(name),done:false,ts:Date.now()});
+  else{l.items.push({id:uid(),n:name,q:qty||(window.weighDefQ?weighDefQ(name):''),c:resolveCat(name),e:emojiOf(name),done:false,ts:Date.now()});
     state.stats[name]=(state.stats[name]||0)+1;flash('✅ '+name+' נוסף');}
   save();render();
 }
@@ -355,11 +366,11 @@ function render(){
   const fr=document.querySelector('#favs');
   if(favs.length&&!state.hideFavs){fr.style.display='flex';fr.innerHTML='<span title="'+T('מוצרים שקונים הרבה — לחיצה מוסיפה לרשימה','Frequent items — tap to add')+'">⭐</span>'+favs.map(f=>'<span class="favwrap"><button class="fav" data-fav="'+esc(f[0])+'">'+esc(f[0])+'</button><button class="favx" data-favx="'+esc(f[0])+'" aria-label="'+T('להסיר את '+esc(f[0])+' מהמועדפים','Remove')+'" title="'+T('להסיר מכאן','Remove')+'">✕</button></span>').join('')+'<button class="favhide" data-favhide="1" title="'+T('להסתיר את שורת המועדפים (אפשר להחזיר בתפריט ⚙️)','Hide this row')+'">'+T('הסתרה','Hide')+'</button>';}
   else fr.style.display='none';
-  const dow=new Date().getDay();const plan=state.plans[dow]||[];
+  const dow=new Date().getDay();const plan=state.noPlans?[]:state.plans[dow]||[];
   const b=document.querySelector('#banner');
   if(plan.length){const l=curList();const missing=plan.filter(n=>!l.items.find(i=>i.n===n));
     b.classList.add('open');
-    b.innerHTML='<span>📋 תוכנית להיום: <b>'+plan.map(esc).join(', ')+'</b></span>'+(missing.length?'<button data-planadd="1">הוסף לרשימה ('+missing.length+')</button>':'<span style="color:var(--muted)">הכל כבר ברשימה ✔</span>');
+    b.innerHTML='<span>📋 תוכנית להיום: <b>'+plan.map(esc).join(', ')+'</b></span>'+'<span class="pl05">'+(missing.length?'<button data-planadd="1">הוסף לרשימה ('+missing.length+')</button>':'<span style="color:var(--muted)">הכל כבר ברשימה ✔</span>')+'<button class="plx05" data-plandel="1" aria-label="'+T('מחיקת התוכנית להיום','Delete today\'s plan')+'" title="'+T('מחיקת התוכנית להיום','Delete today\'s plan')+'">✕</button></span>';
   }else b.classList.remove('open');
   /* ⚡ כל שינוי ברשימה קורא ל-render — את השיחה עם יאמי (עד 150 הודעות) מציירים רק כשהיא פתוחה ורק אם השתנתה.
      כל פתיחה שלה (גם העמודה במחשב) עוברת דרך openBot, שמצייר אותה */
@@ -409,8 +420,10 @@ function renderList(){
 }
 /* כמות: "2", "1.5 קג", "3 חבילות" — אפשר לשנות ב־/+ או בלחיצה על המספר */
 function qtyParts(q){const m=String(q||'').trim().match(/^(\d+(?:\.\d+)?)\s*(.*)$/);return m?{n:parseFloat(m[1]),u:m[2].trim()}:null;}
+/* "יחידה אחת" נשמרת בלי כמות, חוץ ממוצר שנמכר לפי קילו — שם בלי כמות = 1 ק״ג, אז שומרים "1" */
+function unit1(name){return window.weighDefQ&&weighDefQ(name)?'1':'';}
 function stepQty(q,d){
-  const p=qtyParts(q)||{n:1,u:''};const step=(p.n%1||(p.u&&p.n<1))?0.5:1;
+  const p=qtyParts(q)||{n:1,u:''};const step=(p.n%1||(p.u&&p.n<1)||/^(ק"?ג|ק״ג|קילו)$/.test(p.u))?0.5:1;
   let n=Math.round((p.n+d*step)*100)/100;
   if(n<step)n=p.u?step:1;
   return (!p.u&&n===1)?'':(n+(p.u?' '+p.u:''));
@@ -473,9 +486,19 @@ function botLinks(h){return h.replace(/https?:\/\/[^\s<]+/g,u=>{let tail='';cons
   let host='';try{host=new URL(u.replace(/&amp;/g,'&')).hostname.replace(/^www\./,'');}catch(e){return u+tail;}
   const nm=/itimlabina\./.test(host)?'📅 '+T('עיתים לבינה — לוח הזמנים המלא','Itim Labina — full calendar'):/(^|\.)waze\.com$/.test(host)?'🧭 '+T('ניווט ב-Waze','Navigate with Waze'):/(^|\.)google\.[a-z.]+$/.test(host)&&/\/maps/.test(u)?'🗺️ '+T('פתיחה במפה','Open map'):/(^|\.)sefaria\.org/.test(host)?'📖 '+T('ספריא','Sefaria'):/yamshopping\.com$/.test(host)?'🔗 '+T('ים שופינג','YamShopping'):'🔗 '+host;
   return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+nm+'</a>'+tail;});}
+/* 💬 תגובה להודעה ביאמי: הזמן (ts) של ההודעה שמגיבים לה. נקבע מהסרגל של ההודעה (js/040.js), ונשמר בהודעה הבאה שלי (meSay) */
+let botReplyTo=null;
+function botSnip(m){return m?String(m.txt||'').replace(/\s+/g,' ').slice(0,100):T('ההודעה כבר לא מופיעה','Message no longer shown');}
+/* כל הודעה בנויה כמו בצ'אט עם האתר (js/040.js): סרגל פעולות (נבנה כשנוגעים), ציטוט של ההודעה שמגיבים לה, ואימוג'י */
 function renderBot(){
-  const p=document.querySelector('#botMsgs');
-  p.innerHTML=(state.bot.map(m=>'<div class="row '+(m.who==='me'?'me':'bot')+'"><div class="bub">'+(m.who==='me'?esc(m.txt):botLinks(esc(m.txt))).replace(/\n/g,'<br>')+'<div class="t">'+fmtTime(new Date(m.ts))+'</div></div></div>').join('')||'<div class="empty">רגע, אני מתארגנת... 👩‍🍳</div>')+(window.botTyping?'<div class="row bot"><div class="bub"><span class="typing"><span></span><span></span><span></span></span></div></div>':'');
+  const p=document.querySelector('#botMsgs');const bl=state.bot;
+  p.innerHTML=(bl.map((m,i)=>{const me=m.who==='me',r=m.rt&&bl.find(x=>x.ts===m.rt);
+    return '<div class="row r43 '+(me?'me':'bot them')+(m.re?' hasre':'')+'" data-yi="'+i+'" data-ts="'+(+m.ts)+'"><div class="bub" tabindex="0">'+
+      '<div class="tool43" role="toolbar" aria-label="'+T('פעולות להודעה','Message actions')+'"></div>'+
+      (m.rt?'<button type="button" class="q43" data-c43="jump" data-ts="'+(+m.rt)+'" aria-label="'+T('מעבר להודעה המקורית','Go to the original message')+'"><b>'+(r?(r.who==='me'?T('אני','Me'):T('יאמי','Yami')):'')+'</b><span>'+esc(botSnip(r))+'</span></button>':'')+
+      (me?esc(m.txt):botLinks(esc(m.txt))).replace(/\n/g,'<br>')+'<div class="t">'+fmtTime(new Date(m.ts))+'</div>'+
+      (m.re?'<span class="re43" aria-label="'+T('תגובה: ','Reaction: ')+esc(m.re)+'">'+esc(m.re)+'</span>':'')+'</div></div>';}).join('')||'<div class="empty">רגע, אני מתארגנת... 👩‍🍳</div>')+(window.botTyping?'<div class="row bot"><div class="bub"><span class="typing"><span></span><span></span><span></span></span></div></div>':'');
+  if(window.yamiBar96)window.yamiBar96();
   /* 🚀 בזמן שהדף עוד נקרא — גלילה לסוף רק פעם אחת בסוף (קריאת scrollHeight מחשבת מחדש את כל הדף, וזה קרה כאן כמה פעמים בכל פתיחה) */
   if(document.readyState==='loading'){if(!window.__botScrollQ){window.__botScrollQ=1;document.addEventListener('DOMContentLoaded',()=>{window.__botScrollQ=0;const q=document.querySelector('#botMsgs');if(q)q.scrollTop=q.scrollHeight;},{once:true});}}
   else p.scrollTop=p.scrollHeight;

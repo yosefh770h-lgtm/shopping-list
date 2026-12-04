@@ -7,7 +7,7 @@ if(!window.boView)return;
 const $s=s=>document.querySelector(s);
 const when=d=>{try{return new Date(d).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return '';}};
 const ago=d=>{const m=Math.floor((Date.now()-new Date(d).getTime())/60000);return m<1?'עכשיו':m<60?'לפני '+m+' דק׳':m<1440?'לפני '+Math.floor(m/60)+' שע׳':'לפני '+Math.floor(m/1440)+' ימים';};
-const KIND={kick:['🔌','חשבון נותק'],lock:['🚧','האתר נסגר'],unlock:['✅','האתר נפתח'],tamper:['🚨','חשד לפריצה'],perm:['👤','שינוי בהרשאות'],sys_change:['⚠️','שינוי בהגדרות השרת']};
+const KIND={kick:['🔌','חשבון נותק'],lock:['🚧','האתר נסגר'],unlock:['✅','האתר נפתח'],tamper:['🚨','חשד לפריצה'],role_change:['👤','שינוי בהרשאות'],sys_change:['⚠️','שינוי בהגדרות השרת']};
 const CMD='sudo env PYTHONPATH=/opt/yamshopping/repo/collector /opt/yamshopping/venv/bin/python -m yam.lockdown';
 let poll=null;
 

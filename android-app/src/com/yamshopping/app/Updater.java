@@ -59,8 +59,9 @@ final class Updater {
 
     /** 🛠️ 2.3: דרכי ההתקנה שהמשתמש יכול לבחור בחלון העדכון.
      *  auto — בתוך האפליקציה (ואם הטלפון דוחה, מסך ההתקנה של אנדרואיד); system — ישר מסך ההתקנה של אנדרואיד;
-     *  root — דרך הרשאת רוט, רק בטלפון שכבר יש בו רוט (המשתמש מאשר בחלון של אפליקציית הרוט) */
-    static final String[] WAYS = {"auto", "system", "root"};
+     *  root — דרך הרשאת רוט, רק בטלפון שכבר יש בו רוט (המשתמש מאשר בחלון של אפליקציית הרוט)
+     *  📦 2.3: keep — רק להוריד ולשמור באפליקציה (בלי להתקין); saved — להתקין את הקובץ שכבר שמור, בלי להוריד שוב */
+    static final String[] WAYS = {"auto", "system", "root", "keep", "saved"};
 
     static String way(String w) {
         for (String x : WAYS) if (x.equals(w)) return x;
@@ -74,6 +75,74 @@ final class Updater {
         return false;
     }
 
+    /** 📦 2.3: קובץ העדכון שירד נשמר באפליקציה (לא במטמון, שאנדרואיד מוחק לבד) עד שהגרסה מותקנת או שהמשתמש מוחק.
+     *  טלפון שלא יכול להתקין (סינון שמנהל את הטלפון, אין הרשאה) רואה אחר כך שהקובץ ירד, ובוחר: להתקין, לשתף, לשמור בהורדות או למחוק */
+    static File saved(Context c) {
+        File d = new File(c.getFilesDir(), "updates");
+        d.mkdirs();
+        return new File(d, "update.apk");
+    }
+
+    /** הקובץ השמור, אם הוא באמת גרסה חדשה יותר של האפליקציה שלנו. קובץ ישן (כבר הותקן) או שבור — נמחק */
+    static PackageInfo savedApk(Context c) {
+        File f = saved(c);
+        if (!f.isFile()) return null;
+        PackageInfo apk = c.getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), 0);
+        PackageInfo mine = self(c);
+        if (apk == null || !c.getPackageName().equals(apk.packageName) || (mine != null && versionCode(apk) <= versionCode(mine))) {
+            f.delete();
+            return null;
+        }
+        return apk;
+    }
+
+    /** לאתר: {ver, code, size, time} של הקובץ השמור, או "" כשאין */
+    static String savedInfo(Context c) {
+        try {
+            PackageInfo apk = savedApk(c);
+            if (apk == null) return "";
+            File f = saved(c);
+            return new org.json.JSONObject().put("ver", apk.versionName == null ? "" : apk.versionName)
+                    .put("code", versionCode(apk)).put("size", f.length()).put("time", f.lastModified()).toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** השם שהקובץ מקבל כשמשתפים או שומרים בהורדות */
+    static String savedName(Context c) {
+        PackageInfo apk = savedApk(c);
+        return "yamshopping-" + (apk == null || apk.versionName == null ? "update" : apk.versionName) + ".apk";
+    }
+
+    /** בפתיחת האפליקציה: הגרסה כבר הותקנה — מוחקים את הקובץ השמור. וגם את הקובץ מהמטמון של גרסאות עד 2.2 */
+    static void tidy(Context c) {
+        new File(c.getCacheDir(), "update.apk").delete();
+        savedApk(c);
+    }
+
+    /** 💾 עותק בתיקיית "הורדות" של הטלפון (אנדרואיד 10 ומעלה, בלי הרשאה), כדי לפתוח אותו מכל מנהל קבצים */
+    static void toDownloads(Context c) throws Exception {
+        if (Build.VERSION.SDK_INT < 29) throw new Exception("old_android");
+        File f = saved(c);
+        if (savedApk(c) == null) throw new Exception("no_file");
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, savedName(c));
+        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive");
+        android.content.ContentResolver r = c.getContentResolver();
+        android.net.Uri u = r.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        if (u == null) throw new Exception("no_downloads");
+        try (InputStream in = new FileInputStream(f); OutputStream o = r.openOutputStream(u)) {
+            if (o == null) throw new Exception("no_downloads");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        } catch (Exception e) {
+            r.delete(u, null, null);
+            throw e;
+        }
+    }
+
     static void start(Context ctx, Progress cb) {
         start(ctx, cb, "auto");
     }
@@ -84,10 +153,19 @@ final class Updater {
         running = true;
         final Context c = ctx.getApplicationContext();
         new Thread(() -> {
-            File f = new File(c.getCacheDir(), "update.apk");
+            File f = saved(c);
+            boolean ready = false; // הקובץ ירד ונבדק — מכאן הוא נשמר גם אם ההתקנה נכשלת
             try {
                 cb.on("start", 0, "");
-                download(f, Release.downloadUrl(c), cb);
+                if (!"saved".equals(way) || !f.isFile()) {
+                    File part = new File(f.getParentFile(), "update.apk.part");
+                    try {
+                        download(part, Release.downloadUrl(c), cb);
+                    } finally {
+                        if (part.length() < 10000) part.delete();
+                    }
+                    if (!part.renameTo(f)) throw new Exception("no_space");
+                }
                 cb.on("verify", 100, "");
                 PackageInfo mine = self(c);
                 PackageInfo apk = c.getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), 0);
@@ -97,7 +175,13 @@ final class Updater {
                     cb.on("latest", 100, apk.versionName == null ? "" : apk.versionName);
                     return;
                 }
-                cb.on("install", 100, apk.versionName == null ? "" : apk.versionName);
+                ready = true;
+                String ver = apk.versionName == null ? "" : apk.versionName;
+                if ("keep".equals(way)) {
+                    cb.on("saved", 100, ver);
+                    return;
+                }
+                cb.on("install", 100, ver);
                 if ("system".equals(way)) {
                     if (!openInstaller(c)) throw new Exception("system_installer");
                     cb.on("confirm", 100, "system");
@@ -117,7 +201,7 @@ final class Updater {
                     cb.on("confirm", 100, "fallback");
                 }
             } catch (Exception e) {
-                f.delete();
+                if (!ready) f.delete();
                 cb.on("error", 0, e.getMessage() == null ? "error" : e.getMessage());
             } finally {
                 running = false;

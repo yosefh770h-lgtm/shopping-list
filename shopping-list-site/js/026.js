@@ -68,11 +68,14 @@ window.errCtx=errCtx;
   window.addEventListener('error',e=>{if(e&&e.filename&&!e.filename.startsWith(location.origin))return;const fn=fnOf(e&&e.error&&e.error.stack);send(e.message,(fn?fn+' · ':'')+(e.filename||'').replace(location.origin,'')+':'+(e.lineno||0)+':'+(e.colno||0));});
   window.addEventListener('unhandledrejection',e=>{const r=e&&e.reason;const fn=r&&r.stack?fnOf(r.stack):'';send((r&&(r.message||r))||'promise',r&&r.stack?(fn?fn+' · ':'')+(String(r.stack).split('\n')[1]||'').trim():'');});
   window.logClientError=send;
-  /* 🛡️ CSP: קוד שנחסם (או שהיה נחסם, במדיניות "לדיווח בלבד" — Report-Only) נרשם ביומן התקלות. ככה יודעים בבטחה מתי אפשר לאכוף. תוספים בדפדפן מסוננים (IGN) */
-  /* נובמבר 2026: נטפרי מזריק לדף סקריפט משלו (netfree.link). ה-CSP חוסם אותו כמו שצריך, וזו לא תקלה באתר — לא נרשם ביומן */
+  /* 🛡️ CSP: קוד שנחסם (למשל קוד מוזרק, או onclick= שנשאר בטעות בתוך HTML) נרשם ביומן התקלות. תוספים בדפדפן מסוננים (IGN) */
+  /* נובמבר 2026: מסננים (נטפרי) מזריקים לדף סקריפט משלהם — קובץ מ-netfree.link, וקוד שמודבק בתוך הדף עצמו (inline).
+     ה-CSP חוסם אותם כמו שצריך, וזו לא תקלה באתר — לא נרשם ביומן. בדפים שלנו אין קוד בתוך הדף (tests/stamp-js.mjs בודק),
+     אז inline שנחסם בתוך הדף (ולא מקובץ js שלנו) תמיד הגיע מבחוץ. inline שנוצר מתוך קובץ js שלנו — כן נרשם */
   const FILTER_INJ=/(^|[\/.])netfree\.[a-z]+(\/|$)/i;
-  document.addEventListener('securitypolicyviolation',e=>{const d=e.effectiveDirective||e.violatedDirective||'';if(!/^script-src/.test(d)||FILTER_INJ.test(e.blockedURI||'')||FILTER_INJ.test(e.sourceFile||''))return;
-    post('🛡️ CSP'+(e.disposition==='report'?' (דיווח בלבד)':'')+': '+d+' '+(e.blockedURI||''),(e.sourceFile||'').replace(location.origin,'')+':'+(e.lineNumber||0)+' '+String(e.sample||'').slice(0,80));});
+  const injected=e=>FILTER_INJ.test(e.blockedURI||'')||FILTER_INJ.test(e.sourceFile||'')||(e.blockedURI==='inline'&&!/\.m?js([?#]|$)/i.test(e.sourceFile||''));
+  document.addEventListener('securitypolicyviolation',e=>{const d=e.effectiveDirective||e.violatedDirective||'';if(!/^script-src/.test(d)||injected(e))return;
+    post('🛡️ CSP: '+d+' '+(e.blockedURI||''),(e.sourceFile||'').replace(location.origin,'')+':'+(e.lineNumber||0)+' '+String(e.sample||'').slice(0,80));});
   /* 💥 אפליקציה מגרסה 2.2: אם האפליקציה עצמה קרסה (או שחלון האתר קרס) — בפתיחה הבאה זה נשלח ליומן התקלות, פעם אחת */
   setTimeout(()=>{try{const y=window.YamApp,c=y&&typeof y.lastCrash==='function'?y.lastCrash():'';if(!c)return;const o=JSON.parse(c);
     post(String(o.msg||'💥 האפליקציה נסגרה בגלל תקלה'),'native · '+String(o.where||'')+(o.at?' · '+new Date(+o.at).toISOString().slice(0,16).replace('T',' '):''));}catch(e){}},6000);
@@ -381,7 +384,9 @@ function openShare18(o){
   const first=pop.querySelector('[data-net]');if(first)first.focus({preventScroll:true});
   pop.onclick=async e=>{if(e.target.closest('.shx18')){closeShare18();return;}const t=e.target.closest('[data-net]');if(!t)return;const k=t.dataset.net;
     /* קישור אישי: בוואטסאפ ובהעתקה שואלים קודם לאן (קבוצה / סטטוס...), ואז נוצר קישור שנספר בבק אופיס */
-    if(o.track&&typeof shareWhere44==='function'&&(k==='wa'||k==='copy')&&!t.dataset.place){shareWhere44(pop,k);return;}
+    if(o.track&&typeof shareWhere44==='function'&&!t.dataset.place){shareWhere44(pop,k);return;}
+    /* "✏️ אחר" — לא משתפים עד שכותבים לאן */
+    if(t.dataset.place==='other'){const inp=pop.querySelector('#shPlace44');if(inp&&inp.value.trim().length<2){inp.classList.add('need44');inp.placeholder=T('כתבו לאן משתפים — ואז לוחצים שוב על "אחר"','Type where — then tap Other again');inp.focus();return;}}
     if(o.track&&typeof shareTrack44==='function'){const nm=((pop.querySelector('#shPlace44')||{}).value||'').trim().slice(0,60);url=shareTrack44(k,t.dataset.place?t.dataset.place+(nm?': '+nm:''):'')||url;}
     logAct('share',k+' · '+(o.what||'')+' · '+String(o.text||'').split('\n')[0].slice(0,80));
     if(k==='copy'){try{await navigator.clipboard.writeText(text+'\n'+url);flash('🔗 '+T('הועתק — אפשר להדביק בכל מקום','Copied'));}catch(err){(await uiPrompt(T('העתיקו מכאן:','Copy:'),text+'\n'+url));}closeShare18();return;}

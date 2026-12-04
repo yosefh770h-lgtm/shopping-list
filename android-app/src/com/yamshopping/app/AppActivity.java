@@ -122,6 +122,7 @@ public class AppActivity extends Activity {
         Notifier.channels(this);
         CheckJob.schedule(this);
         Wake.arm(this); // 🔋 2.2: גיבוי לבדיקה ברקע
+        new Thread(() -> Updater.tidy(getApplicationContext()), "yam-tidy").start(); // 📦 2.3: הגרסה כבר הותקנה — מוחקים את הקובץ השמור
         buildViews();
         setupWebView();
         setupBack();
@@ -1042,6 +1043,7 @@ public class AppActivity extends Activity {
                 org.json.JSONArray ways = new org.json.JSONArray().put("auto").put("system");
                 if (Updater.hasRoot()) ways.put("root");
                 o.put("installWays", ways);
+                o.put("savedUpd", true); // 📦 2.3: קובץ העדכון נשמר באפליקציה — להתקין / לשתף / לשמור בהורדות / למחוק
                 o.put("speech", true);
                 o.put("inbox", true);
                 o.put("release", true);
@@ -1131,6 +1133,22 @@ public class AppActivity extends Activity {
                 String page = web.getUrl();
                 if (page == null || !isOurPage(Uri.parse(page))) return;
                 startUpdate(w);
+            });
+        }
+
+        /** 📦 2.3: קובץ העדכון שירד ונשמר באפליקציה: {ver, code, size, time} או "" */
+        @JavascriptInterface
+        public String savedUpdate() {
+            return Updater.savedInfo(AppActivity.this);
+        }
+
+        /** 📦 2.3: מה לעשות עם הקובץ השמור: install / share / downloads / delete */
+        @JavascriptInterface
+        public void savedUpdateDo(String what) {
+            runOnUiThread(() -> {
+                String page = web.getUrl();
+                if (page == null || !isOurPage(Uri.parse(page))) return;
+                savedDo(what == null ? "" : what);
             });
         }
 
@@ -1267,7 +1285,7 @@ public class AppActivity extends Activity {
 
     void startUpdate(String way) {
         // ברוט ההתקנה לא עוברת דרך האפליקציה, אז לא צריך "לאפשר התקנה ממקור זה"
-        if (!"root".equals(way) && !Updater.canInstall(this)) {
+        if (!"root".equals(way) && !"keep".equals(way) && !Updater.canInstall(this)) {
             // אנדרואיד 8 ומעלה: פעם אחת מאשרים "לאפשר התקנה ממקור זה", ואז העדכון ממשיך לבד
             pendingInstall = true;
             pendingWay = way;
@@ -1281,6 +1299,45 @@ public class AppActivity extends Activity {
             return;
         }
         Updater.start(this, AppActivity::report, way);
+    }
+
+    void savedDo(String what) {
+        if (Updater.savedApk(this) == null) { report("error", 0, "no_file"); return; }
+        switch (what) {
+            case "install":
+                startUpdate("saved");
+                break;
+            case "share":
+                try {
+                    Intent s = new Intent(Intent.ACTION_SEND).setType("application/vnd.android.package-archive")
+                            .putExtra(Intent.EXTRA_STREAM, CaptureProvider.UPDATE_URI)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    s.setClipData(android.content.ClipData.newRawUri(Updater.savedName(this), CaptureProvider.UPDATE_URI));
+                    Intent ch = Intent.createChooser(s, "לשתף את קובץ העדכון");
+                    ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(ch);
+                    report("shared", 100, "");
+                } catch (Exception e) {
+                    report("error", 0, "share_failed");
+                }
+                break;
+            case "downloads":
+                final android.content.Context app = getApplicationContext();
+                new Thread(() -> {
+                    try {
+                        Updater.toDownloads(app);
+                        report("stored", 100, Updater.savedName(app));
+                    } catch (Exception e) {
+                        report("error", 0, "downloads_" + e.getMessage());
+                    }
+                }, "yam-store").start();
+                break;
+            case "delete":
+                Updater.saved(this).delete();
+                report("deleted", 100, "");
+                break;
+            default:
+        }
     }
 
     String notifState() {
@@ -1414,7 +1471,10 @@ public class AppActivity extends Activity {
         // חזרו מ"לאפשר התקנה ממקור זה" — ממשיכים את העדכון לבד
         if (pendingInstall) {
             pendingInstall = false;
-            if (Updater.canInstall(this)) Updater.start(this, AppActivity::report, pendingWay); else report("cancel", 0, "");
+            if (Updater.canInstall(this)) Updater.start(this, AppActivity::report, pendingWay);
+            // 📦 2.3: לא אישרו להתקין — הקובץ בכל זאת יורד ונשמר באפליקציה, ואפשר להתקין אחר כך, לשתף או לשמור בהורדות
+            else if (!"saved".equals(pendingWay)) Updater.start(this, AppActivity::report, "keep");
+            else report("cancel", 0, "");
         }
         // חזרו לאפליקציה אחרי שהאינטרנט חזר — טוענים מחדש בלי ללחוץ
         if (offline) leaveOffline();

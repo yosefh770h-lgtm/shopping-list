@@ -199,7 +199,7 @@ const JOKES=[
 'הקוגל התלונן: "כולם מדברים רק על החמין!" 🥔'];
 let globalKnowledge=[];
 function botSay(t){state.bot.push({who:'bot',txt:t,ts:Date.now()});if(state.bot.length>150)state.bot=state.bot.slice(-150);save();renderBot();}
-function meSay(t){state.bot.push({who:'me',txt:t,ts:Date.now()});save();}
+function meSay(t){const m={who:'me',txt:t,ts:Date.now()};if(botReplyTo&&state.bot.some(x=>x.ts===botReplyTo))m.rt=botReplyTo;botReplyTo=null;state.bot.push(m);save();}
 function findDay(t){for(let i=0;i<7;i++){if(t.includes('יום '+DAYS[i]))return i;}if(/(^|\s)(ל|ב)?שבת(\s|$)/.test(t)&&!/(זמני|כניסת|יציאת|פרשת|הדלקת)/.test(t))return 6;return -1;}
 function pantryAll(){return Object.keys(state.pantry);}
 function levenshtein(a,b){
@@ -292,7 +292,7 @@ function aiContext(){
     'הרשימה הפעילה "'+l.name+'": '+(open.join(', ')||'ריקה'),
     'רשימות קיימות: '+state.lists.map(x=>x.name).join(', '),
     'מה יש בבית: '+(pantryAll().join(', ')||'לא עודכן'),
-    'אין באתר מתכונים: לא לתת מתכונים או הוראות בישול. לעזור ברשימה, בבית ובמחירים.',
+    (window.pro2&&pro2.isPro()?'משתמש פרו: מתכונים מהבינה המלאכותית זמינים לו.':'מתכונים מיאמי זמינים רק למשתמשי פרו.'),
     'רשתות: '+allChainNames().join(', ')].filter(Boolean).join('\n');
 }
 /* תקלה בחיבור לבינה המלאכותית (רשת / שרת) — אומרים את האמת, ולא עונים תשובה מוכנה שלא קשורה לשאלה */
@@ -301,7 +301,9 @@ async function askAI(){
   if(aiOff||!sb||!authUser)return false;
   /* בלי אינטרנט — לא מחכים לשרת: אומרים מיד מה כן אפשר */
   if(typeof isOffline==='function'&&isOffline()){botSay('📴 '+T('אין אינטרנט כרגע — אני עונה רק על דברים שבמכשיר (הרשימה, הבית שלי ותזכורות). לשאלה הזו נחזור כשיחזור החיבור 🙏','You are offline — I can only help with what is on this device (list, my home, reminders, saved recipes). Ask again when you are back online 🙏'));return true;}
-  const hist=[];state.bot.slice(-14).forEach(m=>{const role=m.who==='me'?'user':'assistant';const last=hist[hist.length-1];if(last&&last.role===role)last.content+='\n'+m.txt;else hist.push({role,content:m.txt});});
+  const hist=[];/* הודעה שהיא תגובה להודעה קודמת — יאמי מקבלת גם את הציטוט, כדי להבין למה מתכוונים */
+  const withQ=m=>{const r=m.rt&&state.bot.find(x=>x.ts===m.rt);return r?'(בתגובה להודעה: "'+botSnip(r)+'")\n'+m.txt:m.txt;};
+  state.bot.slice(-14).forEach(m=>{const role=m.who==='me'?'user':'assistant';const last=hist[hist.length-1];if(last&&last.role===role)last.content+='\n'+withQ(m);else hist.push({role,content:withQ(m)});});
   while(hist.length&&hist[0].role!=='user')hist.shift();
   if(!hist.length)return false;
   window.botTyping=true;renderBot();
@@ -329,7 +331,13 @@ function yamiStep(fn){if(typeof fn==='function'&&!YAMI_STEPS.includes(fn))YAMI_S
 async function botReply(raw){
   if(hasProfanity(raw)){if(typeof reportAbuse==='function')reportAbuse(raw,'bot');
     botSay('🙏 '+T('בואו נשמור על לשון נקייה — אני לא עונה על קללות וגסויות.\n⚠️ לתשומת לבך: שפה כזו מדווחת לצוות האתר, ושימוש חוזר עלול להוביל להשעיה מהאתר.','Please keep it clean. Repeated abuse is reported and may lead to suspension.'));return;}
-  if(RECIPE_ASK_RX.test(norm(raw)))return botSay('🙂 '+T('אני עוזרת ברשימת הקניות, בבית ובמחירים. אפשר לכתוב לי למשל "מה חסר לי בבית?" או "איפה הכי זול?"','I help with your shopping list, your home and prices. Try "What am I missing at home?" or "Where is it cheapest?"'));
+  /* 🍲 מתכונים — רק מהבינה המלאכותית ורק לפרו (השרת בודק שוב). משתמש רגיל מקבל הסבר איך מקבלים פרו */
+  /* אחרי מתכון יאמי שואלת "להוסיף לרשימה את מה שחסר?" — "כן" הולך לבינה המלאכותית (היא יודעת מה חסר), ולא לבוט המקומי */
+  if(window.recipeAskTs&&Date.now()-window.recipeAskTs<15*60e3&&window.pro2&&pro2.isPro()&&/^(כן|בטח|בבקשה|אשמח|יאללה|תוסיפי|תוסיף|כן תוסיפי|כן בבקשה|כן תודה|ok|yes|sure)[\s!.🙂]*$/i.test(String(raw).trim())){window.recipeAskTs=0;if(await askAI())return;}
+  if(RECIPE_ASK_RX.test(norm(raw))){
+    if(window.pro2&&pro2.isPro()){if(await askAI()){window.recipeAskTs=Date.now();return;}return botSay('🙏 '+T('הבינה המלאכותית לא זמינה כרגע — נסו שוב עוד מעט.','The AI is not available right now — please try again soon.'));}
+    return botSay('🍲 '+T('מתכונים ורעיונות לבישול מיאמי זמינים למשתמשי פרו ⭐\nאת פרו מקבלים בחינם — מדיווחי מחירים ותמונות, או מחברים שנרשמים מהקישור האישי שלך. הפרטים באזור האישי ← PRO.\nבינתיים אשמח לעזור ברשימה, בבית ובמחירים 🙂','Recipes from Yami are for Pro users ⭐\nPro is free — earn it by reporting prices and photos, or by inviting friends. See your personal area → PRO.\nMeanwhile I can help with your list, home and prices 🙂'));
+  }
   raw=yamiDtCanon(yamiCanon(raw));
   for(const step of YAMI_STEPS){if(await step(raw))return;}
   return yamiCore(raw);
@@ -564,13 +572,15 @@ async function yamiCore(raw){
   }
   /* תוכניות לפי יום */
   const d=findDay(t);
-  if(d>=0&&/(תוכנית|צריך|רק|תוסיף|הוסף|תרשום|תזכיר|רשום|מה יש)/.test(t)&&!YAMI_ASK.test(t)&&t.length<=80){
+  /* רק כשמבקשים במפורש תוכנית ליום ("תוכנית", "ליום חמישי", "לשבת") — לא כל משפט שמוזכר בו יום (אחרת נשמרו מילים מהמשפט כ"תוכנית להיום") */
+  if(d>=0&&(/תוכנית/.test(t)||/(^|\s)(ל|ב)(יום |שבת)/.test(t))&&/(תוכנית|צריך|רק|תוסיף|הוסף|תרשום|תזכיר|רשום|מה יש)/.test(t)&&!YAMI_ASK.test(t)&&t.length<=80){
     const plan=state.plans[d]||[];
-    if(/(מחק|הסר|בטל).*(תוכנית|יום)/.test(t)){delete state.plans[d];save();return botSay('מחקתי את התוכנית של יום '+DAYS[d]+' 🗑️');}
+    if(state.noPlans)return botSay('📋 תוכניות ליום כבויות אצלך.\nאפשר להדליק אותן ב⚙️ ← גודל תצוגה ומה להציג.');
+    if(/(מחק|הסר|בטל).*(תוכנית|יום)/.test(t)){planDel(d);save();return botSay('מחקתי את התוכנית של יום '+DAYS[d]+' 🗑️');}
     if(/מה (יש|צריך)/.test(t))return botSay(plan.length?('התוכנית של יום '+DAYS[d]+':\n• '+plan.join('\n• ')):('אין עדיין תוכנית ליום '+DAYS[d]));
     if(/(הוסף|העבר|קנה).*(תוכנית)/.test(t)){if(!plan.length)return botSay('אין תוכנית ליום '+DAYS[d]+' 🤷');plan.forEach(n=>addItem(n,''));return botSay('העברתי את התוכנית של יום '+DAYS[d]+' לרשימה ✅');}
     const m2=t.match(/(?:רק|צריכה|צריך|תוסיף|הוסף|תרשום|רשום|תזכיר)\s+(.+)/);const its=parseItems(m2?m2[1]:t);
-    if(its.length){state.plans[d]=its.map(i=>i.name);save();return botSay('שמרתי תוכנית ליום '+DAYS[d]+' 📅\n• '+its.map(i=>i.name).join('\n• '));}
+    if(its.length){planSet(d,its.map(i=>i.name));save();return botSay('שמרתי תוכנית ליום '+DAYS[d]+' 📅\n• '+its.map(i=>i.name).join('\n• ')+'\n(ביום הזה היא תופיע למעלה ברשימה. למחוק: ✕ בבאנר, או ⚙️ ← גודל תצוגה ומה להציג)');}
   }
   /* מה שלימדו אותי */
   const known=knowledgeAnswer(t);
@@ -617,10 +627,10 @@ function setLoginMode(m){loginMode=m;
   document.querySelector('#ltLogin').classList.toggle('on',m==='login');document.querySelector('#ltSignup').classList.toggle('on',m==='signup');
   document.querySelector('#lfSignup').style.display=m==='signup'?'block':'none';document.querySelector('#lfSignup2').style.display=m==='signup'?'block':'none';
   document.querySelector('#inCode').setAttribute('autocomplete',m==='signup'?'new-password':'current-password');
-  document.querySelector('#btnLogin').textContent=m==='signup'?T('הרשמה','Sign up'):T('כניסה','Sign in');document.querySelector('#loginErr').textContent='';}
+  document.querySelector('#btnLogin').textContent=m==='signup'?T('הרשמה','Sign up'):T('כניסה','Sign in');loginErr('');}
 document.querySelector('#ltLogin').onclick=()=>setLoginMode('login');
 document.querySelector('#ltSignup').onclick=()=>setLoginMode('signup');
-function loginErr(m){document.querySelector('#loginErr').textContent=m||'';}
+function loginErr(m){document.querySelector('#loginErr').textContent=m||'';const l=document.querySelector('#login');if(l)l.classList.toggle('haserr',!!m);}
 function showLogin(){document.querySelector('#login').classList.add('open');document.querySelector('#btnOffline').style.display=sb?'none':'block';
   if(!sb)loginErr('⚠️ אין חיבור לשרת (אולי סינון רשת). אפשר להמשיך בלי חשבון.');}
 function hideLogin(){document.querySelector('#login').classList.remove('open');}
@@ -769,7 +779,7 @@ function dailyGreet(){const k=dayKey(new Date());if(state.lastGreet===k)return;s
   const d=new Date(),h=d.getHours(),dow=d.getDay();
   const tod=h<6?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב';
   const hs=holidaysOn(d).map(heName);
-  botSay(tod+' '+(state.user?state.user.name:'')+'! '+DAYG[dow]+(hs.length?'\n🎉 '+hs.join(', '):'')+(state.plans[dow]&&state.plans[dow].length?'\n📋 יש תוכנית להיום — ראו בבאנר':''));save();}
+  botSay(tod+' '+(state.user?state.user.name:'')+'! '+DAYG[dow]+(hs.length?'\n🎉 '+hs.join(', '):'')+(!state.noPlans&&state.plans[dow]&&state.plans[dow].length?'\n📋 יש תוכנית להיום — ראו בבאנר':''));save();}
 /* יציאה בטוחה: מכבים התראות למכשיר (כל עוד יש הרשאה למחוק את המנוי), יוצאים בשרת,
    ואם זה נכשל — לפחות מוחקים את החיבור מהמכשיר, כדי שהבא בתור לא יישאר מחובר בחשבון שלך */
 async function safeSignOut(){
@@ -824,7 +834,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ================= סנכרון ענן — "חדר" משפחתי עם קוד ================= */
 /* customRecipes: מתכונים ששמרו פעם (לפני שהמתכונים הוסרו) — רק עוברים הלאה בסנכרון, כדי לא למחוק נתונים של משתמשים */
-const SYNC_KEYS=['lists','history','plans','pantry','customPantry','customRecipes','stats','knowledge','me','tomb'];
+const SYNC_KEYS=['lists','history','plans','planMeta','pantry','customPantry','customRecipes','stats','knowledge','me','tomb'];
 /* האזור האישי (me) לא עובר לרשימה משותפת של מישהו אחר — רק לחדר שלי */
 function syncPayload(){const o={};SYNC_KEYS.forEach(k=>{if(k==='me'&&state.follow)return;o[k]=state[k];});return o;}
 /* יציאה מרשימה משותפת: מאפסים כל מה שהגיע ממנה (חוץ מהאזור האישי), והחדר שלי ימלא מחדש מהענן */
@@ -854,7 +864,7 @@ function applyRemote(remote,replaceLists){
   if(!state.lists.find(l=>l.id===state.active))state.active=state.lists[0]&&state.lists[0].id;
   if(Array.isArray(remote.history)){const seen=new Set(state.history.map(h=>h.ts+'|'+h.listName));state.history=state.history.concat(remote.history.filter(h=>!seen.has(h.ts+'|'+h.listName))).sort((a,b)=>b.ts-a.ts).slice(0,300);}
   if(replaceLists&&Array.isArray(remote.history))state.history=remote.history;
-  state.plans={...(state.plans||{}),...(remote.plans||{})};
+  planMerge(remote.plans,remote.planMeta);
   state.pantry=replaceLists?(remote.pantry||{}):{...(remote.pantry||{}),...(state.pantry||{})};
   state.customPantry=Array.from(new Set([...(state.customPantry||[]),...(remote.customPantry||[])]));
   const rs=remote.customRecipes||[];state.customRecipes=(state.customRecipes||[]).filter(r=>!rs.some(x=>norm(x.n)===norm(r.n))).concat(rs);
@@ -940,6 +950,7 @@ function pushCloud(){
       let base={};
       if(row&&row.data&&typeof row.data==='object'&&!Array.isArray(row.data)){base=cleanRoom(row.data);
         const before=JSON.stringify(state.lists);
+        planMerge(base.plans,base.planMeta);
         if(Array.isArray(base.lists)&&base.lists.length)state.lists=mergeLists(state.lists,base.lists,base.tomb);
         else if(base.tomb){state.tomb=tombUnion(state.tomb,base.tomb);state.lists=tombApply(state.lists,state.tomb);}
         if(!state.lists.length)state.lists=defState().lists;
@@ -1036,6 +1047,17 @@ async function cachedLoad(key,ttl,fetchFn,apply){
   dcSet(k,d);
 }
 const HOUR_MS=3600000;
+/* ⚡ כל ההגדרות הציבוריות (site_config) בבקשה אחת לכל פתיחה. קודם כל קובץ ביקש מפתח משלו — 5 בקשות ל-Supabase בכל כניסה, ובעומס של אלפי כניסות זה מה שמכביד.
+   בחצי הדקה הראשונה של הפתיחה כולם מקבלים את אותה תשובה. אחר כך (למשל מנהל אחרי עריכה בבק אופיס) — תמיד מהשרת. */
+let cfgAllP=null;
+function cfgAll(){
+  if(!sb)return Promise.resolve([]);
+  if(cfgAllP&&performance.now()<30000)return cfgAllP;
+  const p=cfgAllP=sb.from('site_config').select('key,value').then(({data,error})=>{if(error)throw error;return data||[];});
+  p.catch(()=>{if(cfgAllP===p)cfgAllP=null;});
+  return p;
+}
+function cfgPick(keys){return cfgAll().then(d=>d.filter(r=>keys.includes(r.key)));}
 
 /* ================= נתונים ציבוריים: מתכונים, ידע, הגדרות, רשתות ================= */
 let botCfg={},chainsCache=[],branchesCache=[],srvCfg=null;
@@ -1049,7 +1071,7 @@ async function loadPublicData(){
   /* הכול במקביל (קודם אחד אחרי השני) */
   await Promise.all([
     /* הגדרות: קטנות וקובעות מתגים — תמיד מהשרת, אבל השמור מוצג מיד */
-    cachedLoad('cfg',0,async()=>{const {data,error}=await sb.from('site_config').select('key,value');return error?null:(data||[]);},d=>d.forEach(r=>applyConfig(r.key,r.value))),
+    cachedLoad('cfg',0,async()=>{try{return await cfgAll();}catch(e){return null;}},d=>d.forEach(r=>applyConfig(r.key,r.value))),
     cachedLoad('kb',6*HOUR_MS,async()=>{const {data,error}=await sb.from('bot_knowledge').select('question,answer').eq('status','approved').limit(2000);return error?null:(data||[]);},d=>{globalKnowledge=d.map(k=>({q:k.question,a:k.answer}));}),
     loadChains()
   ]);
@@ -1074,7 +1096,7 @@ function applyConfig(key,v){
 }
 /* "איפה הכי זול" מוצג לפי המתג בבק אופיס (collector) — טוענים אותו מיד, גם בלי כניסה לחשבון (נכנסו בלי חשבון, או באפליקציה לפני שנכנסו).
    קודם נטען רק אחרי כניסה, אז מי שלא מחובר לא ראה את "איפה הכי זול" גם כשהמתג דלוק לכולם */
-if(sb)sb.from('site_config').select('value').eq('key','collector').maybeSingle().then(({data})=>{if(data&&data.value&&!srvCfg)applyConfig('collector',data.value);},()=>{});
+if(sb)cfgPick(['collector']).then(d=>{if(d[0]&&d[0].value&&!srvCfg)applyConfig('collector',d[0].value);},()=>{});
 
 /* ================= מחירים, רשתות וסניפים ================= */
 const STORE_TYPES={supermarket:['🛒','סופרמרקטים','Supermarkets'],grocery:['🏪','מכולות','Groceries'],produce:['🥕','ירקנים','Produce'],butcher:['🥩','אטליזים ודגים','Butchers & fish'],bakery:['🥖','מאפיות','Bakeries'],pharm:['💊','פארם וטואלטיקה','Pharmacies'],home:['🧽','כלי בית וניקיון','Home goods'],online:['🌐','אונליין','Online'],nuts:['🥜','חנויות פיצוחים','Nut shops'],pizza:['🍕','פיצריות','Pizzerias'],shawarma:['🥙','שווארמיות','Shawarma'],falafel:['🧆','פלאפל','Falafel'],sweets:['🍬','ממתקים','Sweets'],other:['🏬','אחר','Other']};
@@ -1105,7 +1127,8 @@ function fmtPrice(v,cur){cur=typeof cur==='string'&&/^[A-Z]{3}$/.test(cur)?cur:'
 /* ---- דירוג מדווחים ---- */
 /* 🏅 מוניטין — ספירה אחת לכל האתר (אותו מספר כמו בפרו). ערכי הנקודות מהגדרות הפרו בבק אופיס */
 function repPts(k){try{if(window.pro2&&pro2.cfg)return pro2.cfg(k);}catch(e){}return {pts_photo:3,pts_price:1,pts_confirm:2,pts_bonus:1,solo_points:70}[k]||0;}
-function repBadge(score){score=score||0;return score>=70?'💎':score>=40?'🥇':score>=15?'🥈':score>=5?'🥉':'';}
+/* ⭐ pro — תג PRO ליד השם (תוספת לפרו; מגיע מ-reporter_scores) */
+function repBadge(score,pro){score=score||0;return (score>=70?'💎':score>=40?'🥇':score>=15?'🥈':score>=5?'🥉':'')+(pro?' <span class="pro2tag" title="'+T('משתמש פרו','Pro user')+'">PRO</span>':'');}
 async function loadRepScores(){if(!sb||!authUser)return;try{const {data}=await sb.rpc('reporter_scores');repScores={};(data||[]).forEach(r=>repScores[r.user_id]=r);}catch(e){}}
 async function loadMyStore(){myStore=null;if(!sb||!authUser)return;try{const {data}=await sb.rpc('my_store');myStore=(data&&data[0])||null;}catch(e){}}
 /* בקשה חופשית ← איך המוצר נקרא בדיווחים ("סיגריות" ← מרלבורו, "מסכת פנים" ← מסכות / מסיכה) */
@@ -1218,7 +1241,7 @@ function renderPriceResults(){
       const online=chainKind(r.chain)==='online';const mine=r.by_id===me;const sc=repScores[r.by_id];
       if(editingPrice===r.id)return '<div class="price-row editing" data-pid="'+esc(r.id)+'"><div class="price-report"><input id="epProduct" value="'+esc(r.product)+'" maxlength="60" aria-label="'+T('מוצר','Product')+'"><input id="epPrice" type="number" step="0.01" min="0" value="'+esc(String(r.price))+'" aria-label="'+T('מחיר','Price')+'"><input id="epBranch" value="'+esc(r.branch||'')+'" maxlength="120" aria-label="'+T('סניף','Branch')+'"><input id="epBarcode" value="'+esc(r.barcode||'')+'" inputmode="numeric" maxlength="20" aria-label="'+T('ברקוד','Barcode')+'"><button data-epsave="'+esc(r.id)+'">💾 '+T('שמירה','Save')+'</button><button class="pr-act" data-epcancel="1">'+T('ביטול','Cancel')+'</button></div></div>';
       return '<div class="price-row'+(r.is_deal?' deal':'')+((r.wrong||0)>(r.confirms||0)?' doubt':'')+'" data-pid="'+esc(r.id)+'"><div class="price-row-main"><span class="pr-chain">'+(online?'🌐 ':'')+esc(r.chain)+'</span><span class="pr-branch">'+esc(prWhere(r))+'</span>'+prSrcBadge(r)+dealBadge(r)+'<span class="pr-amt">'+fmtPrice(r.price,r.currency)+unitTag18(r.product,r.price,r.currency)+'</span></div>'+((r.wrong||0)>(r.confirms||0)?'<div class="doubtnote">⚠️ '+T('משתמשים דיווחו שהמחיר לא נכון','Users reported this price as wrong')+'</div>':'')+
-        '<div class="price-row-sub"><span class="pr-ago" title="'+esc(T('דווח: ','Reported: ')+dt(r.created_at)+(r.updated_at?T(' · נערך: ',' · edited: ')+dt(r.updated_at):''))+'">'+(r.status==='pending'?'⏳ '+T('ממתין לאישור','pending')+' · ':'')+crSlot('prices',r.id,{p:T('דווח ע״י ','by ')})+' '+repBadge(sc&&sc.score)+' · '+agoText(r.created_at)+(r.updated_at?' · ✏️ '+T('נערך','edited')+' '+agoText(r.updated_at):'')+(r.barcode?' · '+esc(r.barcode):'')+'</span>'+
+        '<div class="price-row-sub"><span class="pr-ago" title="'+esc(T('דווח: ','Reported: ')+dt(r.created_at)+(r.updated_at?T(' · נערך: ',' · edited: ')+dt(r.updated_at):''))+'">'+(r.status==='pending'?'⏳ '+T('ממתין לאישור','pending')+' · ':'')+crSlot('prices',r.id,{p:T('דווח ע״י ','by ')})+' '+repBadge(sc&&sc.score,sc&&sc.pro)+' · '+agoText(r.created_at)+(r.updated_at?' · ✏️ '+T('נערך','edited')+' '+agoText(r.updated_at):'')+(r.barcode?' · '+esc(r.barcode):'')+'</span>'+
         (mine?'<button class="pr-act" data-epedit="'+esc(r.id)+'" title="'+T('עריכה','Edit')+'">✏️</button><button class="pr-act" data-epdel="'+esc(r.id)+'" title="'+T('מחיקה','Delete')+'">🗑️</button>':voteBtns(r))+
         '<button class="pr-act" data-share="'+esc(JSON.stringify([name,r.chain,r.branch||'',fmtPrice(r.price,r.currency)]))+'" title="'+T('שיתוף','Share')+'">📤</button>'+
         prCityBtn(r)+(online||prChainWide(r)?'':'<a class="pr-act" href="'+esc(wazeUrl(r.chain+' '+(r.branch||'')))+'" target="_blank" rel="noopener" title="Waze">🧭</a>')+
@@ -2075,6 +2098,7 @@ document.querySelector('#favs').addEventListener('click',e=>{
   if(e.target.dataset.favhide){state.hideFavs=true;save(true);render();flash(T('שורת המועדפים הוסתרה — אפשר להחזיר בתפריט ⚙️','Hidden — restore from ⚙️ menu'));return;}
   if(e.target.dataset.fav)addItem(e.target.dataset.fav,'');});
 document.querySelector('#banner').addEventListener('click',e=>{
+  if(e.target.closest('[data-plandel]')){planDel(new Date().getDay());save();render();flash('🗑️ '+T('התוכנית נמחקה לגמרי. לכבות תוכניות ליום: ⚙️ ← גודל תצוגה ומה להציג','Plan deleted for good. To turn plans off: ⚙️ → Display'));return;}
   if(e.target.dataset.planadd){(state.plans[new Date().getDay()]||[]).forEach(n=>{if(!curList().items.find(i=>i.n===n&&!i.done))addItem(n,'');});}});
 document.querySelector('#paneList').addEventListener('click',e=>{
   if(e.target.closest('[data-cheapopen]')){storesView='cmp';if(typeof cmpFirst!=='undefined')cmpFirst=false;setTab('stores');}});
@@ -2083,8 +2107,8 @@ document.querySelector('#paneList').addEventListener('click',async e=>{
   const d=el.dataset;
   if(d.tgl){const i=curList().items.find(x=>x.id===d.tgl);if(i){i.done=!i.done;i.ts=Date.now();save();render();}return;}
   if(d.delitem){removeItem(d.delitem);return;}
-  if(d.qm||d.qp){const id=d.qm||d.qp;const i=curList().items.find(x=>x.id===id);if(i)setItemQty(id,stepQty(i.q,d.qp?1:-1));return;}
-  if(d.qe){const i=curList().items.find(x=>x.id===d.qe);if(!i)return;const v=(await uiPrompt(T('כמות עבור "'+i.n+'" (למשל 2, 1.5 קג, 3 חבילות):','Quantity for "'+i.n+'":'),i.q||'1'));if(v===null)return;if(hasProfanity(v)){flash('🙏');return;}setItemQty(i.id,v.trim()==='1'?'':v);return;}
+  if(d.qm||d.qp){const id=d.qm||d.qp;const i=curList().items.find(x=>x.id===id);if(i)setItemQty(id,stepQty(i.q,d.qp?1:-1)||unit1(i.n));return;}
+  if(d.qe){const i=curList().items.find(x=>x.id===d.qe);if(!i)return;const v=(await uiPrompt(T('כמות עבור "'+i.n+'" (למשל 2, 1.5 קג, 3 חבילות):','Quantity for "'+i.n+'":'),i.q||'1'));if(v===null)return;if(hasProfanity(v)){flash('🙏');return;}setItemQty(i.id,v.trim()==='1'?unit1(i.n):v);return;}
   if(d.finishpart){openFinish();return;}
   if(d.basket){openBasket();return;}
   if(d.reorder){reorderLast();return;}

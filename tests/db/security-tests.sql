@@ -594,6 +594,8 @@ select tst.err($$select * from public.admin_alerts_sent$$, '21 users cannot read
 select tst.err($$insert into public.admin_alerts_sent(kind) values ('login_fail')$$, '21 users cannot write admin_alerts_sent (to mute alerts)');
 reset role; select tst.as_user('');
 delete from public.auth_events; delete from public.client_errors; delete from public.admin_alerts_sent; delete from public.push_queue where tag like 'alert:%';
+-- the weekly summary goes out on Sunday 9:00 (Israel); mark it as sent so the counts below don't depend on when CI runs
+insert into public.admin_alerts_sent(kind, sent_at, n) values ('weekly_summary', now(), 0);
 insert into public.push_subs(endpoint, user_id, p256dh, auth_key) values
   ('https://fcm.googleapis.com/fcm/send/owner21', '00000000-0000-0000-0000-000000000001', 'k', 'a'),
   ('https://fcm.googleapis.com/fcm/send/alice21', '00000000-0000-0000-0000-00000000000a', 'k', 'a') on conflict do nothing;
@@ -650,6 +652,7 @@ select tst.ok(public.admin_alerts_check() = 0, '21 spread alert for the same err
 select tst.ok(public.admin_alerts_check() = 0, '21 nothing new -> nothing sent');
 -- thresholds from site_config 'security'
 delete from public.admin_alerts_sent;
+insert into public.admin_alerts_sent(kind, sent_at, n) values ('weekly_summary', now(), 0);
 update public.site_config set value = value || '{"alerts_off":true}' where key = 'security';
 select tst.ok(public.admin_alerts_check() = 0, '21 alerts_off=true silences everything');
 update public.site_config set value = value - 'alerts_off' || '{"alert_login_fail":0,"alert_signup_blocked":0,"alert_stuffing_ips":0,"alert_spray_emails":0,"alert_errors":1000,"alert_error_devices":0}' where key = 'security';
@@ -1483,7 +1486,36 @@ select tst.ok((public.admin_price_search_stats(30, true)->>'total')::int = 3, '�
 select tst.ok((select (x->>'n')::int = 2 and (x->>'people')::int = 2 from jsonb_array_elements(public.admin_price_search_stats(30, false)->'top') x where x->>'q' = 'חלב'), '🔎 milk is the top search, by 2 people');
 select tst.ok((public.admin_price_search_stats(30, false)->>'guests')::int = 1 and (public.admin_price_search_stats(30, false)->>'users')::int = 1, '🔎 one guest and one signed-in user');
 reset role;
+-- 🤖 האתר בוחר: רק מילים שלפחות 2 אנשים חיפשו, בלי הצוות
+select tst.ok((select count(*) from public.sal_top_searches()) = 1 and (select q from public.sal_top_searches()) = 'חלב', '🤖 only words searched by 2+ people (not staff) are public');
+set role anon; select tst.as_user('');
+select tst.ok((select people from public.sal_top_searches() where q = 'חלב') = 2, '🤖 anon can read the top searches summary');
+reset role;
 delete from public.price_searches;
+-- 📣 הסל הזול: מי השתמש ושיתף
+reset role; set role anon; select tst.as_user('');
+select public.sal_log('11111111-1111-4111-8111-111111111111', 'view', 'בני <b>ברק</b>', false, 12);
+select public.sal_log('11111111-1111-4111-8111-111111111111', 'share', 'בני ברק', false, 99);
+select public.sal_log(null, 'view', 'x', false, 12);
+select public.sal_log('11111111-1111-4111-8111-111111111111', 'hack', 'x', false, 1);
+select tst.err($$select * from public.sal_events$$, '📣 anon cannot read basket events');
+select tst.err($$select public.admin_sal_stats(30, false)$$, '📣 anon cannot call the basket stats');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
+select public.sal_log('22222222-2222-4222-8222-222222222222', 'post', 'בני ברק', true, 5);
+select tst.err($$select * from public.sal_events$$, '📣 a regular user cannot read basket events');
+select tst.ok(public.admin_sal_stats(30, false) is null, '📣 a regular user gets no basket stats');
+select tst.as_user('00000000-0000-0000-0000-000000000001');
+select public.sal_log(null, 'print', 'בני ברק', false, 12);
+reset role;
+select tst.ok((select count(*) from public.sal_events) = 4, '📣 a guest without a device id and an unknown action are not logged');
+select tst.ok((select city = 'בני bברק/b' and n = 12 from public.sal_events where action = 'view'), '📣 the city is cleaned');
+select tst.ok((select n = 60 from public.sal_events where action = 'share'), '📣 the item count is capped');
+select tst.ok((select guest is null and custom from public.sal_events where user_id = '00000000-0000-0000-0000-00000000000a'), '📣 a signed-in user keeps no device id');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.ok((public.admin_sal_stats(30, false)->'actions'->'print') is null and (public.admin_sal_stats(30, true)->'actions'->'print'->>'n')::int = 1, '📣 team actions are left out by default');
+select tst.ok((public.admin_sal_stats(30, false)->>'people')::int = 2 and jsonb_array_length(public.admin_sal_stats(30, false)->'sharers') = 2, '📣 two people, both shared or downloaded');
+reset role;
+delete from public.sal_events;
 -- 📱/🌐 site or Android app: touch_presence remembers which one, only the owner/admin sees it
 insert into public.auth_events(kind, email, user_id, ua) values
   ('signup', 'b@x.com', '00000000-0000-0000-0000-00000000000b', 'Mozilla/5.0 (Linux; Android 14; wv) Chrome/120 Mobile YamShoppingApp/1.0'),
@@ -1852,6 +1884,25 @@ select tst.ok((select by_id from public.product_photos where barcode = '72900000
 delete from public.product_photos where barcode = '7290000066318';
 update public.product_photos set status = 'approved';
 select tst.ok((select status from public.product_photos where barcode = '7290004131074') = 'pending', '📷 a user cannot approve their own photo');
+-- 📷 staff get told about a new photo: push to admins + the extension (staff_events / staff_pending / staff_decide), admins only
+reset role; insert into public.push_subs(endpoint, user_id, p256dh, auth_key) values ('https://fcm.googleapis.com/fcm/send/pphoto-owner', '00000000-0000-0000-0000-000000000001', 'k', 'a');
+delete from public.push_queue where tag like 'pphoto:%';
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
+insert into public.product_photos(barcode, name, image) values ('7290000066318', 'קפה', 'data:image/jpeg;base64,CCCC');
+reset role;
+select tst.ok((select count(*) from public.push_queue q where q.user_id = '00000000-0000-0000-0000-000000000001' and q.kind = 'staff'
+  and q.url = '/#admin-pphotos&item=photo:' || (select id from public.product_photos where image like '%CCCC') and q.body like '%קפה%2 תמונות%') = 1, '📷 a new photo sends the owner a push that opens it');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.ok((select count(*) from public.staff_events(null) e where e.kind = 'photo' and e.pending and e.who <> '') = 2
+  and (public.staff_pending()->>'photo')::int = 2, '📷 admin sees waiting photos in the extension');
+select tst.as_user('00000000-0000-0000-0000-000000000002');
+select tst.ok((select count(*) from public.staff_events(null) e where e.kind = 'photo') = 0 and (public.staff_pending()->>'photo')::int = 0, '📷 moderator does not get photos (cannot approve them)');
+select tst.err($$select public.staff_decide('photo', (select id::text from public.product_photos where image like '%CCCC'), true)$$, '📷 moderator cannot approve a photo from the extension');
+select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.ok(public.staff_decide('photo', (select id::text from public.product_photos where image like '%CCCC'), false) = 'ok', '📷 admin rejects a photo from the extension');
+select tst.ok((select status from public.product_photos where image like '%CCCC') = 'rejected', '📷 the rejected photo is marked rejected');
+reset role; delete from public.product_photos where image like '%CCCC'; delete from public.push_subs where endpoint like '%pphoto-owner';
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
 select tst.as_user('00000000-0000-0000-0000-00000000000b');
 select tst.ok((select count(*) from public.product_photos) = 0, '📷 another user does not see a pending photo');
 set role anon; select tst.as_user('');
@@ -2025,6 +2076,18 @@ select tst.ok((select admin from public.shield_known_ips() where ip = '3.3.3.3')
 select tst.ok((select accounts from public.shield_known_ips() where ip = '2.2.2.2') = 3, '🛡️ an IP shared by 3 accounts (NetFree) is known as shared');
 select tst.ok(not exists (select 1 from public.shield_known_ips() where ip = '1.1.1.9'), '🛡️ a single user IP is not "shared"');
 reset role; delete from public.auth_events where ip in ('3.3.3.3','2.2.2.2','1.1.1.9');
+-- חוזר שוב ושוב → נחסם לתמיד לבד, פעם אחת בלבד, ולא אם הוא ברשימת המותרים; משתמש רגיל לא יכול
+insert into public.site_config(key, value) values ('shield', '{"allow":[{"ip":"6.6.6.7"}],"blocked":[]}') on conflict (key) do update set value = excluded.value;
+set role service_role;
+select tst.ok(public.shield_autoblock('6.6.6.6', 'ssh x3'), '🛡️ a repeat offender is added to the permanent block list');
+select tst.ok(not public.shield_autoblock('6.6.6.6', 'ssh x3'), '🛡️ the same IP is not added twice');
+select tst.ok(not public.shield_autoblock('6.6.6.7', 'ssh x3'), '🛡️ an always-allowed IP is never auto-blocked');
+select tst.ok(not public.shield_autoblock('x; drop', 'bad'), '🛡️ a malformed IP is refused');
+reset role;
+select tst.ok((select jsonb_array_length(value->'blocked') from public.site_config where key = 'shield') = 1, '🛡️ exactly one auto block was stored');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
+select tst.err($$select public.shield_autoblock('7.7.7.7', 'x')$$, '🛡️ a regular user cannot auto-block');
+reset role; select tst.as_user('');
 delete from public.security_events; delete from public.rate_blocks; delete from public.rate_hits; delete from public.site_config where key = 'shield';
 
 -- ======== owners: only the yam_owner flag in app_metadata (no email is an owner by itself) ========
@@ -2167,12 +2230,12 @@ select tst.ok(public.site_lock_open(true) = 'open', 'lock: the owner can force o
 reset role; select set_config('request.jwt.claims', '', false);
 select tst.ok(not public.site_locked(), 'lock: open again');
 -- 👤 שינוי בהרשאות → אירוע (התראה)
-delete from public.security_events where kind = 'perm';
+delete from public.security_events where kind = 'role_change';
 insert into public.staff(user_id, role) values ('00000000-0000-0000-0000-00000000000e', 'moderator') on conflict (user_id) do update set role = 'moderator';
 update auth.users set raw_app_meta_data = raw_app_meta_data || '{"yam_owner":true}' where id = '00000000-0000-0000-0000-00000000000e';
 update auth.users set raw_app_meta_data = raw_app_meta_data - 'yam_owner' where id = '00000000-0000-0000-0000-00000000000e';
 delete from public.staff where user_id = '00000000-0000-0000-0000-00000000000e';
-select tst.ok((select count(*) from public.security_events where kind = 'perm') = 4, 'perm: staff add, owner flag on/off and staff removal each raise an alert');
+select tst.ok((select count(*) from public.security_events where kind = 'role_change') = 4, 'role_change: staff add, owner flag on/off and staff removal each raise an alert');
 
 -- 🔌 ניתוק חשבון אחד: מיידי, חסימת כניסה, ורק למי שמותר
 reset role; select set_config('request.jwt.claims', '', false); select set_config('request.path', '', false); select tst.as_user('');

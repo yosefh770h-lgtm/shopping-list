@@ -1889,7 +1889,8 @@ begin
     'abuse',    case when adm then (select count(*) from public.abuse_reports where not handled) else 0 end,
     'message',  case when adm then (select count(*) from public.store_messages where not is_read) else 0 end,
     'feedback', case when adm then (select count(*) from public.feedback where not is_read) else 0 end,
-    'error',    case when adm then (select count(*) from public.client_errors where created_at > now() - interval '30 days') else 0 end);
+    'error',    case when adm then (select count(*) from public.client_errors where created_at > now() - interval '30 days') else 0 end,
+    'photo',    case when adm then (select count(*) from public.product_photos where status = 'pending') else 0 end);
 end $$;
 
 -- =====================================================================
@@ -4418,6 +4419,8 @@ begin
   if random() < 0.01 then delete from public.client_errors where created_at < now() - interval '30 days'; end if;
   -- נטפרי מזריק סקריפט (netfree.link) וה-CSP חוסם אותו כמו שצריך — זו לא תקלה באתר (גם מדפדפנים עם גרסה ישנה של האתר)
   if coalesce(p_msg, '') ~* 'CSP[^:]*: script-src.*netfree\.[a-z]+' then return; end if;
+  -- וגם קוד שמסנן מדביק בתוך הדף (inline). בדפים שלנו אין קוד כזה, אז אם הוא לא נוצר מקובץ js שלנו — הוא מבחוץ
+  if coalesce(p_msg, '') ~* 'CSP[^:]*: script-src[a-z-]* inline$' and coalesce(p_src, '') !~* '\.m?js([?#:]|$)' then return; end if;
   insert into public.client_errors(user_id, msg, src, ua, ver, app_ver, device, dev)
   values (auth.uid(), left(coalesce(p_msg, ''), 500), left(coalesce(p_src, ''), 300), left(coalesce(p_ua, ''), 200), left(coalesce(p_ver, ''), 12),
           left(regexp_replace(coalesce(p_app, ''), '[^0-9.]', '', 'g'), 12),
@@ -6648,7 +6651,7 @@ returns text language plpgsql security definer set search_path = public as $$
 declare adm boolean := public.is_admin(); n int := 0;
 begin
   if not public.is_staff() then raise exception 'forbidden' using errcode = '42501'; end if;
-  if p_kind in ('feedback','chat','message','abuse','error') and not adm then raise exception 'forbidden' using errcode = '42501'; end if;
+  if p_kind in ('feedback','chat','message','abuse','error','photo') and not adm then raise exception 'forbidden' using errcode = '42501'; end if;
   case p_kind
     when 'recipe' then update public.recipes set status = case when p_ok then 'approved' else 'rejected' end where id::text = p_ref;
     when 'bot'    then update public.bot_knowledge set status = case when p_ok then 'approved' else 'rejected' end where id::text = p_ref;
@@ -6660,6 +6663,7 @@ begin
     when 'torah'  then if p_ok then update public.divrei_torah set status = 'approved' where id::text = p_ref; else delete from public.divrei_torah where id::text = p_ref; end if;
     when 'flag'   then if p_ok then delete from public.price_flags where price_id::text = p_ref; update public.prices set wrong = 0 where id::text = p_ref;
                        else delete from public.prices where id::text = p_ref; end if;
+    when 'photo'  then update public.product_photos set status = case when p_ok then 'approved' else 'rejected' end where id::text = p_ref and status = 'pending';
     when 'tip'    then if p_ok then update public.saving_tips set status = 'approved' where id::text = p_ref; else delete from public.saving_tips where id::text = p_ref; end if;
     -- הצעה בלוח: ✔ = ראיתי (עוברת ל"בבדיקה") · ✖ = מוסתרת מהלוח
     when 'suggest' then if p_ok then update public.suggestions set status = 'review' where id::text = p_ref and status = 'new'; else update public.suggestions set hidden = true where id::text = p_ref; end if;
@@ -6771,6 +6775,11 @@ begin
     select 'error', x.id::text, left(x.msg, 120), x.src || case when x.ver <> '' then ' · גרסה ' || x.ver else '' end || case when x.ua <> '' then ' · ' || left(x.ua, 60) else '' end,
            coalesce((select pr.name from public.profiles pr where pr.id = x.user_id), 'אורח/ת'), x.created_at, true
       from public.client_errors x where adm and x.created_at > s
+    union all
+    -- 📷 תמונת מוצר שמשתמש צילם וממתינה לאישור — רק למנהלים (רק הם יכולים לאשר תמונות)
+    select 'photo', f.id::text, '📷 ' || coalesce(nullif(f.name, ''), 'מוצר') || ' — תמונה חדשה', 'ברקוד ' || f.barcode || case when f.credit <> '' then ' · קרדיט: ' || f.credit else '' end,
+           coalesce((select pr.name from public.profiles pr where pr.id = f.by_id), ''), f.created_at, f.status = 'pending'
+      from public.product_photos f where adm and f.created_at > s and f.by_id is distinct from me
   ) e(kind, ref, title, detail, who, created_at, pending)
   order by e.created_at desc
   limit 300;
@@ -7622,6 +7631,86 @@ begin
 end $$;
 revoke all on function public.admin_price_search_stats(int, boolean) from public, anon;
 grant execute on function public.admin_price_search_stats(int, boolean) to authenticated;
+
+-- 📣 הסל הזול בעיר (sal-zol-hashavua.html): מי השתמש, מי הוריד תמונה, מי שיתף ומי הדפיס — לבק אופיס ← 📣 הסל הזול.
+--    כמו בחיפושי המחירים: משתמש רשום לפי החשבון, אורח רק לפי המזהה האקראי של המכשיר (בלי שם, מייל או IP). נשמר שנה.
+--    לאן שיתפו (וואטסאפ/ג'ימייל/...) הדפדפן לא מגלה לאתר — רואים רק "שיתוף", "וואטסאפ" (כשנפתח דרך הקישור שלנו), הורדה או הדפסה,
+--    ו"הגיעו מתמונה ששותפה" (מי שנכנס מה-QR או מהקישור שבתמונה).
+create table if not exists public.sal_events (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  user_id uuid references auth.users(id) on delete set null,
+  guest uuid,
+  staff boolean not null default false,
+  action text not null check (action in ('view','share','wa','app','post','status','print','arrive')),
+  city text not null default '' check (char_length(city) <= 40),
+  custom boolean not null default false,
+  n int not null default 0 check (n between 0 and 60)
+);
+create index if not exists sal_events_at on public.sal_events (at desc);
+alter table public.sal_events enable row level security;
+revoke all on public.sal_events from anon, authenticated;
+create or replace function public.sal_log(p_guest uuid, p_action text, p_city text, p_custom boolean, p_n int) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if p_action not in ('view','share','wa','app','post','status','print','arrive') then return; end if;
+  if me is null and p_guest is null then return; end if;
+  -- הגבלה: עד 300 בשעה לאדם, ועד 10000 בשעה מאורחים בסך הכל
+  if (select count(*) from public.sal_events where at > now() - interval '1 hour'
+        and (case when me is not null then user_id = me else user_id is null and guest = p_guest end)) >= 300 then return; end if;
+  if me is null and (select count(*) from public.sal_events where user_id is null and at > now() - interval '1 hour') >= 10000 then return; end if;
+  insert into public.sal_events(user_id, guest, staff, action, city, custom, n)
+  values (me, case when me is null then p_guest end, me is not null and public.is_staff(), p_action,
+          left(regexp_replace(coalesce(p_city, ''), '[[:cntrl:]<>]', '', 'g'), 40), coalesce(p_custom, false), greatest(0, least(coalesce(p_n, 0), 60)));
+  if random() < 0.01 then delete from public.sal_events where at < now() - interval '365 days'; end if;
+end $$;
+revoke all on function public.sal_log(uuid, text, text, boolean, int) from public;
+grant execute on function public.sal_log(uuid, text, text, boolean, int) to anon, authenticated;
+-- הסיכום לבק אופיס (מנהלים בלבד): כמה פעמים כל פעולה ובכמה אנשים, לפי יום, לפי עיר, מי משתף הכי הרבה, והפעולות האחרונות
+create or replace function public.admin_sal_stats(p_days int default 30, p_staff boolean default false) returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+declare s timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_days, 30), 365)));
+begin
+  if not public.is_admin() then return null; end if;
+  return (with q as (select * from public.sal_events where at > s and (coalesce(p_staff, false) or not staff))
+  select jsonb_build_object(
+    'actions', coalesce((select jsonb_object_agg(action, jsonb_build_object('n', n, 'people', p)) from (
+        select action, count(*) n, count(distinct coalesce(user_id, guest)) p from q group by action) x), '{}'::jsonb),
+    'people', (select count(distinct coalesce(user_id, guest)) from q),
+    'users', (select count(distinct user_id) from q),
+    'guests', (select count(distinct guest) from q where user_id is null),
+    'custom', (select count(*) from q where action = 'view' and custom),
+    'days', coalesce((select jsonb_agg(jsonb_build_object('day', d, 'view', v, 'out', o, 'arrive', a) order by d) from (
+        select (at at time zone 'Asia/Jerusalem')::date d, count(*) filter (where action = 'view') v,
+               count(*) filter (where action in ('share','wa','app','post','status','print')) o, count(*) filter (where action = 'arrive') a
+        from q group by 1) x), '[]'::jsonb),
+    'cities', coalesce((select jsonb_agg(jsonb_build_object('city', city, 'n', n, 'out', o) order by n desc) from (
+        select city, count(*) n, count(*) filter (where action in ('share','wa','app','post','status','print')) o
+        from q where city <> '' group by city order by n desc limit 15) x), '[]'::jsonb),
+    'sharers', coalesce((select jsonb_agg(jsonb_build_object('name', coalesce(p.name, ''), 'guest', x.user_id is null, 'n', x.n, 'last', x.last) order by x.n desc) from (
+        select user_id, guest, count(*) n, max(at) last from q where action in ('share','wa','app','post','status','print')
+        group by user_id, guest order by count(*) desc limit 20) x left join public.profiles p on p.id = x.user_id), '[]'::jsonb),
+    'recent', coalesce((select jsonb_agg(jsonb_build_object('at', r.at, 'name', coalesce(p.name, ''), 'guest', r.user_id is null, 'staff', r.staff,
+          'action', r.action, 'city', r.city, 'custom', r.custom, 'n', r.n) order by r.at desc)
+        from (select * from q order by at desc limit 80) r left join public.profiles p on p.id = r.user_id), '[]'::jsonb)
+  ) from (select 1) one);
+end $$;
+revoke all on function public.admin_sal_stats(int, boolean) from public, anon;
+grant execute on function public.admin_sal_stats(int, boolean) to authenticated;
+
+-- 🤖 הסל הזול — "האתר בוחר": מה שהכי מחפשים ב"איפה הכי זול" בשבוע האחרון (רק סיכום: מילת החיפוש וכמה אנשים).
+--    מילה נכנסת רק אם לפחות 2 אנשים שונים חיפשו אותה (לא חושפים חיפוש של אדם אחד), בלי הצוות, בלי מספרים ארוכים.
+create or replace function public.sal_top_searches() returns table(q text, people bigint)
+language sql stable security definer set search_path = public as $$
+  select it, count(distinct coalesce(user_id::text, guest::text)) p
+  from public.price_searches, unnest(items) it
+  where at > now() - interval '7 days' and not staff and char_length(it) between 2 and 30 and it !~ '[0-9]{5,}'
+  group by it having count(distinct coalesce(user_id::text, guest::text)) >= 2
+  order by 2 desc, count(*) desc, it limit 30;
+$$;
+revoke all on function public.sal_top_searches() from public;
+grant execute on function public.sal_top_searches() to anon, authenticated;
 
 -- 📱/🌐 מי משתמש מהאתר ומי מהאפליקציה לאנדרואיד (בבק אופיס ← 👥 משתמשים).
 --    האפליקציה מוסיפה "YamShoppingApp/" לזיהוי הדפדפן שלה. מעכשיו touch_presence (כל דקה כשהאתר פתוח) שומר
@@ -9029,7 +9118,7 @@ begin
   if not public.is_owner() then raise exception 'forbidden' using errcode = '42501'; end if;
   update public.profiles set pro_manual = p_val where id = p_user;
   if found and p_val is true then
-    perform public.push_enqueue(p_user, 'info', '⭐ קיבלת Yam shopping PRO!', 'עכשיו אפשר לבחור ערכת צבעים לאתר, לאפליקציה ולאייקון — בהגדרות ← ערכת צבעים', '/#pro', 'pro:' || p_user || ':' || extract(epoch from now())::bigint);
+    perform public.push_enqueue(p_user, 'info', '⭐ קיבלת Yam shopping PRO!', 'עכשיו יש לך מתכונים מיאמי, ייצוא התקציב לאקסל, תג PRO וערכות צבעים — הכל במסך PRO באזור האישי', '/#pro', 'pro:' || p_user || ':' || extract(epoch from now())::bigint);
   end if;
   return found;
 end $$;
@@ -9051,10 +9140,11 @@ create trigger profiles_pro_guard before insert or update of pro_manual on publi
 -- 🏅 דירוג המדווחים / התגים ליד השם: אותו מוניטין בדיוק כמו בפרו (pro_calc), במקום החישוב הישן.
 -- כל משתמש מחובר מקבל את המספר (לתג), אבל השם רק לפי ההרשאות כמו קודם.
 drop function if exists public.reporter_scores();
-create function public.reporter_scores() returns table(user_id uuid, name text, reports int, confirms int, bonus int, score int, photos int)
+-- pro: תג PRO ליד השם (2026-12) — רק אם הוא פרו, בלי הסיבה
+create function public.reporter_scores() returns table(user_id uuid, name text, reports int, confirms int, bonus int, score int, photos int, pro boolean)
 language sql stable security definer set search_path = public as $$
   select x.user_id, case when public.is_staff() or x.user_id = auth.uid() or public.credit_default('prices') then p.name else '' end,
-         x.prices, x.confirms, x.bonus, x.points, x.photos
+         x.prices, x.confirms, x.bonus, x.points, x.photos, x.pro
   from public.pro_calc(null) x join public.profiles p on p.id = x.user_id
   where auth.uid() is not null and x.points > 0
   order by x.points desc limit 500;
@@ -9290,9 +9380,9 @@ begin
   s := coalesce((select value from public.site_config where key = 'security'), '{}'::jsonb);
   if coalesce(s->>'alerts_off', '') = 'true' then return null; end if;
   c := coalesce((select value from public.site_config where key = 'shield'), '{}'::jsonb);
-  if coalesce(c->'alerts'->>new.kind, case when new.kind in ('flood', 'ddos', 'probe', 'load', 'down', 'up', 'db_rate', 'lock', 'unlock', 'tamper', 'perm', 'sys_change', 'kick') then 'true' else 'false' end) <> 'true' then return null; end if;
+  if coalesce(c->'alerts'->>new.kind, case when new.kind in ('flood', 'ddos', 'probe', 'load', 'down', 'up', 'db_rate', 'lock', 'unlock', 'tamper', 'role_change', 'sys_change', 'kick') then 'true' else 'false' end) <> 'true' then return null; end if;
   kk := 'sh:' || new.kind || ':' || coalesce(new.ip, '');
-  if new.kind not in ('down', 'up', 'lock', 'unlock', 'tamper', 'perm', 'kick') then
+  if new.kind not in ('down', 'up', 'lock', 'unlock', 'tamper', 'role_change', 'kick') then
     if exists (select 1 from public.admin_alerts_sent where kind = kk and sent_at > now() - interval '30 minutes') then return null; end if;
     if exists (select 1 from public.admin_alerts_sent where kind = 'sh:' || new.kind and sent_at > now() - interval '3 minutes') then return null; end if;
   end if;
@@ -9313,7 +9403,7 @@ begin
          when 'lock'    then '🚧 האתר נסגר (מצב שיפוצים)'
          when 'unlock'  then '✅ האתר נפתח מחדש'
          when 'tamper'  then '🚨 חשד לפריצה: קבצים בשרת השתנו'
-         when 'perm'    then '👤 שינוי בהרשאות ניהול'
+         when 'role_change'    then '👤 שינוי בהרשאות ניהול'
          when 'sys_change' then '⚠️ שינוי בהגדרות השרת'
          else '🛡️ ' || new.kind end;
   b := case new.kind
@@ -9330,11 +9420,11 @@ begin
          when 'lock'    then left(coalesce(nullif(new.detail->>'reason', ''), 'נסגר מהבק אופיס'), 120) || '. ' || new.n || ' חיבורים נותקו.'
          when 'unlock'  then case when new.detail->>'force' = 'true' then 'נפתח בלי בדיקת קבצים.' else 'הקבצים בשרת זהים ל-GitHub.' end
          when 'tamper'  then left(coalesce(new.detail->>'why', ''), 140) || case when new.detail->>'closed' = 'true' then ' — האתר נסגר אוטומטית.' else '' end
-         when 'perm'    then left(coalesce(new.detail->>'what', ''), 140)
+         when 'role_change'    then left(coalesce(new.detail->>'what', ''), 140)
          when 'sys_change' then left(coalesce(new.detail->>'what', ''), 140)
          else '' end || case when more > 0 then ' (ועוד ' || more || ' ב-10 הדקות האחרונות)' else '' end;
   for a in select distinct id from public.admin_ids() id loop
-    perform public.push_enqueue(a.id, 'staff', t, b, case when new.kind in ('lock', 'unlock', 'tamper', 'perm', 'sys_change', 'kick') then '/#admin-lockdown' else '/#admin-shield' end, 'shield:' || new.kind);
+    perform public.push_enqueue(a.id, 'staff', t, b, case when new.kind in ('lock', 'unlock', 'tamper', 'role_change', 'sys_change', 'kick') then '/#admin-lockdown' else '/#admin-shield' end, 'shield:' || new.kind);
   end loop;
   return null;
 exception when others then return null;  -- התראה שנכשלה לא מבטלת את הרישום
@@ -9368,6 +9458,24 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.shield_cleanup() from public, anon, authenticated;
 grant execute on function public.shield_cleanup() to service_role;
+
+-- חוזרים שוב ושוב (ניחוש סיסמאות SSH / ניסיון פריצה): השומר בשרת מוסיף אותם לבד ל"חסומים לתמיד".
+-- עדכון אטומי ברשימה (בלי לדרוס שינויים מהבק אופיס), ולא מוסיף כתובת שכבר ברשימה או שנמצאת במותרים.
+create or replace function public.shield_autoblock(p_ip text, p_note text, p_geo jsonb default null) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_ip is null or p_ip !~ '^[0-9a-fA-F:.]{3,39}(/[0-9]{1,3})?$' then return false; end if;
+  update public.site_config set value = jsonb_set(coalesce(value, '{}'::jsonb), '{blocked}',
+      coalesce(value->'blocked', '[]'::jsonb) || jsonb_build_array(jsonb_build_object('ip', p_ip, 'note', left(coalesce(p_note, ''), 120),
+        'at', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'by', 'auto', 'geo', coalesce(p_geo, '{}'::jsonb)))),
+      updated_at = now()
+   where key = 'shield'
+     and not exists (select 1 from jsonb_array_elements(coalesce(value->'blocked', '[]'::jsonb)) b where b->>'ip' = p_ip)
+     and not exists (select 1 from jsonb_array_elements(coalesce(value->'allow', '[]'::jsonb)) a where a->>'ip' = p_ip);
+  return found;
+end $$;
+revoke all on function public.shield_autoblock(text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.shield_autoblock(text, text, jsonb) to service_role;
 
 -- מפעילים את הבדיקה לפני כל בקשה. לכיבוי מיידי בלי SQL: בק אופיס ← 🛡️ ← "הגבלה במסד" (db_off).
 -- לביטול מלא: alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';
@@ -9499,6 +9607,171 @@ revoke insert, update, delete on public.feedback_replies from anon, authenticate
 -- ================= 🛡️ יומן התקלות בלי חסימות של נטפרי (נובמבר 2026) =================
 -- מוחק דיווחי CSP ישנים על הסקריפט שנטפרי מזריק (netfree.link). מעכשיו הם לא נרשמים בכלל (באתר וב-log_client_error)
 delete from public.client_errors where msg ~* 'CSP[^:]*: script-src.*netfree\.[a-z]+';
+delete from public.client_errors where msg ~* 'CSP[^:]*: script-src[a-z-]* inline$' and src !~* '\.m?js([?#:]|$)';
+
+-- ================= 📷 התראה לצוות על תמונת מוצר חדשה (נובמבר 2026) =================
+-- משתמש צילם מוצר ← כל מנהל מקבל התראה לטלפון/למחשב (ולתוסף, דרך staff_events) עם קישור ישר לתמונה בבק אופיס.
+-- מי ששולח הרבה תמונות ברצף: התראה אחת לשעה לכל מצלם (עם כמה ממתינות ממנו), לא התראה על כל תמונה.
+create or replace function public.product_photos_notify() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare a uuid; n int; who text;
+begin
+  if new.status <> 'pending' then return new; end if;
+  select count(*) into n from public.product_photos p where p.by_id is not distinct from new.by_id and p.status = 'pending';
+  who := coalesce(nullif((select pr.name from public.profiles pr where pr.id = new.by_id), ''), 'משתמש/ת');
+  for a in select public.admin_ids() loop
+    if a is distinct from new.by_id then
+      perform public.push_enqueue(a, 'staff', '📷 תמונת מוצר חדשה לאישור',
+        who || ' צילם/ה: ' || coalesce(nullif(new.name, ''), 'ברקוד ' || new.barcode) || case when n > 1 then ' · ' || n || ' תמונות ממתינות ממנו/ה' else '' end,
+        '/#admin-pphotos&item=photo:' || new.id, 'pphoto:' || coalesce(new.by_id::text, '') || ':' || to_char(now() at time zone 'Asia/Jerusalem', 'YYYYMMDDHH24'));
+    end if;
+  end loop;
+  return new;
+exception when others then raise notice 'product_photos_notify: %', sqlerrm; return new;
+end $$;
+revoke all on function public.product_photos_notify() from public, anon, authenticated;
+drop trigger if exists product_photos_notify on public.product_photos;
+create trigger product_photos_notify after insert on public.product_photos for each row execute function public.product_photos_notify();
+
+-- =====================================================================
+--  ⚖️ פירות, ירקות ובשר במשקל: "כמה יצא בקופה" מהקהילה (נובמבר 2026)
+--  האתר מחשב מחיר לפי המחיר לק"ג בקבצי הרשתות. אנשים מפרסמים כמה שילמו בפועל (משקל + סכום),
+--  ואחרים מאשרים "✅ תואם" / "🤏 קרוב" / "❌ לא נכון" (עם המחיר הנכון לק"ג).
+--  מדיווחים עם מספר יחידות ("3 מלפפונים = 0.42 ק"ג") האתר לומד כמה שוקלת יחידה בממוצע.
+--  אין גישה ישירה לטבלאות — רק דרך הפונקציות. שמות המדווחים לא מוצגים.
+-- =====================================================================
+create table if not exists public.weigh_reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  product text not null check (char_length(product) between 1 and 60),
+  product_key text not null check (char_length(product_key) between 1 and 60),
+  chain text not null check (char_length(chain) between 1 and 40),
+  branch text not null default '' check (char_length(branch) <= 120),
+  kg numeric(7,3) not null check (kg > 0 and kg <= 50),
+  units int check (units is null or units between 1 and 200),
+  paid numeric(8,2) not null check (paid > 0 and paid < 5000),
+  est numeric(8,2) check (est is null or (est > 0 and est < 5000)),
+  source text not null default 'manual' check (source in ('manual','receipt')),
+  created_at timestamptz not null default now()
+);
+create index if not exists weigh_reports_key on public.weigh_reports (product_key, created_at desc);
+create index if not exists weigh_reports_user on public.weigh_reports (user_id, created_at desc);
+create table if not exists public.weigh_votes (
+  report_id uuid not null references public.weigh_reports(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  vote text not null check (vote in ('match','close','off')),
+  fix_per_kg numeric(8,2) check (fix_per_kg is null or (fix_per_kg > 0 and fix_per_kg < 1500)),
+  created_at timestamptz not null default now(),
+  primary key (report_id, user_id)
+);
+alter table public.weigh_reports enable row level security;
+alter table public.weigh_votes enable row level security;
+revoke all on public.weigh_reports from anon, authenticated;
+revoke all on public.weigh_votes from anon, authenticated;
+drop policy if exists "weigh staff" on public.weigh_reports;
+create policy "weigh staff" on public.weigh_reports for all using (public.is_staff()) with check (public.is_staff());
+
+-- פרסום: עד 40 ביום לכל משתמש. מחיר לק"ג מחוץ לטווח סביר (0.3–1500 ₪) נדחה — כנראה טעות הקלדה
+create or replace function public.weigh_add(p_product text, p_key text, p_chain text, p_branch text, p_kg numeric, p_units int,
+                                            p_paid numeric, p_est numeric, p_source text default 'manual') returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  if (select count(*) from public.weigh_reports where user_id = auth.uid() and created_at > now() - interval '1 day') >= 40 then
+    return jsonb_build_object('error', 'limit'); end if;
+  if coalesce(p_kg, 0) <= 0 or coalesce(p_paid, 0) <= 0 or p_paid / p_kg < 0.3 or p_paid / p_kg > 1500 then
+    return jsonb_build_object('error', 'bad'); end if;
+  insert into public.weigh_reports(product, product_key, chain, branch, kg, units, paid, est, source)
+  values (left(btrim(p_product), 60), left(btrim(p_key), 60), left(btrim(p_chain), 40), left(btrim(coalesce(p_branch, '')), 120),
+          round(p_kg, 3), nullif(p_units, 0), round(p_paid, 2), nullif(round(coalesce(p_est, 0), 2), 0),
+          case when p_source = 'receipt' then 'receipt' else 'manual' end)
+  returning id into rid;
+  return jsonb_build_object('id', rid);
+end $$;
+revoke all on function public.weigh_add(text, text, text, text, numeric, int, numeric, numeric, text) from public, anon;
+grant execute on function public.weigh_add(text, text, text, text, numeric, int, numeric, numeric, text) to authenticated;
+
+-- הדיווחים האחרונים למוצרים, עם כמה אישרו / קרוב / לא נכון, וההצבעה שלי
+create or replace function public.weigh_list(p_keys text[], p_days int default 30) returns table(
+  id uuid, product text, product_key text, chain text, branch text, kg numeric, units int, paid numeric, per_kg numeric, est numeric,
+  source text, match_n int, close_n int, off_n int, fix_per_kg numeric, my_vote text, is_mine boolean, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.product, r.product_key, r.chain, r.branch, r.kg, r.units, r.paid, round(r.paid / r.kg, 2), r.est, r.source,
+         (select count(*)::int from public.weigh_votes v where v.report_id = r.id and v.vote = 'match'),
+         (select count(*)::int from public.weigh_votes v where v.report_id = r.id and v.vote = 'close'),
+         (select count(*)::int from public.weigh_votes v where v.report_id = r.id and v.vote = 'off'),
+         (select percentile_cont(0.5) within group (order by v.fix_per_kg)::numeric(8,2) from public.weigh_votes v where v.report_id = r.id and v.fix_per_kg is not null),
+         (select v.vote from public.weigh_votes v where v.report_id = r.id and v.user_id = auth.uid()),
+         r.user_id = auth.uid(), r.created_at
+  from public.weigh_reports r
+  where auth.uid() is not null and r.product_key = any(p_keys[1:40])
+    and r.created_at > now() - make_interval(days => greatest(1, least(coalesce(p_days, 30), 365)))
+  order by r.created_at desc limit 300;
+$$;
+revoke all on function public.weigh_list(text[], int) from public, anon;
+grant execute on function public.weigh_list(text[], int) to authenticated;
+
+-- ✅ / 🤏 / ❌ על דיווח של מישהו אחר (לא על שלך). אותו כפתור שוב = ביטול
+create or replace function public.weigh_vote(p_id uuid, p_vote text, p_fix numeric default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'forbidden' using errcode = '42501'; end if;
+  if not exists (select 1 from public.weigh_reports where id = p_id) then return jsonb_build_object('error', 'not_found'); end if;
+  if exists (select 1 from public.weigh_reports where id = p_id and user_id = auth.uid()) then return jsonb_build_object('own', true); end if;
+  if p_vote not in ('match','close','off') or exists (select 1 from public.weigh_votes where report_id = p_id and user_id = auth.uid() and vote = p_vote and p_fix is null) then
+    delete from public.weigh_votes where report_id = p_id and user_id = auth.uid();
+  else
+    insert into public.weigh_votes(report_id, user_id, vote, fix_per_kg)
+    values (p_id, auth.uid(), p_vote, case when p_vote = 'off' and p_fix > 0 and p_fix < 1500 then round(p_fix, 2) end)
+    on conflict (report_id, user_id) do update set vote = excluded.vote, fix_per_kg = excluded.fix_per_kg, created_at = now();
+  end if;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.weigh_vote(uuid, text, numeric) from public, anon;
+grant execute on function public.weigh_vote(uuid, text, numeric) to authenticated;
+
+-- ⚖️ כמה שוקלת יחידה (מלפפון, עגבנייה...) — חציון מדיווחים עם מספר יחידות, מלפחות 3 דיווחים של 2 אנשים לפחות,
+-- בלי דיווחים שרוב המצביעים אמרו שהם לא נכונים. רק מספרים מצטברים — מותר גם לאורחים
+create or replace function public.weigh_unit_grams() returns table(product_key text, grams int, n int)
+language sql stable security definer set search_path = public as $$
+  select r.product_key, round(percentile_cont(0.5) within group (order by r.kg * 1000 / r.units))::int, count(*)::int
+  from public.weigh_reports r
+  where r.units is not null and r.created_at > now() - interval '365 days'
+    and (select count(*) from public.weigh_votes v where v.report_id = r.id and v.vote = 'off')
+        <= (select count(*) from public.weigh_votes v where v.report_id = r.id and v.vote <> 'off')
+    and r.kg * 1000 / r.units between 5 and 10000
+  group by r.product_key
+  having count(*) >= 3 and count(distinct r.user_id) >= 2;
+$$;
+revoke all on function public.weigh_unit_grams() from public;
+grant execute on function public.weigh_unit_grams() to anon, authenticated;
+
+-- 🛡️ בק אופיס: מי פרסם, מי אישר / תיקן, ומה חשוד (הפרש גדול מחישוב האתר, רוב אמרו "לא נכון", הרבה דיווחים מאדם אחד)
+create or replace function public.admin_weigh_list(p_days int default 14) returns table(
+  id uuid, product text, chain text, branch text, kg numeric, units int, paid numeric, per_kg numeric, est numeric, source text,
+  created_at timestamptz, user_id uuid, user_name text, user_reports_day int, votes jsonb)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.product, r.chain, r.branch, r.kg, r.units, r.paid, round(r.paid / r.kg, 2), r.est, r.source, r.created_at,
+         r.user_id, public.user_display_name(r.user_id),
+         (select count(*)::int from public.weigh_reports x where x.user_id = r.user_id and x.created_at > r.created_at - interval '1 day' and x.created_at <= r.created_at),
+         coalesce((select jsonb_agg(jsonb_build_object('name', public.user_display_name(v.user_id), 'user_id', v.user_id, 'vote', v.vote, 'fix', v.fix_per_kg, 'at', v.created_at) order by v.created_at)
+                   from public.weigh_votes v where v.report_id = r.id), '[]'::jsonb)
+  from public.weigh_reports r
+  where public.is_staff() and r.created_at > now() - make_interval(days => greatest(1, least(coalesce(p_days, 14), 365)))
+  order by r.created_at desc limit 500;
+$$;
+revoke all on function public.admin_weigh_list(int) from public, anon;
+grant execute on function public.admin_weigh_list(int) to authenticated;
+create or replace function public.admin_weigh_delete(p_id uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'forbidden' using errcode = '42501'; end if;
+  delete from public.weigh_reports where id = p_id;
+  return found;
+end $$;
+revoke all on function public.admin_weigh_delete(uuid) from public, anon;
+grant execute on function public.admin_weigh_delete(uuid) to authenticated;
 
 -- ================= 🚧 מצב שיפוצים וזיהוי פריצה (נובמבר 2026) =================
 -- לחיצה אחת של הבעלים (בק אופיס ← 🚧 מצב שיפוצים) סוגרת את האתר לכולם:
@@ -9643,7 +9916,7 @@ begin
                                              else ': ' || old.role || ' ← ' || new.role end;
   end if;
   insert into public.security_events (src, kind, detail)
-  values ('db', 'perm', jsonb_build_object('what', left(what, 200), 'by', coalesce(auth.uid()::text, 'sql')));
+  values ('db', 'role_change', jsonb_build_object('what', left(what, 200), 'by', coalesce(auth.uid()::text, 'sql')));
   return coalesce(new, old);
 exception when others then return coalesce(new, old);  -- התראה שנכשלה לא מבטלת את השינוי
 end $$;
@@ -9722,10 +9995,10 @@ grant execute on function public.security_unkick(uuid) to authenticated;
 create or replace function public.security_escalate() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if new.kind not in ('kick', 'perm', 'sys_change', 'tamper') then return null; end if;
+  if new.kind not in ('kick', 'role_change', 'sys_change', 'tamper') then return null; end if;
   if not coalesce((select l.auto_escalate and not l.locked from public.site_lock l where l.id = 1), false) then return null; end if;
   if exists (select 1 from public.security_events e where e.kind = 'kick' and e.id <> new.id and e.at > now() - interval '1 hour') then
-    perform public.site_lock_auto('תקיפה נמשכת אחרי ניתוק: ' || case new.kind when 'kick' then 'עוד חשבון נותק' when 'perm' then 'שינוי בהרשאות'
+    perform public.site_lock_auto('תקיפה נמשכת אחרי ניתוק: ' || case new.kind when 'kick' then 'עוד חשבון נותק' when 'role_change' then 'שינוי בהרשאות'
                                    when 'sys_change' then 'שינוי בהגדרות השרת' else 'קבצים בשרת השתנו' end,
                                   jsonb_build_object('escalated', true));
   end if;

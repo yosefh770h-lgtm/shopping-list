@@ -168,6 +168,7 @@ class Runner:
                          on_conflict="name", ignore=True)
         existing = self.supa.select("branches", f"chain=eq.{_q(heb)}&select=id,city,address,ext_id&limit=5000")
         by_place = {(b["city"], b["address"]): b for b in existing}
+        taken = {b.get("ext_id") for b in existing}
         rows, used = [], set()
         for s in stores:
             city = (s["city"] or "לא ידוע")[:40]
@@ -178,9 +179,13 @@ class Runner:
             row = {"chain": heb, "city": city, "address": address, "name": (s["name"] or "")[:60],
                    "ext_id": s["key"], "status": "approved", "lat": s["lat"], "lng": s["lng"]}
             old = by_place.get((city, address))
-            if old and old.get("ext_id") != s["key"]:
+            if old and old.get("ext_id") != s["key"] and s["key"] not in taken:
                 # סניף שכבר הוסף ידנית באותה כתובת — מחברים אותו לסניף מהקובץ
-                self.supa.update("branches", f"id=eq.{old['id']}", {"ext_id": s["key"], "name": row["name"]})
+                try:
+                    self.supa.update("branches", f"id=eq.{old['id']}", {"ext_id": s["key"], "name": row["name"]})
+                    taken.add(s["key"])
+                except RuntimeError as e:
+                    log.warning("%s: חיבור סניף %s נכשל: %s", chain, s["key"], e)
                 continue
             rows.append(row)
         try:
@@ -588,7 +593,7 @@ def _apply_deal(row, d):
             total = dp if dp < reg * n else (dp * n if dp < reg else None)
             if total:
                 text = f"{n} ב-{round(total, 2):g} · {desc}"
-        elif dp < reg:
+        elif (dp := xmlparse.unit_deal_price(reg, dp, desc)) and dp < reg:
             row["price"] = round(dp, 2)
     row.update(is_deal=True, deal_text=text[:120], regular_price=reg,
                valid_until=(d.get("ends") or "")[:10] or None)
