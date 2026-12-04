@@ -351,7 +351,8 @@ window.boView&&window.boView('support',async function(){const main=$43('#boMain'
    התגובה נשמרת בהודעה שלי (rt = הזמן של ההודעה המצוטטת, ראו meSay ב-js/006.js), והאימוג'י ב-re. */
 (function(){const box=$43('#botMsgs'),inp=$43('#botInput');if(!box||!inp)return;
   const bar=document.createElement('div');bar.id='botBar96';bar.className='bar43';inp.parentNode.insertBefore(bar,inp);
-  const msg=row=>state.bot[+row.dataset.yi];
+  /* לפי המקום ברשימה, ואם השיחה השתנתה בינתיים (הודעה חדשה, קיצור ל-150, סנכרון) — לפי הזמן של ההודעה */
+  const msg=row=>{const ts=+row.dataset.ts,m=state.bot[+row.dataset.yi];return m&&m.ts===ts?m:state.bot.find(x=>x.ts===ts);};
   const who=m=>m.who==='me'?T('אני','Me'):T('יאמי','Yami');
   const draw=()=>{const r=botReplyTo&&state.bot.find(x=>x.ts===botReplyTo);if(!r)botReplyTo=null;
     bar.innerHTML=r?'<div class="it43"><span>↩️ '+T('תגובה ל','Reply to ')+'<b>'+esc(who(r))+'</b>: '+esc(botSnip(r))+'</span><button type="button" data-c43="cancel" aria-label="'+T('ביטול התגובה','Cancel reply')+'">✕</button></div>':'';};
@@ -368,7 +369,7 @@ window.boView&&window.boView('support',async function(){const main=$43('#boMain'
     else if(k==='copy'&&m){copy96(m.txt);row.classList.remove('open');}
     else if(k==='pick'&&m){if(m.re===b.dataset.em)delete m.re;else m.re=b.dataset.em;save(true);renderBot();}
     else if(k==='cancel'){botReplyTo=null;draw();}
-    else if(k==='jump'){const ix=state.bot.findIndex(x=>x.ts===+b.dataset.ts);const t=ix>=0&&box.querySelector('[data-yi="'+ix+'"]');
+    else if(k==='jump'){const t=box.querySelector('.r43[data-ts="'+(+b.dataset.ts)+'"]');
       if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('hl43');setTimeout(()=>t.classList.remove('hl43'),1500);}else flash(T('ההודעה המקורית כבר לא מופיעה כאן','The original message is no longer shown'));}};
   box.addEventListener('click',click);bar.addEventListener('click',click);
   document.addEventListener('click',e=>{if(!box.contains(e.target))close();});

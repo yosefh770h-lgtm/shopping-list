@@ -493,7 +493,7 @@ function botSnip(m){return m?String(m.txt||'').replace(/\s+/g,' ').slice(0,100):
 function renderBot(){
   const p=document.querySelector('#botMsgs');const bl=state.bot;
   p.innerHTML=(bl.map((m,i)=>{const me=m.who==='me',r=m.rt&&bl.find(x=>x.ts===m.rt);
-    return '<div class="row r43 '+(me?'me':'bot them')+(m.re?' hasre':'')+'" data-yi="'+i+'"><div class="bub" tabindex="0">'+
+    return '<div class="row r43 '+(me?'me':'bot them')+(m.re?' hasre':'')+'" data-yi="'+i+'" data-ts="'+(+m.ts)+'"><div class="bub" tabindex="0">'+
       '<div class="tool43" role="toolbar" aria-label="'+T('פעולות להודעה','Message actions')+'"></div>'+
       (m.rt?'<button type="button" class="q43" data-c43="jump" data-ts="'+(+m.rt)+'" aria-label="'+T('מעבר להודעה המקורית','Go to the original message')+'"><b>'+(r?(r.who==='me'?T('אני','Me'):T('יאמי','Yami')):'')+'</b><span>'+esc(botSnip(r))+'</span></button>':'')+
       (me?esc(m.txt):botLinks(esc(m.txt))).replace(/\n/g,'<br>')+'<div class="t">'+fmtTime(new Date(m.ts))+'</div>'+
