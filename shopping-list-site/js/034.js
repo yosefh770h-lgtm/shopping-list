@@ -166,17 +166,16 @@ try{[{e:'👶',n:'ברית',items:'לחמניות\nביצים\nדגים\nסלט�
   if(!READY165_DEFAULT.some(r=>r.n===x.n))READY165_DEFAULT.push(x);if(!READY165.some(r=>r.n===x.n)&&READY165.length===READY165_DEFAULT.length-1)READY165.push(x);});}catch(e){}
 
 /* ---------- 6. 🛍️ מצב קנייה: לפי סדר המחלקות, כפתורים גדולים, המסך לא נכבה ---------- */
-const AISLE26=['ירקות','פירות','לחמים','מוצרי חלב','בשר ועוף','דגים','שימורים','רטבים וממרחים','מאפים וחטיפים','שתייה','מוצרי ניקיון','היגיינה','אחר'];
 let wake26=null;
 async function wakeOn26(){try{if('wakeLock' in navigator){wake26=await navigator.wakeLock.request('screen');}}catch(e){wake26=null;}}
-/* מוצר שנשמר פעם כ"אחר" (לפני תיקון הקטגוריות) — מחשבים שוב */
-const cat26=i=>i.c&&i.c!=='אחר'?i.c:resolveCat(i.n);const aIdx26=i=>{const k=AISLE26.indexOf(cat26(i));return k<0?99:k;};
+/* אותן קטגוריות ובאותו סדר כמו בתצוגת הקטגוריות ברשימה (CATS — כולל הסדר והקטגוריות שהמנהל קבע), כדי שמצב קנייה לא ייראה אחרת מהרשימה */
+const cat26=i=>CATS.includes(i.c)?i.c:'אחר';const aIdx26=i=>CATS.indexOf(cat26(i));
 /* תמונה כמו ברשימה: התמונה שצילמתם למוצר, או התמונה של המוצר המדויק שנבחר להשוואת מחירים */
 const img26=i=>{const a=typeof safeImg==='function'?safeImg(i.img):'';if(a)return a;return i.bc&&i.bq===i.n&&typeof safeImg==='function'?safeImg(i.bimg):'';};
 function drawShop26(){const box=$26('#shop26');if(!box||box.hidden)return;const l=curList();
   const its=l.items.slice().sort((a,b)=>(a.done-b.done)||aIdx26(a)-aIdx26(b));
   const open=its.filter(i=>!i.done),done=its.filter(i=>i.done);let h='',last='';
-  open.forEach(i=>{const c=AISLE26.includes(cat26(i))?cat26(i):'אחר';if(c!==last){h+='<h3>'+esc(CATE[c]||'🛒')+' '+esc(c)+'</h3>';last=c;}h+=row(i);});
+  open.forEach(i=>{const c=cat26(i);if(c!==last){h+='<h3>'+esc(CATE[c]||'🛒')+' '+esc(c)+'</h3>';last=c;}h+=row(i);});
   if(done.length)h+=done.map(row).join('');
   function row(i){const im=img26(i);return '<button class="srow'+(i.done?' done':'')+'" data-s26="'+esc(i.id)+'" aria-pressed="'+(i.done?'true':'false')+'"><span class="ck">'+(i.done?'✓':'')+'</span>'+(im?'<span class="sim26" data-s26img="'+esc(i.id)+'" title="'+T('הגדלת התמונה','View photo')+'"><img src="'+esc(im)+'" alt="" loading="lazy" referrerpolicy="no-referrer" data-gone="parent"></span>':'<span>'+esc(i.e||'')+'</span>')+'<span class="nmw"><span class="nm">'+esc(i.n)+'</span>'+(i.note&&!state.shopNoNotes?'<small class="snote">📝 '+esc(i.note)+'</small>':'')+byTags15(i)+'</span>'+(i.q?'<span class="q">×'+esc(i.q)+'</span>':'')+'</button>';}
   /* הערות למוצרים (למשל "רק של חברה מסוימת") — שורה שנייה מתחת לשם; כפתור 📝 בכותרת מסתיר / מציג */

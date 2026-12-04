@@ -53,6 +53,8 @@ const parshaName=n=>n&&n.length?n.map(i=>PAR[i]).join('-'):'';
    base = השם בלי "יום ב'" / "נר" — לזיהוי אותו חג בכמה ימים */
 const MEN={1:'Nisan',2:'Iyyar',3:'Sivan',4:'Tamuz',5:'Av',6:'Elul',7:'Tishrei',8:'Cheshvan',9:'Kislev',10:'Tevet',11:"Sh'vat",12:'Adar',13:'Adar II'};
 const mNameEn=(y,m)=>m===12&&leap(y)?'Adar I':MEN[m];
+/* יום חנוכה (1–8) של היום העברי rd — כ"ה בכסלו = 1; 0 = לא חנוכה. נר מספר n מדליקים בליל תחילת היום ה-n */
+const chanukahDay=rd=>{const n=rd-toRd(fromRd(rd).y,9,25)+1;return n>=1&&n<=8?n:0;};
 function events(rd,il){const h=fromRd(rd),{y,m,d}=h,w=dow(rd),ev=[];
   const add=(he,en,k,base)=>ev.push({he,en,k,base:base||he});
   if(m===7){if(d<=2)add('ראש השנה'+(d===2?' (יום ב\')':''),'Rosh Hashana'+(d===2?' II':''),'chag','ראש השנה');
@@ -61,9 +63,10 @@ function events(rd,il){const h=fromRd(rd),{y,m,d}=h,w=dow(rd),ev=[];
     if(d>=(il?16:17)&&d<=20)add('חול המועד סוכות','Sukkot (Chol HaMoed)','cm');if(d===21)add('הושענא רבה','Hoshana Raba','cm');
     if(d===22)add(il?'שמיני עצרת ושמחת תורה':'שמיני עצרת',il?'Shmini Atzeret & Simchat Torah':'Shmini Atzeret','chag','שמיני עצרת');if(d===23&&!il)add('שמחת תורה','Simchat Torah','chag');}
   if(m===6&&d===29)add('ערב ראש השנה','Erev Rosh Hashana','minor');
-  /* חנוכה: "נר א'" ביום שבערבו מדליקים אותו (כ"ד בכסלו), עד נר ח'; ולמחרת — "יום ח'" (זאת חנוכה) */
-  {const c=r=>{const n=rd-r+1;return n>=1&&n<=9?n:0;},n=c(toRd(y,9,24))||c(toRd(y-1,9,24));
-    if(n&&n<=8)add('חנוכה — נר '+gem(n),'Chanukah: '+n+' candle'+(n>1?'s':''),'minor','חנוכה');else if(n===9)add('חנוכה — יום ח\' (זאת חנוכה)','Chanukah: 8th day','minor','חנוכה');}
+  /* חנוכה: היום העברי מתחיל בערב, ולכן "יום א'" = כ"ה בכסלו (שבליל תחילתו — אור לכ"ה — מדליקים נר א'), עד יום ח' (זאת חנוכה).
+     כ"ד בכסלו = ערב חנוכה. מספר הנר להדלקה — chanukahDay (ובמסך: "הערב/הלילה נר ...") */
+  {const n=chanukahDay(rd);if(m===9&&d===24)add('ערב חנוכה','Erev Chanukah','minor','חנוכה');
+    if(n)add('חנוכה — יום '+gem(n)+(n===8?' (זאת חנוכה)':''),'Chanukah: day '+n,'minor','חנוכה');}
   if(m===10&&d===10)add('עשרה בטבת','Asara B\'Tevet','fast');if(m===11&&d===15)add('ט"ו בשבט','Tu BiShvat','minor');
   const adar=leap(y)?13:12;
   if(m===adar){if((d===13&&w!==6)||(d===11&&w===4))add('תענית אסתר','Ta\'anit Esther','fast');if(d===14)add('פורים','Purim','minor');if(d===15)add('שושן פורים','Shushan Purim','minor');}
@@ -122,5 +125,5 @@ const CITIES=[['ירושלים',31.769,35.216,IL,1,40],['בני ברק',32.081,3
 const SHAS=[['ברכות',64],['שבת',157],['עירובין',105],['פסחים',121],['שקלים',22],['יומא',88],['סוכה',56],['ביצה',40],['ראש השנה',35],['תענית',31],['מגילה',32],['מועד קטן',29],['חגיגה',27],['יבמות',122],['כתובות',112],['נדרים',91],['נזיר',66],['סוטה',49],['גיטין',90],['קידושין',82],['בבא קמא',119],['בבא מציעא',119],['בבא בתרא',176],['סנהדרין',113],['מכות',24],['שבועות',49],['עבודה זרה',76],['הוריות',14],['זבחים',120],['מנחות',110],['חולין',142],['בכורות',61],['ערכין',34],['תמורה',34],['כריתות',28],['מעילה',22],['קינים',25],['תמיד',33],['מידות',37],['נדה',73]];
 function dafYomi(d){d=d||new Date();const days=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2020,0,5))/864e5);let n=((days%2711)+2711)%2711;
   for(const [m,last] of SHAS){const first=m==='קינים'?23:m==='תמיד'?26:m==='מידות'?34:2;const cnt=last-first+1;if(n<cnt){const daf=first+n;const g=gem(daf);return m+' דף '+g;}n-=cnt;}return '';}
-window.Hcal={daf:dafYomi,fromRd,toRd,rdOf,dateOf,dow,leap,gem,hdStr,hdStrEn,mName,mNameEn,parshaNums,parshaName,parshaEn,events,zmanim,sunTime,CITIES,DAYS};
+window.Hcal={daf:dafYomi,fromRd,toRd,rdOf,dateOf,dow,leap,gem,hdStr,hdStrEn,mName,mNameEn,parshaNums,parshaName,parshaEn,events,chanukahDay,zmanim,sunTime,CITIES,DAYS};
 })();

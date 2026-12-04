@@ -3,7 +3,7 @@
    החישובים ב-js/089-hcal.js (שלנו, בלי ספריות ובלי אינטרנט). העיר והדקות של הדלקת הנרות נשמרים במכשיר (yam_hcal). */
 (function(){
 if(!window.Hcal)return;
-const {fromRd,rdOf,dow,gem,hdStr,hdStrEn,mName,mNameEn,parshaNums,parshaName,parshaEn,events,zmanim,CITIES,DAYS,daf}=Hcal;
+const {fromRd,rdOf,dow,gem,hdStr,hdStrEn,mName,mNameEn,parshaNums,parshaName,parshaEn,events,chanukahDay,zmanim,CITIES,DAYS,daf}=Hcal;
 const OFF=typeof OFF_APP!=='undefined'&&OFF_APP,EN=()=>typeof prefs!=='undefined'&&prefs.lang==='en';
 const tt=(he,en)=>typeof T==='function'?T(he,en):he;
 const DAYS_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Shabbat'];
@@ -31,15 +31,18 @@ const shabbatOf=rd=>rd+((6-dow(rd))+7)%7;
 function parsha(sh,il){const pn=parshaNums(sh,il);if(pn&&pn.length)return tt('פרשת ','Parashat ')+(EN()?parshaEn(pn):parshaName(pn));
   return tt('שבת: ','Shabbat: ')+((events(sh,il)[0]||{})[EN()?'en':'he']||tt('חג','holiday'));}
 function candles(t){const sh=shabbatOf(t.rd),zf=zmanim(sh-1,t.p.city);return zf&&zf.set?new Date(zf.set.getTime()-t.p.candle*6e4):null;}
+/* נר חנוכה של הערב הקרוב: ביום — "הערב נר N", אחרי השקיעה — "הלילה נר N" (נר N נדלק בליל תחילת יום N של חנוכה) */
+const chanukahCandle=t=>{const n=chanukahDay&&chanukahDay(t.rd+1);if(!n)return '';
+  return t.night?tt('הלילה נר '+gem(n)+' של חנוכה','Tonight: Chanukah candle '+n):tt('הערב מדליקים נר '+gem(n)+' של חנוכה','This evening: Chanukah candle '+n);};
 const dayPfx=t=>t.night?tt('אור ל','Eve of '):tt('יום ','');
 
 /* ---------- הכרטיס מעל הרשימה ---------- */
 function card(){const t=today(),c=t.p.city,h=fromRd(t.hrd),sh=shabbatOf(t.hrd);
-  const ev=events(t.hrd,c.il).filter(e=>e.k!=='omer').map(evName);
+  const ev=events(t.hrd,c.il).filter(e=>e.k!=='omer').map(evName),nc=chanukahCandle(t);
   const cand=candles(t),showCand=dow(t.rd)>=4&&dow(t.rd)<=5&&cand&&t.now<cand;
   return '<span class="hcico" aria-hidden="true"><b>'+gem(h.d)+'</b><small>'+e$(EN()?mNameEn(h.y,h.m):mName(h.y,h.m))+'</small></span>'+
     '<span class="hcmain"><span class="hct"><b>'+e$(hDate(h))+'</b><span class="hcd">'+e$(dayPfx(t)+dayName(t.hrd))+' · '+t.now.toLocaleDateString(EN()?'en-GB':'he-IL',{day:'numeric',month:'short'})+'</span></span>'+
-    '<span class="hcchips">'+(ev.length?'<span class="hcc hcev">✨ '+e$(ev.join(' · '))+'</span>':'')+
+    '<span class="hcchips">'+(ev.length?'<span class="hcc hcev">✨ '+e$(ev.join(' · '))+'</span>':'')+(nc?'<span class="hcc hcev">🕎 '+e$(nc)+'</span>':'')+
       '<span class="hcc">📖 '+e$(parsha(sh,c.il))+'</span><span class="hcc">📚 '+e$(daf(t.now).replace(' דף ',' '))+'</span>'+
       (showCand?'<span class="hcc">🕯️ '+tt('נרות','Candles')+' <b dir="ltr">'+hm(cand,c.tz)+'</b></span>':'')+'</span></span>'+
     '<span class="hcgo" aria-hidden="true">‹</span>';}
@@ -51,7 +54,7 @@ function mount(){const pane=$h('#paneList');if(!pane)return;let b=pane.querySele
 function sheet(){const t=today(),p=t.p,c=p.city,h=fromRd(t.hrd),tz=c.tz;
   /* אחרי השקיעה — כבר הזמנים של מחר (היום העברי הבא) */
   const zd=t.night?zmanim(t.rd+1,c):t.z,z=zd||{};
-  const ev=events(t.hrd,c.il).map(evName);
+  const ev=events(t.hrd,c.il).map(evName),nc=chanukahCandle(t);
   /* שבת הקרובה: הדלקת נרות ביום שישי, צאת השבת במוצאי שבת */
   const sh=shabbatOf(t.rd),zs=zmanim(sh,c),cand=candles(t);
   /* הזמן הבא של היום מודגש, ומה שעבר — באפור */
@@ -69,7 +72,7 @@ function sheet(){const t=today(),p=t.p,c=p.city,h=fromRd(t.hrd),tz=c.tz;
   const body='<div class="hcal">'+
     '<div class="hchero"><div class="hcbig">'+e$(dayPfx(t)+dayName(t.hrd))+', '+e$(hDate(h))+'</div>'+
       '<div class="hcsub">'+t.now.toLocaleDateString(EN()?'en-GB':'he-IL',{day:'numeric',month:'long',year:'numeric'})+(t.night?' · '+tt('אחרי השקיעה','after sunset'):'')+' · 📍 '+e$(c.name)+'</div>'+
-      (ev.length?'<div class="hcevb">✨ '+e$(ev.join(' · '))+'</div>':'')+
+      (ev.length?'<div class="hcevb">✨ '+e$(ev.join(' · '))+'</div>':'')+(nc?'<div class="hcevb">🕎 '+e$(nc)+'</div>':'')+
       '<div class="hcrow"><span>📖 <b>'+e$(parsha(sh,c.il))+'</b></span><span>📚 '+tt('דף יומי','Daf Yomi')+': <b>'+e$(daf(t.now))+'</b></span></div></div>'+
     '<div class="hcshab"><div><small>🕯️ '+tt('הדלקת נרות','Candles')+'</small><b dir="ltr">'+hm(cand,tz)+'</b></div><div><small>✨ '+tt('צאת השבת','Shabbat ends')+'</small><b dir="ltr">'+hm(zs&&zs.tzeit,tz)+'</b></div><div><small>🌙 '+tt('ר"ת','Rabbeinu Tam')+'</small><b dir="ltr">'+hm(zs&&zs.rt,tz)+'</b></div></div>'+
     '<h3 class="hch">☀️ '+(t.night?tt('זמני מחר','Tomorrow\'s times'):tt('זמני היום','Today\'s times'))+' · '+e$(c.name)+'</h3>'+
