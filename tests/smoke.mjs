@@ -1500,6 +1500,19 @@ await test('🤝 קהילה: לוח הצעות עם "גם אני רוצה" וס�
   await ctx.close();
 });
 
+await test('⚙️ גלגל ההגדרות בטלפון: משתמש רגיל רואה גלגל אחד (לא שלושה), פרו — גלגל עם קו ורוד', async () => {
+  const { ctx, page, errors } = await newPage();
+  const vis = () => page.evaluate(() => [...document.querySelectorAll('#btnMenu svg')].filter((s) => getComputedStyle(s).display !== 'none').length);
+  assert(await vis() === 1, 'משתמש רגיל רואה יותר מגלגל אחד');
+  assert(await page.evaluate(() => !document.querySelector('#btnMenu .pro2halo')), 'עותקי הקו הוורוד נוצרו למשתמש רגיל');
+  await page.evaluate(() => window.pro2.__test({ pro: true }));
+  assert(await page.evaluate(() => { const h = document.querySelector('#btnMenu .pro2halo'); return h && getComputedStyle(h).position === 'absolute'; }), 'לפרו אין קו ורוד מסביב לגלגל');
+  await page.evaluate(() => window.pro2.__test({ pro: false }));
+  assert(await vis() === 1, 'אחרי שפרו נגמר נשארו שלושה גלגלים');
+  assert(errors.length === 0, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🎨 ערכות צבע (2.0): כחול כהה לכולם, השאר רק לפרו; "לילה" מדליק מצב כהה, והבחירה נשמרת אחרי רענון', async () => {
   const { ctx, page, errors } = await newPage();
   // בעיצוב 2.0 הערכות נבחרות ב"צבע הלוגו" בראש ההגדרות; החלון עצמו נשאר
