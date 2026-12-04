@@ -486,9 +486,19 @@ function botLinks(h){return h.replace(/https?:\/\/[^\s<]+/g,u=>{let tail='';cons
   let host='';try{host=new URL(u.replace(/&amp;/g,'&')).hostname.replace(/^www\./,'');}catch(e){return u+tail;}
   const nm=/itimlabina\./.test(host)?'📅 '+T('עיתים לבינה — לוח הזמנים המלא','Itim Labina — full calendar'):/(^|\.)waze\.com$/.test(host)?'🧭 '+T('ניווט ב-Waze','Navigate with Waze'):/(^|\.)google\.[a-z.]+$/.test(host)&&/\/maps/.test(u)?'🗺️ '+T('פתיחה במפה','Open map'):/(^|\.)sefaria\.org/.test(host)?'📖 '+T('ספריא','Sefaria'):/yamshopping\.com$/.test(host)?'🔗 '+T('ים שופינג','YamShopping'):'🔗 '+host;
   return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+nm+'</a>'+tail;});}
+/* 💬 תגובה להודעה ביאמי: הזמן (ts) של ההודעה שמגיבים לה. נקבע מהסרגל של ההודעה (js/040.js), ונשמר בהודעה הבאה שלי (meSay) */
+let botReplyTo=null;
+function botSnip(m){return m?String(m.txt||'').replace(/\s+/g,' ').slice(0,100):T('ההודעה כבר לא מופיעה','Message no longer shown');}
+/* כל הודעה בנויה כמו בצ'אט עם האתר (js/040.js): סרגל פעולות (נבנה כשנוגעים), ציטוט של ההודעה שמגיבים לה, ואימוג'י */
 function renderBot(){
-  const p=document.querySelector('#botMsgs');
-  p.innerHTML=(state.bot.map(m=>'<div class="row '+(m.who==='me'?'me':'bot')+'"><div class="bub">'+(m.who==='me'?esc(m.txt):botLinks(esc(m.txt))).replace(/\n/g,'<br>')+'<div class="t">'+fmtTime(new Date(m.ts))+'</div></div></div>').join('')||'<div class="empty">רגע, אני מתארגנת... 👩‍🍳</div>')+(window.botTyping?'<div class="row bot"><div class="bub"><span class="typing"><span></span><span></span><span></span></span></div></div>':'');
+  const p=document.querySelector('#botMsgs');const bl=state.bot;
+  p.innerHTML=(bl.map((m,i)=>{const me=m.who==='me',r=m.rt&&bl.find(x=>x.ts===m.rt);
+    return '<div class="row r43 '+(me?'me':'bot them')+(m.re?' hasre':'')+'" data-yi="'+i+'" data-ts="'+(+m.ts)+'"><div class="bub" tabindex="0">'+
+      '<div class="tool43" role="toolbar" aria-label="'+T('פעולות להודעה','Message actions')+'"></div>'+
+      (m.rt?'<button type="button" class="q43" data-c43="jump" data-ts="'+(+m.rt)+'" aria-label="'+T('מעבר להודעה המקורית','Go to the original message')+'"><b>'+(r?(r.who==='me'?T('אני','Me'):T('יאמי','Yami')):'')+'</b><span>'+esc(botSnip(r))+'</span></button>':'')+
+      (me?esc(m.txt):botLinks(esc(m.txt))).replace(/\n/g,'<br>')+'<div class="t">'+fmtTime(new Date(m.ts))+'</div>'+
+      (m.re?'<span class="re43" aria-label="'+T('תגובה: ','Reaction: ')+esc(m.re)+'">'+esc(m.re)+'</span>':'')+'</div></div>';}).join('')||'<div class="empty">רגע, אני מתארגנת... 👩‍🍳</div>')+(window.botTyping?'<div class="row bot"><div class="bub"><span class="typing"><span></span><span></span><span></span></span></div></div>':'');
+  if(window.yamiBar96)window.yamiBar96();
   /* 🚀 בזמן שהדף עוד נקרא — גלילה לסוף רק פעם אחת בסוף (קריאת scrollHeight מחשבת מחדש את כל הדף, וזה קרה כאן כמה פעמים בכל פתיחה) */
   if(document.readyState==='loading'){if(!window.__botScrollQ){window.__botScrollQ=1;document.addEventListener('DOMContentLoaded',()=>{window.__botScrollQ=0;const q=document.querySelector('#botMsgs');if(q)q.scrollTop=q.scrollHeight;},{once:true});}}
   else p.scrollTop=p.scrollHeight;

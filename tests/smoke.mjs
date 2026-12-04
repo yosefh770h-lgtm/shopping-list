@@ -905,6 +905,47 @@ await test('🧭 עדכון שנכשל: כפתור הורדה בדפדפן (גם
   await ctx.close();
 });
 
+await test('📦 2.3: קובץ העדכון נשמר באפליקציה — להתקין/לשתף/לשמור בהורדות/למחוק, ובחירה "רק להוריד"', async () => {
+  const APP = 'Mozilla/5.0 (Linux; Android 14; SM-S901B Build/AP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.3';
+  const { ctx, page, errors } = await newPage({ userAgent: APP, scale: process.env.SHOTS ? 2 : 1, init: () => {
+    window.__calls = []; window.__file = '';
+    window.YamApp = { appInfo: () => '{"selfUpdate":true,"ver":"2.3","model":"SM-S901B","savedUpd":true,"installWays":["auto","system"]}',
+      installUpdate() { __calls.push('auto'); }, installUpdateWith(w) { __calls.push(w); }, savedUpdate: () => __file,
+      savedUpdateDo(w) { __calls.push('do:' + w); if (w === 'delete') { __file = ''; yamNat66('update', 'deleted', 100, ''); } } }; } });
+  const shot = async (n) => { if (process.env.SHOTS) { await page.evaluate(() => document.querySelector('#flash').classList.remove('show')); await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOTS + '/' + n + '.png' }); } };
+  // לא היה קובץ — אין תיבה; בהגדרה "רק להוריד" הכפתור מוריד בלי להתקין
+  await page.evaluate(() => openNatUpd66());
+  assert(await page.locator('.saved66').isHidden(), 'אין קובץ — לא צריך תיבה');
+  await page.evaluate(() => document.querySelector('.mode66').scrollIntoView({ block: 'center' }));
+  await shot('1-חלון-העדכון-עם-הבחירה');
+  await page.locator('input[name="updMode66"][value="keep"]').check();
+  assert(/להוריד את הקובץ/.test(await page.locator('#nuGo66').innerText()), 'הכפתור לא השתנה ל"להוריד את הקובץ"');
+  await page.locator('#nuGo66').click();
+  assert((await page.evaluate(() => __calls)).includes('keep'), 'לא ביקש רק להוריד');
+  // הקובץ ירד ונשמר
+  await page.evaluate(() => { __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); yamNat66('update', 'saved', 100, '2.3'); });
+  assert(await page.locator('.saved66').isVisible(), 'הקובץ השמור לא מוצג');
+  await page.evaluate(() => document.querySelector('.saved66').scrollIntoView({ block: 'center' }));
+  await shot('2-הקובץ-ירד-ונשמר');
+  for (const w of ['install', 'share', 'downloads']) await page.locator('[data-sv66="' + w + '"]').click();
+  // טלפון עם סינון: ההתקנה נכשלה, הקובץ נשאר
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); prefs.updMode66 = 'install'; openNatUpd66(); yamNat66('update', 'install', 100, '2.3'); yamNat66('update', 'error', 0, 'install_2: INSTALL_FAILED_USER_RESTRICTED'); });
+  assert(await page.locator('.saved66').isVisible() && await page.locator('#nuAlt66').isHidden(), 'אחרי כישלון — הקובץ השמור לא מוצג (או שמופיע שוב "להוריד בדפדפן")');
+  await page.evaluate(() => document.querySelector('#nuSt66').scrollIntoView({ block: 'start' }));
+  await shot('3-הטלפון-לא-התקין-הקובץ-שמור');
+  // ⚙️ ← עדכוני האפליקציה
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); });
+  assert(await page.locator('.saved66').isVisible(), 'בהגדרות — הקובץ השמור לא מוצג');
+  await shot('4-הגדרות-עדכוני-האפליקציה');
+  await page.locator('[data-sv66="delete"]').click(); await page.locator('[data-sv66="delete"]').click();
+  assert(await page.locator('.saved66').isHidden(), 'אחרי מחיקה — התיבה נשארה');
+  if (process.env.SHOTS) { await page.evaluate(() => { document.body.classList.add('dark'); __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); }); await shot('5-מצב-כהה'); }
+  const calls = await page.evaluate(() => __calls);
+  assert(['do:install', 'do:share', 'do:downloads', 'do:delete'].every((c) => calls.includes(c)), 'פעולות חסרות: ' + calls);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('💥 קריסה של האפליקציה (YamApp.lastCrash) נשלחת ליומן התקלות בפתיחה הבאה', async () => {
   const APP = 'Mozilla/5.0 (Linux; Android 14; SM-S901B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.2';
   const { ctx, page } = await newPage({ userAgent: APP, init: () => { window.__crashCalls = []; window.YamApp = { lastCrash: () => JSON.stringify({ msg: '💥 האפליקציה נסגרה בגלל תקלה: IllegalStateException', where: 'Updater.run:42 · thread main', at: 1 }) }; } });
@@ -1109,6 +1150,29 @@ await test('📢 פרסומות: מי רואה (כולם / רק מנהלים / �
   await ctx.close();
 });
 
+await test('💬 יאמי כמו הצ\'אט עם האתר: סרגל להודעה — אימוג\'י, תגובה להודעה (ציטוט שמגיע גם לבינה המלאכותית) והעתקה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { state.bot = []; openBot(); botSay('לשבת כדאי חלות ויין. להוסיף?'); });
+  const row = page.locator('#botMsgs .r43.them', { hasText: 'לשבת כדאי' });
+  await row.locator('.bub').hover();
+  const tools = await row.locator('.tool43 button').evaluateAll((bs) => bs.map((b) => b.dataset.c43));
+  assert(tools.includes('pick') && tools.includes('reply') && tools.includes('copy'), 'אין סרגל: ' + tools.join(','));
+  await row.locator('[data-c43="pick"][data-em="👍"]').click();
+  await row.locator('.bub').hover(); await row.locator('[data-c43="reply"]').click();
+  const bar = await page.evaluate(() => document.querySelector('#botBar96').textContent);
+  assert(bar.includes('יאמי') && bar.includes('לשבת כדאי'), 'אין פס "תגובה ל": ' + bar);
+  const r = await page.evaluate(async () => {
+    let sent = null; sb = window.__stub({}); authUser = { id: 'tester', email: 't@example.com' }; aiOff = false;
+    sb.functions.invoke = (n, o) => { sent = o.body.messages; return Promise.resolve({ data: { reply: 'בסדר' }, error: null }); };
+    sendToBot('רק חלות'); await new Promise((ok) => setTimeout(ok, 700));
+    const me = state.bot.find((m) => m.who === 'me'), y = state.bot.find((m) => m.txt.includes('לשבת כדאי'));
+    return { re: y.re, rt: me && me.rt === y.ts, q: (document.querySelector('#botMsgs .r43.me .q43') || {}).textContent || '', bar: document.querySelector('#botBar96').textContent, sent: JSON.stringify(sent) };
+  });
+  assert(r.re === '👍' && r.rt && r.q.includes('לשבת כדאי') && !r.bar, 'תגובה / אימוג\'י: ' + JSON.stringify(r));
+  assert(r.sent.includes('בתגובה להודעה') && r.sent.includes('רק חלות'), 'הציטוט לא הגיע לבינה המלאכותית: ' + r.sent);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
 await test('קישורים ביאמי: כתובת ארוכה הופכת לקישור עם שם בעברית ("עיתים לבינה"), ובלי הזרקת קוד', async () => {
   const { ctx, page, errors } = await newPage();
   const r = await page.evaluate(() => {
@@ -1497,6 +1561,19 @@ await test('🤝 קהילה: לוח הצעות עם "גם אני רוצה" וס�
   await page.evaluate(() => boShow('community')); await page.waitForTimeout(500);
   assert(await page.evaluate(() => document.querySelectorAll('#boMain [data-sid44]').length === 3), 'אין לוח קהילה בבק אופיס');
   assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('⚙️ גלגל ההגדרות בטלפון: משתמש רגיל רואה גלגל אחד (לא שלושה), פרו — גלגל עם קו ורוד', async () => {
+  const { ctx, page, errors } = await newPage();
+  const vis = () => page.evaluate(() => [...document.querySelectorAll('#btnMenu svg')].filter((s) => getComputedStyle(s).display !== 'none').length);
+  assert(await vis() === 1, 'משתמש רגיל רואה יותר מגלגל אחד');
+  assert(await page.evaluate(() => !document.querySelector('#btnMenu .pro2halo')), 'עותקי הקו הוורוד נוצרו למשתמש רגיל');
+  await page.evaluate(() => window.pro2.__test({ pro: true }));
+  assert(await page.evaluate(() => { const h = document.querySelector('#btnMenu .pro2halo'); return h && getComputedStyle(h).position === 'absolute'; }), 'לפרו אין קו ורוד מסביב לגלגל');
+  await page.evaluate(() => window.pro2.__test({ pro: false }));
+  assert(await vis() === 1, 'אחרי שפרו נגמר נשארו שלושה גלגלים');
+  assert(errors.length === 0, errors.join(' | '));
   await ctx.close();
 });
 

@@ -184,7 +184,7 @@ const JOKES=[
 'הקוגל התלונן: "כולם מדברים רק על החמין!" 🥔'];
 let globalKnowledge=[];
 function botSay(t){state.bot.push({who:'bot',txt:t,ts:Date.now()});if(state.bot.length>150)state.bot=state.bot.slice(-150);save();renderBot();}
-function meSay(t){state.bot.push({who:'me',txt:t,ts:Date.now()});save();}
+function meSay(t){const m={who:'me',txt:t,ts:Date.now()};if(botReplyTo&&state.bot.some(x=>x.ts===botReplyTo))m.rt=botReplyTo;botReplyTo=null;state.bot.push(m);save();}
 function findDay(t){for(let i=0;i<7;i++){if(t.includes('יום '+DAYS[i]))return i;}if(/(^|\s)(ל|ב)?שבת(\s|$)/.test(t)&&!/(זמני|כניסת|יציאת|פרשת|הדלקת)/.test(t))return 6;return -1;}
 function pantryAll(){return Object.keys(state.pantry);}
 function levenshtein(a,b){
@@ -286,7 +286,9 @@ async function askAI(){
   if(aiOff||!sb||!authUser)return false;
   /* בלי אינטרנט — לא מחכים לשרת: אומרים מיד מה כן אפשר */
   if(typeof isOffline==='function'&&isOffline()){botSay('📴 '+T('אין אינטרנט כרגע — אני עונה רק על דברים שבמכשיר (הרשימה, הבית שלי ותזכורות). לשאלה הזו נחזור כשיחזור החיבור 🙏','You are offline — I can only help with what is on this device (list, my home, reminders, saved recipes). Ask again when you are back online 🙏'));return true;}
-  const hist=[];state.bot.slice(-14).forEach(m=>{const role=m.who==='me'?'user':'assistant';const last=hist[hist.length-1];if(last&&last.role===role)last.content+='\n'+m.txt;else hist.push({role,content:m.txt});});
+  const hist=[];/* הודעה שהיא תגובה להודעה קודמת — יאמי מקבלת גם את הציטוט, כדי להבין למה מתכוונים */
+  const withQ=m=>{const r=m.rt&&state.bot.find(x=>x.ts===m.rt);return r?'(בתגובה להודעה: "'+botSnip(r)+'")\n'+m.txt:m.txt;};
+  state.bot.slice(-14).forEach(m=>{const role=m.who==='me'?'user':'assistant';const last=hist[hist.length-1];if(last&&last.role===role)last.content+='\n'+withQ(m);else hist.push({role,content:withQ(m)});});
   while(hist.length&&hist[0].role!=='user')hist.shift();
   if(!hist.length)return false;
   window.botTyping=true;renderBot();
