@@ -40,6 +40,14 @@ function composer96(id,sendId,opt){opt=opt||{};
     '<button type="button" class="send96" id="'+sendId+'" aria-label="'+T('שליחה','Send')+'" title="'+T('שליחה','Send')+'" data-noicon>'+SVG43.send+'</button></div>';}
 /* התיבה גדלה עם הטקסט (עד 5 שורות בערך) */
 function grow96(ta){if(!ta||ta._g96)return;ta._g96=1;const fit=()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,132)+'px';};ta.addEventListener('input',fit);fit();}
+/* הסרגל של הודעה אחת (אימוג'י · תגובה · העתקה · שמירת תמונה · עריכה) — משותף לצ'אט עם האתר ולצ'אט עם יאמי.
+   o: {react — האימוג'י שבחרתי, body — יש טקסט להעתקה, img — יש תמונה לשמירה, edit — מותר לערוך} */
+function tools96(o){const btn=(k,tip,svg)=>'<button type="button" data-c43="'+k+'" title="'+tip+'" aria-label="'+tip+'" data-noicon>'+svg+'</button>';
+  return REACTS43.map(e=>'<button type="button" data-c43="pick" data-em="'+e+'" class="'+(o.react===e?'on':'')+'" aria-label="'+T('תגובה ','React ')+e+'">'+e+'</button>').join('')+
+    '<span class="sep43"></span>'+btn('reply',T('תגובה להודעה הזאת','Reply to this message'),SVG43.reply)+
+    (o.body?btn('copy',T('העתקת ההודעה','Copy message'),SVG43.copy):'')+
+    (o.img?btn('save',T('שמירת התמונה','Save image'),SVG43.save):'')+
+    (o.edit?btn('edit',T('עריכת ההודעה','Edit message'),SVG43.edit):'');}
 /* שליטה בצ'אט אחד: מציג את ההודעות ב-box, את פס "תגובה ל / עריכה / תמונה" ב-bar, ומטפל בלחיצות.
    o: {staff, uid, box, bar, text (textarea), tag(m) — תגית קטנה בראש ההודעה, tail(m) — אחרי השעה, empty} */
 function chat43(o){
@@ -67,12 +75,7 @@ function chat43(o){
     if(o.bar)o.bar.innerHTML=(c.mode&&c.ref?'<div class="it43"><span>'+(c.mode==='edit'?'✏️ '+T('עריכת ההודעה','Editing message'):'↩️ '+T('תגובה ל','Reply to ')+'<b>'+esc(who43(c.ref,c.staff))+'</b>: '+esc(snip43(c.ref)))+'</span><button type="button" data-c43="cancel" aria-label="'+T('ביטול','Cancel')+'">✕</button></div>':'')+
       (c.image?'<div class="it43"><img src="'+esc(c.image)+'" alt=""><span>📷 '+T('התמונה תישלח עם ההודעה','The image will be sent with the message')+'</span><button type="button" data-c43="noimg" aria-label="'+T('הסרת התמונה','Remove image')+'">✕</button></div>':'');};
   c.tools=row=>{const t=row&&row.querySelector('.tool43');if(!t||t.firstChild)return;const m=c.msgs.find(x=>x.id===row.dataset.mid);if(!m)return;
-    const mineCol=c.staff?'react_staff':'react_user',img=m.image&&IMG43.test(m.image);
-    t.innerHTML=REACTS43.map(e=>'<button type="button" data-c43="pick" data-em="'+e+'" class="'+(m[mineCol]===e?'on':'')+'" aria-label="'+T('תגובה ','React ')+e+'">'+e+'</button>').join('')+
-          '<span class="sep43"></span><button type="button" data-c43="reply" title="'+T('תגובה להודעה הזאת','Reply to this message')+'" aria-label="'+T('תגובה להודעה הזאת','Reply to this message')+'" data-noicon>'+SVG43.reply+'</button>'+
-          (m.body?'<button type="button" data-c43="copy" title="'+T('העתקת ההודעה','Copy message')+'" aria-label="'+T('העתקת ההודעה','Copy message')+'" data-noicon>'+SVG43.copy+'</button>':'')+
-      (img?'<button type="button" data-c43="save" title="'+T('שמירת התמונה','Save image')+'" aria-label="'+T('שמירת התמונה','Save image')+'" data-noicon>'+SVG43.save+'</button>':'')+
-          (canEdit43(m,c.staff)?'<button type="button" data-c43="edit" title="'+T('עריכת ההודעה','Edit message')+'" aria-label="'+T('עריכת ההודעה','Edit message')+'" data-noicon>'+SVG43.edit+'</button>':'');};
+    t.innerHTML=tools96({react:m[c.staff?'react_staff':'react_user'],body:!!m.body,img:m.image&&IMG43.test(m.image),edit:canEdit43(m,c.staff)});};
   if(c.box&&!c.box._t96){c.box._t96=1;const f=e=>{const r=e.target.closest&&e.target.closest('.r43');if(r)c.tools(r);};c.box.addEventListener('pointerover',f);c.box.addEventListener('focusin',f);}
   c.reset=()=>{c.mode=null;c.ref=null;c.image='';};
   const closeTools=except=>c.box&&c.box.querySelectorAll('.r43.open').forEach(x=>{if(x!==except)x.classList.remove('open');});
@@ -342,5 +345,34 @@ window.boView&&window.boView('support',async function(){const main=$43('#boMain'
     if(e.target.closest('#supReopen')){if(await okq(setSt('open'),'↩️ נפתחה מחדש'))window.boShow('support');return;}
     if(e.target.closest('#supDel')&&(await uiConfirm('למחוק את כל השיחה עם המשתמש?'))&&await okq(sb.from('support_messages').delete().eq('user_id',sup96.uid),'🗑️ נמחק')){await sb.from('support_status').delete().eq('user_id',sup96.uid);sup96.uid=null;window.boShow('support');}};
 });
+
+/* ---------- 👩‍🍳 הצ'אט עם יאמי: אותו סרגל כמו בצ'אט עם האתר — אימוג'י, תגובה להודעה (ציטוט) והעתקה ----------
+   ההודעות מצוירות ב-renderBot (js/005.js); כאן רק הסרגל, פס "תגובה ל" מעל שורת הכתיבה, והלחיצות.
+   התגובה נשמרת בהודעה שלי (rt = הזמן של ההודעה המצוטטת, ראו meSay ב-js/006.js), והאימוג'י ב-re. */
+(function(){const box=$43('#botMsgs'),inp=$43('#botInput');if(!box||!inp)return;
+  const bar=document.createElement('div');bar.id='botBar96';bar.className='bar43';inp.parentNode.insertBefore(bar,inp);
+  const msg=row=>state.bot[+row.dataset.yi];
+  const who=m=>m.who==='me'?T('אני','Me'):T('יאמי','Yami');
+  const draw=()=>{const r=botReplyTo&&state.bot.find(x=>x.ts===botReplyTo);if(!r)botReplyTo=null;
+    bar.innerHTML=r?'<div class="it43"><span>↩️ '+T('תגובה ל','Reply to ')+'<b>'+esc(who(r))+'</b>: '+esc(botSnip(r))+'</span><button type="button" data-c43="cancel" aria-label="'+T('ביטול התגובה','Cancel reply')+'">✕</button></div>':'';};
+  window.yamiBar96=draw;
+  const build=row=>{const t=row&&row.querySelector('.tool43');if(!t||t.firstChild)return;const m=msg(row);if(m)t.innerHTML=tools96({react:m.re,body:!!m.txt});};
+  const hov=e=>{const r=e.target.closest&&e.target.closest('.r43');if(r)build(r);};
+  box.addEventListener('pointerover',hov);box.addEventListener('focusin',hov);
+  const close=except=>box.querySelectorAll('.r43.open').forEach(x=>{if(x!==except)x.classList.remove('open');});
+  const click=e=>{const b=e.target.closest('[data-c43]');
+    /* נגיעה בבועה (בטלפון) פותחת / סוגרת את הסרגל שלה — אבל לא קישור או כפתור תשובה מהירה שבתוכה */
+    if(!b){const row=box.contains(e.target)&&e.target.closest('.r43');if(row&&!e.target.closest('a,button')){close(row);build(row);row.classList.toggle('open');}else close();return;}
+    e.stopPropagation();const k=b.dataset.c43,row=b.closest('[data-yi]'),m=row&&msg(row);
+    if(k==='reply'&&m){botReplyTo=m.ts;row.classList.remove('open');draw();const t=$43('#botText');if(t)t.focus();}
+    else if(k==='copy'&&m){copy96(m.txt);row.classList.remove('open');}
+    else if(k==='pick'&&m){if(m.re===b.dataset.em)delete m.re;else m.re=b.dataset.em;save(true);renderBot();}
+    else if(k==='cancel'){botReplyTo=null;draw();}
+    else if(k==='jump'){const ix=state.bot.findIndex(x=>x.ts===+b.dataset.ts);const t=ix>=0&&box.querySelector('[data-yi="'+ix+'"]');
+      if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('hl43');setTimeout(()=>t.classList.remove('hl43'),1500);}else flash(T('ההודעה המקורית כבר לא מופיעה כאן','The original message is no longer shown'));}};
+  box.addEventListener('click',click);bar.addEventListener('click',click);
+  document.addEventListener('click',e=>{if(!box.contains(e.target))close();});
+  const ta=$43('#botText');if(ta)ta.addEventListener('keydown',e=>{if(e.key==='Escape'&&botReplyTo){e.preventDefault();e.stopPropagation();botReplyTo=null;draw();}});
+  draw();})();
 
 }catch(e){console.warn('v43',e);}

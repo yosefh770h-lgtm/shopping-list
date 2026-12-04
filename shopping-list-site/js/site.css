@@ -2639,7 +2639,7 @@ details.ways66 .btn,details.ways66 .apkdl53{display:block;width:100%;margin-top:
   background:var(--c-recv);color:var(--c-text);border-end-start-radius:6px;box-shadow:0 1px 2px rgba(16,24,40,.08),0 1px 1px rgba(16,24,40,.04)}
 :is(#bo,body) .r43.me .b43{background:var(--c-acc);background-image:linear-gradient(135deg,var(--c-acc2),var(--c-acc));color:#fff;border-end-start-radius:18px;border-end-end-radius:6px;box-shadow:0 2px 6px rgba(13,112,100,.22)}
 :is(#zz96,body.dark) .c96 .r43.them .b43{box-shadow:none;border:1px solid var(--c-line)}
-:is(#bo,body) .b43:focus-visible{box-shadow:0 0 0 2px var(--c-acc)}:is(#bo,body) .hl43 .b43{box-shadow:0 0 0 2px #e0b100}
+:is(#bo,body) .b43:focus-visible{box-shadow:0 0 0 2px var(--c-acc)}:is(#bo,body) .hl43 :is(.b43,.bub){box-shadow:0 0 0 2px #e0b100}
 :is(#bo,body) .nm43{display:block;font-size:12.5px;font-weight:700;color:var(--c-acc);margin:0 0 1px}:is(#zz96,body.dark) .c96 .nm43{color:#5fd3bc}:is(#zz96,body.dark.r2) #bo .c96 .nm43{color:var(--c-acc)}
 :is(#bo,body) .tg43{display:inline-block;font-size:11.5px;color:var(--c-muted);background:var(--c-soft);border-radius:6px;padding:0 7px;margin:1px 0 4px}
 :is(#bo,body) .r43.me .tg43{background:rgba(255,255,255,.18);color:inherit}
@@ -2649,8 +2649,8 @@ details.ways66 .btn,details.ways66 .apkdl53{display:block;width:100%;margin-top:
 :is(#bo,body) .r43.me .ticks{color:rgba(255,255,255,.8)}:is(#bo,body) .r43.me .ticks.seen{color:var(--c-seen);opacity:1}
 :is(#bo,body) .r43.me .t43{opacity:.9}
 :is(#bo,body) .b43 a{color:inherit;text-decoration:underline}
-:is(#bo,body) .b43 button.q43{display:block;width:100%;min-height:0;min-width:0;text-align:start;border:0;border-inline-start:3px solid var(--c-acc);background:rgba(127,127,127,.12);box-shadow:none;border-radius:8px;padding:4px 9px;margin:2px 0 6px;font:inherit;font-size:13px;line-height:1.4;cursor:pointer;color:inherit}
-:is(#bo,body) .r43.me .b43 button.q43{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.75)}
+:is(#bo,body) :is(.b43,#botMsgs .bub) button.q43{display:block;width:100%;min-height:0;min-width:0;text-align:start;border:0;border-inline-start:3px solid var(--c-acc);background:rgba(127,127,127,.12);box-shadow:none;border-radius:8px;padding:4px 9px;margin:2px 0 6px;font:inherit;font-size:13px;line-height:1.4;cursor:pointer;color:inherit}
+:is(#bo,body) .r43.me :is(.b43,#botMsgs .bub) button.q43{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.75)}
 :is(#bo,body) .q43 b{display:block;font-size:12px;font-weight:700}:is(#bo,body) .q43 span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
 :is(#bo,body) .img43{display:block;max-width:100%;max-height:260px;border-radius:12px;margin:2px 0 4px;cursor:zoom-in}
 :is(#bo,body) .re43{position:absolute;bottom:-14px;inset-inline-start:10px;background:var(--c-panel);color:var(--c-text);border:1px solid var(--c-line);border-radius:999px;padding:0 7px;font-size:13px;line-height:22px;box-shadow:0 1px 3px rgba(0,0,0,.1)}
@@ -3011,3 +3011,11 @@ html.is-pro body.r2 #btnMenu svg:not(.pro2halo){position:relative}
 html.is-pro body.r2 #btnMenu::after{bottom:-3px;font-size:6.5px;line-height:9px;padding:0 3px;letter-spacing:.3px;box-shadow:none}
 html.r2d.is-pro body.r2 #btnMenu .pro2halo{display:none}
 html.r2d.is-pro body.r2 #btnMenu::after{display:none}
+/* 👩‍🍳 יאמי: אותו סרגל פעולות, ציטוט ואימוג'י כמו בצ'אט עם האתר — בצבעים של יאמי (ושל ערכת הצבעים שנבחרה) */
+#botSheet{--c-acc:var(--hdr);--c-panel:var(--panel);--c-text:var(--text);--c-muted:var(--muted);--c-line:var(--line);--c-soft:var(--chat)}
+#botMsgs .bub{position:relative}
+#botMsgs .r43{margin-top:0}
+#botMsgs .r43.hasre{margin-bottom:22px}
+#botMsgs .bub:focus-visible{outline:2px solid var(--hdr);outline-offset:2px}
+#botMsgs .tool43{color:var(--text)}#botMsgs .tool43 svg{stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#botBar96{padding:6px 12px 0}#botBar96 .it43{margin:0;color:var(--text)}

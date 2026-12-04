@@ -1109,6 +1109,29 @@ await test('📢 פרסומות: מי רואה (כולם / רק מנהלים / �
   await ctx.close();
 });
 
+await test('💬 יאמי כמו הצ\'אט עם האתר: סרגל להודעה — אימוג\'י, תגובה להודעה (ציטוט שמגיע גם לבינה המלאכותית) והעתקה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { state.bot = []; openBot(); botSay('לשבת כדאי חלות ויין. להוסיף?'); });
+  const row = page.locator('#botMsgs .r43.them', { hasText: 'לשבת כדאי' });
+  await row.locator('.bub').hover();
+  const tools = await row.locator('.tool43 button').evaluateAll((bs) => bs.map((b) => b.dataset.c43));
+  assert(tools.includes('pick') && tools.includes('reply') && tools.includes('copy'), 'אין סרגל: ' + tools.join(','));
+  await row.locator('[data-c43="pick"][data-em="👍"]').click();
+  await row.locator('.bub').hover(); await row.locator('[data-c43="reply"]').click();
+  const bar = await page.evaluate(() => document.querySelector('#botBar96').textContent);
+  assert(bar.includes('יאמי') && bar.includes('לשבת כדאי'), 'אין פס "תגובה ל": ' + bar);
+  const r = await page.evaluate(async () => {
+    let sent = null; sb = window.__stub({}); authUser = { id: 'tester', email: 't@example.com' }; aiOff = false;
+    sb.functions.invoke = (n, o) => { sent = o.body.messages; return Promise.resolve({ data: { reply: 'בסדר' }, error: null }); };
+    sendToBot('רק חלות'); await new Promise((ok) => setTimeout(ok, 700));
+    const me = state.bot.find((m) => m.who === 'me'), y = state.bot.find((m) => m.txt.includes('לשבת כדאי'));
+    return { re: y.re, rt: me && me.rt === y.ts, q: (document.querySelector('#botMsgs .r43.me .q43') || {}).textContent || '', bar: document.querySelector('#botBar96').textContent, sent: JSON.stringify(sent) };
+  });
+  assert(r.re === '👍' && r.rt && r.q.includes('לשבת כדאי') && !r.bar, 'תגובה / אימוג\'י: ' + JSON.stringify(r));
+  assert(r.sent.includes('בתגובה להודעה') && r.sent.includes('רק חלות'), 'הציטוט לא הגיע לבינה המלאכותית: ' + r.sent);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
 await test('קישורים ביאמי: כתובת ארוכה הופכת לקישור עם שם בעברית ("עיתים לבינה"), ובלי הזרקת קוד', async () => {
   const { ctx, page, errors } = await newPage();
   const r = await page.evaluate(() => {
