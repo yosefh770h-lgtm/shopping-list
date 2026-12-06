@@ -2047,7 +2047,7 @@ html.r2d body.r2[data-tab="list"] #inputRow.r2in{margin-right:calc(var(--r2R) + 
 html.r2d body.r2[data-tab="list"] #r2lh{padding-left:0;padding-right:0}
 html.r2d body.r2[data-tab="list"] #inputRow.r2in{margin-left:var(--r2L);margin-right:var(--r2R)}
 html.r2d body.r2[data-tab="list"] #paneList{padding-left:0;padding-right:0}
-html.r2d body.r2[data-tab="list"] #r2side{display:flex;flex-direction:column;gap:16px;position:absolute;top:128px;right:44px;width:332px;z-index:2}
+html.r2d body.r2[data-tab="list"] #r2side{display:flex;flex-direction:column;gap:16px;position:absolute;top:calc(128px + var(--bars97,0px));right:44px;width:332px;z-index:2}
 #r2side .r2box{background:var(--recv);border-radius:20px;padding:20px 20px 18px}
 #r2side h3{margin:0 0 10px;font-size:20px;color:var(--hfg)}
 #r2side .r2l{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:13px 2px;font:inherit;font-size:16px;color:var(--text);cursor:pointer;text-align:start}
@@ -2075,7 +2075,7 @@ body.r2.dark #r2side .r2new{color:var(--text);border-color:var(--chipbr)}
 #r2side .r2cheap small{color:var(--pink);font-size:14px;display:block}
 #r2side .r2cheap b{display:block;font-size:22px;margin-top:6px}
 #r2side .r2cheap span{display:block;font-size:14px;opacity:.85;margin-top:4px}
-html.r2d body.r2[data-tab="list"] #botSheet.r2dock{display:block!important;position:absolute;top:128px;left:44px;width:356px;bottom:28px;padding:0;background:none;z-index:2;inset-inline-start:auto}
+html.r2d body.r2[data-tab="list"] #botSheet.r2dock{display:block!important;position:absolute;top:calc(128px + var(--bars97,0px));left:44px;width:356px;bottom:28px;padding:0;background:none;z-index:2;inset-inline-start:auto}
 html.r2d body.r2[data-tab="list"] #botSheet .panel{height:100%!important;max-height:none;border-radius:20px;background:var(--recv)!important;animation:none!important;transform:none!important;box-shadow:none}
 html.r2d body.r2[data-tab="list"] #botSheet #botClose,html.r2d body.r2[data-tab="list"] #botSheet [data-close]{display:none}
 html.r2d body.r2[data-tab="list"] #botFab{display:none!important}
@@ -3062,3 +3062,14 @@ body.r2 #login.lc97 #lBack97{display:none!important}
 #botMsgs .bub:focus-visible{outline:2px solid var(--hdr);outline-offset:2px}
 #botMsgs .tool43{color:var(--text)}#botMsgs .tool43 svg{stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #botBar96{padding:6px 12px 0}#botBar96 .it43{margin:0;color:var(--text)}
+
+/* 🧩 יאמי בשורה העליונה (בחירה ב"מה יופיע אצלי") */
+#btnYami97{display:none}
+html.yt97 #btnYami97:not([hidden]){display:inline-flex;align-items:center;justify-content:center}
+html.yt97 #botFab{display:none!important}
+.botnudge.atfab.below97::after{bottom:auto;top:-8px;transform:rotate(225deg)}
+html.hv97-yami #btnYami97{display:none!important}
+/* יאמי למעלה: לא מציגים איפה שהעיגול של יאמי מוסתר ממילא (מחשב — יאמי בעמודה ליד הרשימה, עסקים, אופליין) */
+html.r2d body.r2[data-tab="list"] #btnYami97,body.bizmode #btnYami97,html.offapp #btnYami97{display:none!important}
+/* במחשב, ברשימה, יאמי פתוח בעמודה בצד: טיפים נכתבים בתוך השיחה (showNudge) — בועה צפה לעולם לא מעל העמודה */
+html.r2d body.r2[data-tab="list"] #botNudge{display:none!important}

@@ -52,11 +52,11 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)yamiNotesC
   st.textContent='.botnudge.atfab{margin:0!important;right:auto!important;transform:none!important}'+
     '.botnudge.atfab::after{content:"";position:absolute;bottom:-8px;left:var(--ytail,20px);width:14px;height:14px;background:inherit;border-right:1px solid var(--chipbr);border-bottom:1px solid var(--chipbr);transform:rotate(45deg);border-bottom-right-radius:3px}';
   document.head.appendChild(st);
-  const SEL=['#botFab','#btnBot','.yamifab','#ruthyFab'];
+  const SEL=['html.yt97 #btnYami97','#botFab','#btnBot','.yamifab','#ruthyFab'];
   const fabRect=()=>{for(const s of SEL){const e=document.querySelector(s);if(!e)continue;const r=e.getBoundingClientRect();
     if(r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(e).visibility!=='hidden')return r;}return null;};
   const P=(k,v)=>nb.style.setProperty(k,v,'important');
-  const clear=()=>{nb.classList.remove('atfab');['left','top','bottom','right','max-width','--ytail'].forEach(k=>nb.style.removeProperty(k));};
+  const clear=()=>{nb.classList.remove('atfab','below97');['left','top','bottom','right','max-width','--ytail'].forEach(k=>nb.style.removeProperty(k));};
   function place(){
     if(nb.hidden)return;
     const r=fabRect();if(!r){clear();return;}
@@ -66,7 +66,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)yamiNotesC
     const bw=nb.offsetWidth;
     /* הזנב של הבועה יושב מעל מרכז הכפתור, והבועה לא יוצאת מהמסך */
     const left=Math.max(8,Math.min(W-bw-8,cx-24));
-    P('left',left+'px');P('bottom',Math.max(8,innerHeight-r.top+14)+'px');
+    const below=r.top<innerHeight/3;nb.classList.toggle('below97',below);
+    P('left',left+'px');if(below){P('bottom','auto');P('top',(r.bottom+14)+'px');}else P('bottom',Math.max(8,innerHeight-r.top+14)+'px');
     P('--ytail',Math.max(10,Math.min(bw-24,cx-left-7))+'px');
   }
   let iv=0;
