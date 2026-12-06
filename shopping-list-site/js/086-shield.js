@@ -49,10 +49,11 @@ if(!document.getElementById('shCss')){const st=document.createElement('style');s
   '#shMain .shgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px 16px}#shMain .shgrid label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}'+
   '#shMain .shgrid input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}#shMain .shgrid label span{flex:1}#shMain .shgrid input[type=number]{max-width:90px}#shMain td .btn{padding:4px 8px;font-size:12px;margin:1px}'+
   '@media (max-width:640px){#shMain .tw{overflow:visible}#shMain table,#shMain tbody,#shMain tr,#shMain td{display:block;width:auto}#shMain thead{display:none}'+
-  '#shMain tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}#shMain td{border:0;padding:2px 0;text-align:right!important}#shMain td[data-l]:not([data-l=""])::before{content:attr(data-l) ": ";color:var(--muted);font-size:12px}}'+
+  '#shMain tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}#shMain td{border:0;padding:2px 0;text-align:right!important;white-space:normal!important}#shMain td[data-l]:not([data-l=""])::before{content:attr(data-l) ": ";color:var(--muted);font-size:12px}}'+
   '#shUndo{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;width:max-content;gap:10px;align-items:center;max-width:calc(100vw - 32px);'+
   'background:#1f2a37;color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.3);font-size:15px}'+
   '#shUndo span{flex:1;min-width:0}#shUndo button{white-space:nowrap;flex:0 0 auto;border:0;border-radius:8px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer;background:#fff;color:#1f2a37}#shUndo button.x{background:transparent;color:#fff;padding:6px}'+
+  '#shMain [dir=ltr],#shMain td{overflow-wrap:anywhere}#shMain .card{min-width:0}'+
   '#shMain pre{direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all;background:var(--bg2,rgba(0,0,0,.05));padding:8px;border-radius:8px;font-size:12px;user-select:all}';
   document.head.appendChild(st);}
 
