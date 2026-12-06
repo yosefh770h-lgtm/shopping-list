@@ -16,7 +16,9 @@ LINE="import $SNIP"
 [ "$(id -u)" = 0 ] || { echo "צריך sudo"; exit 1; }
 PY="$VENV/bin/python"; [ -x "$PY" ] || PY="$(command -v python3)"
 CADDY="$(command -v caddy || echo /usr/local/bin/caddy)"
-reload_caddy() { "$CADDY" validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 && systemctl reload caddy; }
+# בשרת שלנו ל-caddy.service אין ExecReload (וה-admin API כבוי), אז reload נכשל — במקרה כזה restart (שנייה-שתיים)
+reload_caddy() { "$CADDY" validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || return 1
+  systemctl reload caddy 2>/dev/null || systemctl restart caddy; sleep 2; systemctl is-active --quiet caddy; }
 
 if [ "${1:-}" = "--remove" ]; then
   systemctl disable --now yam-lockdown 2>/dev/null || true
@@ -121,7 +123,7 @@ if ! grep -qF "$LINE" "$CF"; then
     echo "   מדביקים את 3 השורות האלה (יש גיבוי, ואם משהו לא תקין — הקובץ חוזר כמו שהיה):"
     echo
     echo "sudo cp -a $CF $CF.bak-lockdown && sudo sed -i '${N}i\\    $LINE' $CF"
-    echo "sudo caddy validate --config $CF --adapter caddyfile && sudo systemctl reload caddy || sudo cp -a $CF.bak-lockdown $CF"
+    echo "sudo caddy validate --config $CF --adapter caddyfile && { sudo systemctl reload caddy 2>/dev/null || sudo systemctl restart caddy; } || sudo cp -a $CF.bak-lockdown $CF"
     echo "sudo bash $REPO/collector/bin/lockdown-install.sh"
   else
     echo "   לא מצאנו את הבלוק של www אוטומטית. פותחים: sudo nano $CF, ובתוך הבלוק של www.yamshopping.com, לפני import yamsite, מוסיפים:"
