@@ -1632,6 +1632,8 @@ await test('↕️ גרירה לשינוי סדר המוצרים (עכבר + מ�
   const { ctx, page, errors } = await newPage();
   await page.evaluate(() => ['חלב טרה', 'לחם', 'ביצים', 'גבינה', 'עגבניות'].forEach((n) => addItem(n)));
   const order = () => page.evaluate(() => curList().items.map((i) => i.n).join(','));
+  // כפתור הנגישות הצף (שהמשתמש יכול לגרור הצידה) לא יכסה את ידית הגרירה כשמעל הרשימה יש כרטיס גבוה (למשל בחנוכה)
+  await page.evaluate(() => { const a = document.getElementById('a11yFab'); if (a) a.style.visibility = 'hidden'; });
   const h = await page.locator('[data-ixdrag]').nth(4).boundingBox(), t = await page.locator('[data-ixdrag]').nth(2).boundingBox();
   await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
   await page.mouse.move(h.x + h.width / 2, t.y + 4, { steps: 10 }); await page.mouse.up();
