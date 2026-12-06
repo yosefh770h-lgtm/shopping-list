@@ -8,6 +8,9 @@ on:
     branches: [main]
   schedule:
     - cron: '40 * * * *'
+  # כשמשנים את הבדיקה עצמה — מריצים אותה כבר בבקשת המיזוג
+  pull_request:
+    paths: ['tests/live-check.mjs', '.github/workflows/live-check.yml']
   workflow_dispatch:
 permissions:
   contents: read
