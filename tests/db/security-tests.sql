@@ -2326,6 +2326,29 @@ select tst.ok(public.site_locked(), 'escalate: another attack (permission change
 update public.site_lock set locked = false where id = 1;
 delete from public.staff where user_id = '00000000-0000-0000-0000-00000000000d';
 update public.site_lock set locked = false where id = 1;
+-- ======== 🗓️ היסטוריית קניות: הגנה מפני ריקון בטעות, גיבוי לילי ושחזור ========
+reset role; select set_config('request.jwt.claims', '', false); select tst.as_user('');
+insert into public.rooms(code, owner, data) values ('HISTT1','00000000-0000-0000-0000-000000000010','{"lists":[],"history":[{"ts":1700000000000,"listName":"a","items":[{"n":"milk"}]},{"ts":1700000100000,"listName":"b","items":[]}]}') on conflict (code) do nothing;
+update public.rooms set data = data || '{"history":[]}' where code = 'HISTT1';
+select tst.ok(jsonb_array_length((select data->'history' from public.rooms where code = 'HISTT1')) = 2, 'hist: a plain save with empty history keeps the purchases');
+update public.rooms set data = data - 'history' where code = 'HISTT1';
+select tst.ok(jsonb_array_length((select data->'history' from public.rooms where code = 'HISTT1')) = 2, 'hist: a save without history keeps the purchases');
+update public.rooms set data = data || '{"history":[],"histClear":1}' where code = 'HISTT1';
+select tst.ok(jsonb_array_length((select data->'history' from public.rooms where code = 'HISTT1')) = 2, 'hist: an old clear mark does not empty the history');
+select tst.ok(public.room_snapshot_nightly() >= 1, 'hist: nightly snapshot saved rooms');
+select tst.ok((select hist_n from public.room_snapshots where code = 'HISTT1') = 2, 'hist: snapshot has the 2 purchases');
+update public.rooms set data = data || jsonb_build_object('history', '[]'::jsonb, 'histClear', (extract(epoch from now()) * 1000)::bigint) where code = 'HISTT1';
+select tst.ok(jsonb_array_length((select data->'history' from public.rooms where code = 'HISTT1')) = 0, 'hist: a deliberate clear (fresh mark) empties the history');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
+select tst.err($$select public.room_snapshot_restore('HISTT1', (now() at time zone 'Asia/Jerusalem')::date)$$, 'hist: a regular user cannot restore');
+select tst.err($$select * from public.room_snapshots_for('g@x.com')$$, 'hist: a regular user cannot list backups');
+select tst.err($$select * from public.room_snapshots$$, 'hist: snapshots table is closed to users');
+select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.ok((select count(*) from public.room_snapshots_for('g@x.com') where code = 'HISTT1') = 1, 'hist: owner sees the user''s backups');
+select tst.ok(public.room_snapshot_restore('HISTT1', (now() at time zone 'Asia/Jerusalem')::date) = 2, 'hist: owner restore adds the 2 purchases back');
+select tst.ok(public.room_snapshot_restore('HISTT1', (now() at time zone 'Asia/Jerusalem')::date) = 0, 'hist: restoring again adds nothing (no duplicates)');
+reset role; select set_config('request.jwt.claims', '', false); select tst.as_user('');
+select tst.ok(jsonb_array_length((select data->'history' from public.rooms where code = 'HISTT1')) = 2, 'hist: history is back after restore');
 select tst.ok(true, 'ALL DONE');
 -- auth_user_state: only the server may call it
 do $$ begin

@@ -509,7 +509,7 @@ async function yamiCore(raw){
   if(newListM){doAction({type:'new_list',name:newListM[1]});return botSay('📝 פתחתי רשימה חדשה: '+newListM[1]);}
   const swM=t.match(/^(?:עברי|עבור|תעבירי)\s+לרשימה\s+(?:של\s+)?(.+)$/);
   if(swM){const l=state.lists.find(x=>norm(x.name)===norm(swM[1])||norm(x.name).includes(norm(swM[1])));if(l){state.active=l.id;save();render();return botSay('✔️ עברתי לרשימה "'+l.name+'"');}return botSay('לא מצאתי רשימה כזאת. יש: '+state.lists.map(x=>x.name).join(', '));}
-  if(/^(תנקי|נקי|נקה|מחקי|מחק|תמחקי|תמחק)\s+(את\s+)?(ה)?היסטוריה(\s+(של\s+)?(ה)?קניות)?[.!]*$/.test(t)){state.history=[];save();renderHist();return botSay('🗑️ ניקיתי את ההיסטוריה');}
+  if(/^(תנקי|נקי|נקה|מחקי|מחק|תמחקי|תמחק)\s+(את\s+)?(ה)?היסטוריה(\s+(של\s+)?(ה)?קניות)?[.!]*$/.test(t)){clearHist();return botSay('🗑️ ניקיתי את ההיסטוריה');}
   const markM=t.match(/^(?:סמני|סמן|תסמני|תסמן)\s+(?:את\s+)?(.+?)(?:\s+(?:כנקנה|שנקנה|כקנוי))?$/);
   if(markM){const its=parseItems(markM[1]);const l=curList();let n=0;its.forEach(i=>{const it=l.items.find(x=>x.n===i.name&&!x.done);if(it){it.done=true;it.ts=Date.now();n++;}});save();render();return botSay(n?('סימנתי כנקנה ✓✓ ('+n+')'):'לא מצאתי את זה ברשימה 🤷');}
   /* סניפים וניווט */
@@ -852,8 +852,10 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ================= סנכרון ענן — "חדר" משפחתי עם קוד ================= */
 /* customRecipes: מתכונים ששמרו פעם (לפני שהמתכונים הוסרו) — רק עוברים הלאה בסנכרון, כדי לא למחוק נתונים של משתמשים */
-const SYNC_KEYS=['lists','history','plans','planMeta','pantry','customPantry','customRecipes','stats','knowledge','me','tomb'];
+const SYNC_KEYS=['lists','history','histClear','plans','planMeta','pantry','customPantry','customRecipes','stats','knowledge','me','tomb'];
 /* האזור האישי (me) לא עובר לרשימה משותפת של מישהו אחר — רק לחדר שלי */
+/* ניקוי היסטוריה מכוון: מסמנים מתי — רק כך השרת מסכים לרוקן היסטוריה שיש בה קניות (הגנה מפני מחיקה בטעות) */
+function clearHist(){state.history=[];state.histClear=Date.now();save();renderHist();}
 function syncPayload(){const o={};SYNC_KEYS.forEach(k=>{if(k==='me'&&state.follow)return;o[k]=state[k];});return o;}
 /* יציאה מרשימה משותפת: מאפסים כל מה שהגיע ממנה (חוץ מהאזור האישי), והחדר שלי ימלא מחדש מהענן */
 function resetSynced(){const d=defState();SYNC_KEYS.forEach(k=>{if(k==='me')return;state[k]=d[k]!==undefined?d[k]:(k==='tomb'?{items:{},lists:{}}:Array.isArray(state[k])?[]:{});});state.active=state.lists[0].id;}
@@ -880,6 +882,8 @@ function applyRemote(remote,replaceLists){
   else if(remote.tomb){state.tomb=tombUnion(state.tomb,remote.tomb);state.lists=tombApply(state.lists,state.tomb);}
   if(!state.lists.length)state.lists=defState().lists;
   if(!state.lists.find(l=>l.id===state.active))state.active=state.lists[0]&&state.lists[0].id;
+  /* מישהו ניקה את ההיסטוריה במכשיר אחר — לא מחזירים לענן קניות מלפני הניקוי */
+  if(+remote.histClear>(+state.histClear||0)){state.histClear=+remote.histClear;state.history=state.history.filter(h=>h&&h.ts>state.histClear);}
   if(Array.isArray(remote.history)){const seen=new Set(state.history.map(h=>h.ts+'|'+h.listName));state.history=state.history.concat(remote.history.filter(h=>!seen.has(h.ts+'|'+h.listName))).sort((a,b)=>b.ts-a.ts).slice(0,300);}
   if(replaceLists&&Array.isArray(remote.history))state.history=remote.history;
   planMerge(remote.plans,remote.planMeta);
@@ -2137,7 +2141,7 @@ document.querySelector('#paneHist').addEventListener('click',async e=>{
   if(hb){const h=state.history[+(hb.dataset.hdup||hb.dataset.hadd)];if(!h)return;
     if(hb.dataset.hdup){dupList(h.listName,h.items);setTab('list');return;}
     const n=addMany(h.items||[]);flash(n?'➕ '+T('הוספתי '+n+' מוצרים לרשימה "'+curList().name+'"','Added '+n+' items'):T('הכל כבר ברשימה ✔','Everything is already on the list ✔'));if(n)setTab('list');return;}
-  if(e.target.dataset.clearhist){if((await uiConfirm('לנקות את כל ההיסטוריה?'))){state.history=[];save();renderHist();}}});
+  if(e.target.dataset.clearhist){if((await uiConfirm('לנקות את כל ההיסטוריה?')))clearHist();}});
 document.querySelector('#paneHome').addEventListener('click',e=>{
   if(e.target.id==='btnMissing'){state.showMissing=!state.showMissing;save(true);renderHome();return;}
   if(e.target.id==='pantryAddBtn'){const v=document.querySelector('#pantryAddInput').value;const c=document.querySelector('#pantryAddCat').value;if(!hasProfanity(v)&&addCustomPantryItem(v,c))document.querySelector('#pantryAddInput').value='';return;}
