@@ -53,7 +53,7 @@ document.addEventListener('click',e=>{
 },true);
 /* יאמי בשורה העליונה (בחירה של המשתמש): כפתור ליד הפעמון שפותח את אותה שיחה. העיגול למטה מוסתר ב-CSS (html.yt97) */
 function topBtn(){const bell=$('#btnBell'),fab=$('#botFab');if(!bell||!fab)return;let b=$('#btnYami97');
-  if(!b){bell.insertAdjacentHTML('beforebegin','<button type="button" class="hbtn" id="btnYami97" title="'+tt('שיחה עם יאמי','Chat with Yami')+'" aria-label="'+tt('פתיחת שיחה עם יאמי','Open chat with Yami')+'"></button>');b=$('#btnYami97');
+  if(!b){(($('#btnChat')&&$('#btnChat').parentNode===bell.parentNode)?$('#btnChat'):bell).insertAdjacentHTML('beforebegin','<button type="button" class="hbtn" id="btnYami97" title="'+tt('שיחה עם יאמי','Chat with Yami')+'" aria-label="'+tt('פתיחת שיחה עם יאמי','Open chat with Yami')+'"></button>');b=$('#btnYami97');
     b.onclick=()=>{const s=$('#botNudge');if(s)s.hidden=true;fab.click();};
     new MutationObserver(()=>{b.hidden=fab.hidden;}).observe(fab,{attributes:true,attributeFilter:['hidden']});}
   const g=fab.querySelector('svg');if(g&&!b.querySelector('svg')){const c=g.cloneNode(true);c.removeAttribute('style');c.setAttribute('width','26');c.setAttribute('height','26');c.setAttribute('aria-hidden','true');b.appendChild(c);}
