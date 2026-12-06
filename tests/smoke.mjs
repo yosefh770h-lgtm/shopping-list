@@ -1436,6 +1436,35 @@ await test('💬 צ׳אט מהיר: רק 60 הודעות אחרונות + "הו�
   await ctx.close();
 });
 
+await test('💬 שיחה ארוכה מאוד (1,200 הודעות): ההודעות החדשות מופיעות, ו"הודעות קודמות" מביא מהשרת עד הראשונה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const t0 = Date.parse('2026-01-01T00:00:00Z');
+  const M = Array.from({ length: 1200 }, (_, i) => ({ id: 'L' + i, user_id: 'u1', from_staff: i % 3 === 0, author_name: 'x', body: 'הודעה ' + i, created_at: new Date(t0 + i * 60000).toISOString(), read_by_staff: true, read_by_user: true, delivered_user: true, topic: '', reply_to: null, edited_at: null, react_user: '', react_staff: '', image: '' }));
+  await page.evaluate((M) => {
+    const base = __stub({ 'rpc:support_threads': [{ user_id: 'u1', name: 'משה', email: 'm@x.z', status: 'open', unread: 0, total: M.length, last_body: M[M.length - 1].body, last_at: M[M.length - 1].created_at }], 'rpc:admin_user_list': [] });
+    // שרת מדומה שמכבד lt / order / limit — כמו Supabase
+    const q = () => { const st = { lt: null, desc: false, lim: 1e9 }; const o = {
+      select() { return o; }, eq() { return o; }, in() { return o; }, update() { return o; },
+      lt(k, v) { st.lt = v; return o; }, order(k, op) { st.desc = !!(op && op.ascending === false); return o; }, limit(n) { st.lim = n; return o; },
+      then(res, rej) { let a = M.filter((m) => !st.lt || m.created_at < st.lt); a = a.slice().sort((x, y) => x.created_at.localeCompare(y.created_at)); if (st.desc) a.reverse(); return Promise.resolve({ data: a.slice(0, st.lim), error: null }).then(res, rej); } }; return o; };
+    sb = Object.assign({}, base, { from: (n) => n === 'support_messages' ? q() : base.from(n) });
+    const b = document.createElement('div'); b.id = 'tst161'; b.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;overflow:auto'; document.body.appendChild(b);
+    window.drawThreads161(b);
+  }, M);
+  await page.waitForSelector('#tst161 [data-th]');
+  await page.click('#tst161 [data-th]');
+  await page.waitForSelector('#adm161m [data-mid]');
+  assert(await page.evaluate(() => !!document.getElementById('m43-L1199')), 'ההודעה האחרונה (1199) לא מופיעה בשיחה');
+  for (let i = 0; i < 40; i++) {
+    const more = await page.$('#adm161m [data-c43="more"]'); if (!more) break;
+    await more.click(); await page.waitForTimeout(60);
+  }
+  const r = await page.evaluate(() => { const ids = [...document.querySelectorAll('#adm161m [data-mid]')].map((x) => x.dataset.mid); return { n: ids.length, uniq: new Set(ids).size, first: ids[0], last: ids[ids.length - 1], more: !!document.querySelector('#adm161m [data-c43="more"]') }; });
+  assert(r.n === 1200 && r.uniq === 1200 && r.first === 'L0' && r.last === 'L1199' && !r.more, 'אחרי "הודעות קודמות" צריכות להיות כל 1,200 ההודעות, בלי כפילויות: ' + JSON.stringify(r));
+  assert(!errors.length, 'שגיאות: ' + errors.join(' | '));
+  await ctx.close();
+});
+
 await test('💬 צ׳אט ארוך בטלפון: ההודעות נגללות בתוך החלון (בלי :has, כמו ב-WebView ישן), שליחה בלי שגיאה', async () => {
   const { ctx, page, errors } = await newPage();
   const at = (m) => new Date(Date.now() - m * 60000).toISOString();

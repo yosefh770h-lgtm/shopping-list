@@ -50,14 +50,22 @@ function tools96(o){const btn=(k,tip,svg)=>'<button type="button" data-c43="'+k+
     (o.edit?btn('edit',T('עריכת ההודעה','Edit message'),SVG43.edit):'');}
 /* שליטה בצ'אט אחד: מציג את ההודעות ב-box, את פס "תגובה ל / עריכה / תמונה" ב-bar, ומטפל בלחיצות.
    o: {staff, uid, box, bar, text (textarea), tag(m) — תגית קטנה בראש ההודעה, tail(m) — אחרי השעה, empty} */
+/* הודעות השיחה במנות: קודם 500 האחרונות, ובכפתור "הודעות קודמות" עוד 500 לפני הראשונה שנטענה — אין תקרה, שום שיחה לא "נתקעת" */
+const PAGE96=500;
+const asc96=a=>(a||[]).slice().sort((x,y)=>String(x.created_at||'').localeCompare(String(y.created_at||'')));
+async function fetch96(uid,before){let q=sb.from('support_messages').select('*').eq('user_id',uid);if(before)q=q.lt('created_at',before);
+  const {data,error}=await q.order('created_at',{ascending:false}).limit(PAGE96);return {data:asc96(data),error};}
+window.fetch96=fetch96;window.PAGE96=PAGE96;
 function chat43(o){
-  const c={staff:!!o.staff,uid:o.uid,box:o.box,msgs:[],mode:null,ref:null,image:'',show:SHOW96};
+  const c={staff:!!o.staff,uid:o.uid,box:o.box,msgs:[],mode:null,ref:null,image:'',show:SHOW96,older:false};
+  /* רענון: 500 האחרונות מהשרת + מה שכבר נטען מלפניהן (בכפתור "הודעות קודמות") נשאר */
+  c.setMsgs=arr=>{arr=arr||[];const f=arr[0];const keep=f?c.msgs.filter(m=>String(m.created_at)<String(f.created_at)):[];if(!keep.length)c.older=arr.length>=PAGE96;c.msgs=keep.concat(arr);};
   if(o.text){if(window.emo45)window.emo45(o.text);grow96(o.text);}
   c.busy=()=>!!(c.mode||c.image||(o.text&&o.text.value.trim())||(c.box&&c.box.querySelector('.r43.open')));
   c.render=keep=>{const box=o.box;if(!box)return;const by={};c.msgs.forEach(m=>by[m.id]=m);let lastDay='',prev=null;const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<40;const top=box.scrollTop;
     /* מהירות: מציירים רק את ההודעות האחרונות (עוד — בכפתור למעלה), והסרגל של כל הודעה נבנה רק כשנוגעים בה */
     const from=Math.max(0,c.msgs.length-c.show);
-    box.innerHTML=c.msgs.length?(from?'<button type="button" class="more96" data-c43="more">⬆️ '+T('הודעות קודמות','Earlier messages')+' ('+from+')</button>':'')+c.msgs.slice(from).map(m=>{const d=new Date(m.created_at);const dk=dayKey(d);const sep=dk!==lastDay?'<div class="day"><span>'+esc(fmtDate(d))+'</span></div>':'';
+    box.innerHTML=c.msgs.length?(from||c.older?'<button type="button" class="more96" data-c43="more">⬆️ '+T('הודעות קודמות','Earlier messages')+(from?' ('+from+')':'')+'</button>':'')+c.msgs.slice(from).map(m=>{const d=new Date(m.created_at);const dk=dayKey(d);const sep=dk!==lastDay?'<div class="day"><span>'+esc(fmtDate(d))+'</span></div>':'';
       const me=mine43(m,c.staff),r=by[m.reply_to];const re=[m.react_user,m.react_staff].filter(Boolean);
       /* הודעות רצופות של אותו צד (עד 5 דקות) מתקבצות: בלי שם חוזר ועם רווח קטן */
       const cont=!sep&&prev&&mine43(prev,c.staff)===me&&!!prev.from_staff===!!m.from_staff&&d-new Date(prev.created_at)<3e5;lastDay=dk;prev=m;
@@ -90,7 +98,11 @@ function chat43(o){
     else if(k==='noimg'){c.image='';c.render(true);}
     else if(k==='pick'&&m){const col=c.staff?'react_staff':'react_user';const val=m[col]===b.dataset.em?'':b.dataset.em;
       const {error}=await sb.from('support_messages').update({[col]:val}).eq('id',m.id);if(error){flash('⚠️ '+err43(error));return true;}m[col]=val;c.render(true);}
-    else if(k==='more'){const h=c.box.scrollHeight-c.box.scrollTop;c.show+=100;c.render(true);c.box.scrollTop=c.box.scrollHeight-h;}
+    else if(k==='more'){const h=c.box.scrollHeight-c.box.scrollTop;
+      if(c.msgs.length<=c.show&&c.older&&c.msgs.length){b.disabled=true;const {data,error}=await fetch96(c.uid,c.msgs[0].created_at);b.disabled=false;if(error){flash('⚠️ '+err43(error));return true;}
+        c.older=data.length>=PAGE96;c.msgs=data.concat(c.msgs);c.show=c.msgs.length-Math.max(0,data.length-100);}
+      else c.show+=100;
+      c.render(true);c.box.scrollTop=c.box.scrollHeight-h;}
     else if(k==='save'&&m){saveImg96(m.image);row.classList.remove('open');}
     else if(k==='jump'){const ix=c.msgs.findIndex(x=>x.id===b.dataset.ref);if(ix>=0&&ix<c.msgs.length-c.show){c.show=c.msgs.length-ix+20;c.render(true);}const t=document.getElementById('m43-'+b.dataset.ref);if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.classList.add('hl43');setTimeout(()=>t.classList.remove('hl43'),1500);}else flash(T('ההודעה המקורית כבר לא מופיעה כאן','The original message is no longer shown'));}
     else if(k==='zoom'){const lb=document.createElement('div');lb.className='lb43';lb.setAttribute('role','dialog');lb.setAttribute('aria-label',T('תמונה','Image'));const src=b.getAttribute('src');
@@ -173,7 +185,7 @@ openChat=async function(){
       empty:'<div class="hi96">👋 '+T('שלום! איך אפשר לעזור? בחרו נושא וכתבו לנו — נחזור אליכם בהקדם.','Hi! How can we help? Pick a topic and write to us.')+'</div>',
       tag:m=>m.topic&&!m.from_staff&&m.topic!=='broadcast'?'<span class="tg43">📌 '+esc(m.topic)+'</span>':'',
       tail:m=>m.from_staff?'':ticks96(m.read_by_staff,m.delivered_staff,chatShowRead())});
-    if(old){ch.mode=old.mode;ch.ref=old.ref;ch.show=old.show;}ch.msgs=chatMsgs;const ta=$43('#chatText');ta.value=draft;ta.dispatchEvent(new Event('input'));ch.render();};
+    if(old){ch.mode=old.mode;ch.ref=old.ref;ch.show=old.show;ch.msgs=old.msgs;ch.older=old.older;}ch.setMsgs(chatMsgs);const ta=$43('#chatText');ta.value=draft;ta.dispatchEvent(new Event('input'));ch.render();};
   const cached=chatMsgs.length&&chatMsgs[0].user_id===authUser.id;if(cached)draw();
   const [r,st,g]=await Promise.all([loadChat(),sb.from('support_status').select('*').eq('user_id',authUser.id).maybeSingle().then(x=>x,()=>({})),grant96(authUser.id)]);
   if(!b.isConnected)return;
@@ -246,9 +258,9 @@ function broadcastForm161(b){
 let ch43=null;
 async function drawThread161(b,uid,quiet){
   if(quiet&&ch43&&ch43.uid===uid&&ch43.busy())return;
-  const {data,error}=await sb.from('support_messages').select('*').eq('user_id',uid).order('created_at').limit(300);
+  const {data,error}=await fetch96(uid);
   if(error){b.innerHTML='<p class="muted-note">⚠️ '+esc(error.message)+'</p>';return;}
-  if(quiet&&ch43&&ch43.uid===uid&&$43('#adm161m')){ch43.msgs=data||[];ch43.render(true);}
+  if(quiet&&ch43&&ch43.uid===uid&&$43('#adm161m')){ch43.setMsgs(data);ch43.render(true);}
   else{
     const t=adm161.threads.find(x=>x.user_id===uid)||{};let who=t.name||t.email;
     if(!who){if(!adm161.users){const {data:us}=await sb.rpc('admin_user_list');adm161.users=us||[];}const u=adm161.users.find(x=>x.id===uid)||{};who=u.name||u.email||'?';}
@@ -257,7 +269,7 @@ async function drawThread161(b,uid,quiet){
       '<div class="box43" id="adm161m" aria-live="polite" data-noicon></div><div class="bar43" id="adm161bar"></div>'+composer96('adm161txt','adm161send',{pic:true})+'</div>';
     ch43=chat43({staff:true,uid,box:$43('#adm161m'),bar:$43('#adm161bar'),text:$43('#adm161txt'),empty:'<div class="hi96">'+T('עוד אין הודעות — כתבו ראשונים 👇','No messages yet 👇')+'</div>',
       tail:m=>(m.topic==='broadcast'?' · 📣':'')+(m.from_staff?ticks96(m.read_by_user,m.delivered_user,true):'')});
-    ch43.msgs=data||[];ch43.render();fillImg96($43('#adm161ig'),uid);b.onchange=e=>{igChange96(e);};
+    ch43.setMsgs(data);ch43.render();fillImg96($43('#adm161ig'),uid);b.onchange=e=>{igChange96(e);};
     b.onclick=async e=>{if(await ch43.click(e))return;
       if(e.target.closest('[data-back161]')){adm161.open=null;ch43=null;await drawThreads161(b);return;}
       if(e.target.closest('#adm161send')){const btn=e.target.closest('#adm161send');btn.disabled=true;const res=await ch43.submit($43('#adm161txt').value);btn.disabled=false;if(!res)return;
@@ -314,13 +326,13 @@ window.boView&&window.boView('support',async function(){const main=$43('#boMain'
       '<div class="qr96 can96" data-noicon role="group" aria-label="תשובות מוכנות">'+CANNED96.map((c,i)=>'<button type="button" data-can="'+i+'" title="'+esc(c)+'">⚡ '+esc(c.length>34?c.slice(0,32)+'…':c)+'</button>').join('')+'</div>'+
       '<div class="bar43" id="supBar43"></div>'+composer96('supReply','supSend',{pic:true,ph:'כתבו תשובה...'})+
       '<div class="ft96"><button type="button" id="supSendClose">📨 שליחה וסגירת הפנייה</button></div>';
-    const {data:ms,error:er}=await sb.from('support_messages').select('*').eq('user_id',uid).order('created_at').limit(500);
+    const {data:ms,error:er}=await fetch96(uid);
     if(seq!==sup96.seq||sup96.uid!==uid)return;
     if(er){$43('#supBox').innerHTML='<p class="muted">⚠️ '+esc(er.message)+'</p>';return;}
     bo43=chat43({staff:true,uid,box:$43('#supBox'),bar:$43('#supBar43'),text:$43('#supReply'),empty:'<div class="hi96">עוד אין הודעות</div>',
       tag:m=>m.topic&&!m.from_staff&&m.topic!=='broadcast'?'<span class="tg43">📌 '+esc(m.topic)+'</span>':'',
       tail:m=>(m.topic==='broadcast'?' · 📣':'')+(m.from_staff?ticks96(m.read_by_user,m.delivered_user,true):'')});
-    bo43.msgs=ms||[];bo43.render();fillImg96($43('#supIg96'),uid);
+    bo43.setMsgs(ms);bo43.render();fillImg96($43('#supIg96'),uid);
     $43('#supReply').onkeydown=e=>{if(e.key==='Escape'&&bo43&&bo43.escape()){e.stopPropagation();return;}enterSends96(e,$43('#supSend'));};
     if((ms||[]).some(m=>!m.from_staff&&!m.read_by_staff))sb.from('support_messages').update({read_by_staff:true}).eq('user_id',uid).eq('from_staff',false).eq('read_by_staff',false).then(()=>{t.unread=0;drawList();},()=>{});};
   drawList();await drawConv();
