@@ -3071,3 +3071,5 @@ html.yt97 #botFab{display:none!important}
 html.hv97-yami #btnYami97{display:none!important}
 /* יאמי למעלה: לא מציגים איפה שהעיגול של יאמי מוסתר ממילא (מחשב — יאמי בעמודה ליד הרשימה, עסקים, אופליין) */
 html.r2d body.r2[data-tab="list"] #btnYami97,body.bizmode #btnYami97,html.offapp #btnYami97{display:none!important}
+/* במחשב, ברשימה, יאמי פתוח בעמודה בצד: טיפים נכתבים בתוך השיחה (showNudge) — בועה צפה לעולם לא מעל העמודה */
+html.r2d body.r2[data-tab="list"] #botNudge{display:none!important}
