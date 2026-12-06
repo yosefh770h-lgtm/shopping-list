@@ -201,11 +201,24 @@ async function staffRole(jwt: string): Promise<{ role: "owner" | "admin" | ""; i
     const { data: st } = await admin.from("staff").select("role").eq("user_id", u.id).maybeSingle();
     if ((st as { role?: string } | null)?.role === "admin") role = "admin";
   }
-  if (role && (u.factors || []).some((f: { status?: string }) => f.status === "verified") && jwtPayload(jwt).aal !== "aal2") {
-    const { data: m } = await admin.from("mfa_settings").select("off").eq("id", 1).maybeSingle();
-    if ((m as { off?: boolean } | null)?.off !== true) role = "";
-  }
+  if (role && !(await mfaOk(u, jwt))) role = "";
   return { role, id: u.id, email };
+}
+// 🔐 עבר אימות דו-שלבי בחיבור הזה? קוד מהאפליקציה (aal2), או קוד אישי / קוד גיבוי (mfa_alt_sessions) — כמו public.mfa_ok() במסד
+async function mfaOk(u: { id: string; factors?: { status?: string }[] }, jwt: string) {
+  const p = jwtPayload(jwt) as { aal?: string; session_id?: string };
+  if (p.aal === "aal2") return true;
+  const [s, a, b] = await Promise.all([
+    p.session_id ? admin.from("mfa_alt_sessions").select("session_id").eq("session_id", p.session_id).eq("user_id", u.id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from("mfa_alt").select("pin_hash").eq("user_id", u.id).maybeSingle(),
+    admin.from("mfa_backup").select("user_id").eq("user_id", u.id).is("used_at", null).limit(1),
+  ]);
+  if (s.data) return true;
+  const hasTotp = (u.factors || []).some((f) => f.status === "verified");
+  const hasAlt = !!(a.data as { pin_hash?: string | null } | null)?.pin_hash || ((b.data as unknown[] | null) || []).length > 0;
+  if (!hasTotp && !hasAlt) return true;
+  const { data: m } = await admin.from("mfa_settings").select("off").eq("id", 1).maybeSingle();
+  return (m as { off?: boolean } | null)?.off === true;
 }
 // חיבור (session) למשתמש בלי קוד: קישור כניסה חד-פעמי שנוצר ונפדה כאן בשרת — שום מייל לא נשלח
 async function sessionFor(email: string, ip: string) {

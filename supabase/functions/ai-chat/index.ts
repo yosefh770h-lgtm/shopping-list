@@ -20,9 +20,21 @@ const json = (body: unknown, status = 200) =>
 const isOwnerUser = (u: any) => !!u && !!u.email_confirmed_at && (u.app_metadata?.yam_owner === true || u.app_metadata?.yam_owner === "true");
 // 🔐 אימות דו-שלבי: מי שהפעיל קוד מאפליקציית Authenticator נחשב מנהל רק בכניסה שבה הקליד את הקוד (aal2) — כמו public.mfa_ok() במסד
 // deno-lint-ignore no-explicit-any
-async function mfaOk(admin: any, user: { factors?: { status?: string }[] } | null | undefined, token: string) {
-  if (!(user?.factors || []).some((f) => f.status === "verified")) return true;
-  try { if (JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal === "aal2") return true; } catch { /* */ }
+async function mfaOk(admin: any, user: { id?: string; factors?: { status?: string }[] } | null | undefined, token: string) {
+  let jwt: { aal?: string; session_id?: string } = {};
+  try { jwt = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); } catch { /* */ }
+  if (jwt.aal === "aal2") return true;
+  // 🔑 קוד אישי / קוד גיבוי (PR 119): החיבור שאומת נרשם ב-mfa_alt_sessions — כמו public.mfa_ok() במסד
+  const uid = user?.id || "";
+  const [s, a, b] = await Promise.all([
+    jwt.session_id ? admin.from("mfa_alt_sessions").select("session_id").eq("session_id", jwt.session_id).eq("user_id", uid).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from("mfa_alt").select("pin_hash").eq("user_id", uid).maybeSingle(),
+    admin.from("mfa_backup").select("user_id").eq("user_id", uid).is("used_at", null).limit(1),
+  ]);
+  if (s.data) return true;
+  const hasTotp = (user?.factors || []).some((f) => f.status === "verified");
+  const hasAlt = !!(a.data as { pin_hash?: string | null } | null)?.pin_hash || ((b.data as unknown[] | null) || []).length > 0;
+  if (!hasTotp && !hasAlt) return true;
   // הבעלים כיבה את האימות הדו-שלבי לכל האתר (בבק אופיס)
   const { data } = await admin.from("mfa_settings").select("off").eq("id", 1).maybeSingle();
   return data?.off === true;
