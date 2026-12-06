@@ -59,6 +59,11 @@ function topBtn(){const bell=$('#btnBell'),fab=$('#botFab');if(!bell||!fab)retur
   const g=fab.querySelector('svg');if(g&&!b.querySelector('svg')){const c=g.cloneNode(true);c.removeAttribute('style');c.setAttribute('width','26');c.setAttribute('height','26');c.setAttribute('aria-hidden','true');b.appendChild(c);}
   if(!b.firstChild)b.textContent='👩‍🍳';b.hidden=fab.hidden;}
 setTimeout(topBtn,0);setTimeout(topBtn,1500);
+/* 🖥️ במחשב: העמודות בצדדים (הרשימות שלי, יאמי) מתחילות מתחת לפסים שמעל התוכן (מצב ניסיון, הודעה מהצוות, אין אינטרנט) ולא עולות עליהם */
+function bars(){if(!document.documentElement.classList.contains('r2d'))return;let h=0;
+  document.querySelectorAll('.app>.guest26,.app>#announce,.app>#offBar').forEach(e=>{if(e.getClientRects().length&&getComputedStyle(e).position==='static')h+=e.offsetHeight;});
+  const v=h+'px';if(document.documentElement.style.getPropertyValue('--bars97')!==v)document.documentElement.style.setProperty('--bars97',v);}
+bars();setInterval(bars,1000);addEventListener('resize',bars);
 /* שורה בראש ההגדרות */
 const m=$('#hMenu');
 function addRow(){if(!m||$('[data-v97open]'))return;const s1=$('#r2s1');if(!s1)return;
