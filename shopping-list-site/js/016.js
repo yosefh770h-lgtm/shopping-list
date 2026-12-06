@@ -441,12 +441,40 @@ VIEWS.updates=async function(){
 };
 
 /* 🔐 אימות דו-שלבי לחשבון הזה: קוד מתחלף מאפליקציית Authenticator. אחרי ההפעלה, בלי הקוד אין הרשאות ניהול (נבדק גם במסד) */
+/* 🔑 קוד אישי וקודי גיבוי — אפשרות נוספת (או במקום) לקוד מהאפליקציה. במסד: mfa_alt_* */
+async function mfaAltCard(){const box=$('#mfaAlt');if(!box)return;
+  const {data:a,error}=await sb.rpc('mfa_alt_status');if(error||!a||!a.allowed){box.innerHTML=error?'<div class="card">⚠️ צריך להריץ את קוד ה-SQL המעודכן</div>':'';return;}
+  box.innerHTML='<div class="card"><h2>🔑 קוד אישי וקודי גיבוי</h2>'+
+    '<p>אפשר להיכנס גם בלי הטלפון של האפליקציה: עם <b>קוד אישי</b> שאתה בוחר, או עם <b>קוד גיבוי</b> חד-פעמי. כל כניסה כזאת שולחת לך התראה, ואחרי 5 טעויות זה ננעל לשעה.</p>'+
+    '<p class="muted" style="font-size:13px">⚠️ קוד שאתה בוחר הוא כמו סיסמה שנייה: לא להשתמש באותה סיסמה של האתר או של מקום אחר, ולא להקליד אותו במחשב שאינו שלך.</p>'+
+    '<h3 style="margin:14px 0 6px">קוד אישי '+(a.pin?'<span class="muted" style="font-weight:400;font-size:13px">✔️ פעיל'+(a.pin_at?' · נקבע '+esc(new Date(a.pin_at).toLocaleDateString('he-IL')):'')+'</span>':'<span class="muted" style="font-weight:400;font-size:13px">לא נקבע</span>')+'</h3>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><input id="mfaPin1" type="password" autocomplete="new-password" dir="ltr" placeholder="קוד חדש (6 תווים לפחות)" aria-label="קוד חדש" style="max-width:220px">'+
+    '<input id="mfaPin2" type="password" autocomplete="new-password" dir="ltr" placeholder="שוב, לאימות" aria-label="שוב את הקוד" style="max-width:220px">'+
+    '<button class="btn" data-mfapin>'+(a.pin?'שינוי הקוד':'קביעת קוד')+'</button>'+(a.pin?'<button class="btn sec" data-mfapindel>מחיקת הקוד</button>':'')+'</div>'+
+    '<h3 style="margin:16px 0 6px">קודי גיבוי <span class="muted" style="font-weight:400;font-size:13px">'+(a.backups_left?'נשארו '+a.backups_left+' מתוך 10':'אין')+'</span></h3>'+
+    '<p class="muted" style="font-size:13px">10 קודים, כל אחד עובד פעם אחת. מדפיסים או רושמים ושומרים במקום בטוח (לא בטלפון). יצירה מחדש מבטלת את הקודים הקודמים.</p>'+
+    '<button class="btn sec" data-mfabk>'+(a.backups_left?'🔄 ליצור 10 קודים חדשים':'ליצור 10 קודי גיבוי')+'</button><div id="mfaBkOut"></div></div>';
+  box.onclick=async e=>{
+    if(e.target.closest('[data-mfapin]')){const p1=$('#mfaPin1').value,p2=$('#mfaPin2').value;
+      if(p1.length<6){flash('⚠️ לפחות 6 תווים');return;}if(p1!==p2){flash('⚠️ שני הקודים לא זהים');return;}
+      const {error:er}=await sb.rpc('mfa_alt_set_pin',{p_pin:p1});if(er){flash(er.message==='forbidden'?'⚠️ קודם צריך להיכנס עם הקוד מהאפליקציה':'⚠️ '+er.message);return;}
+      flash('✔️ הקוד האישי נשמר');mfaAltCard();return;}
+    if(e.target.closest('[data-mfapindel]')){if(!(await uiConfirm('למחוק את הקוד האישי?')))return;
+      const {error:er}=await sb.rpc('mfa_alt_set_pin',{p_pin:''});if(er){flash('⚠️ '+er.message);return;}flash('נמחק');mfaAltCard();return;}
+    if(e.target.closest('[data-mfabk]')){if(a.backups_left&&!(await uiConfirm('ליצור קודים חדשים? הקודים הקודמים יפסיקו לעבוד.')))return;
+      const {data:codes,error:er}=await sb.rpc('mfa_alt_backup_new');if(er){flash(er.message==='forbidden'?'⚠️ קודם צריך להיכנס עם הקוד מהאפליקציה':'⚠️ '+er.message);return;}
+      await mfaAltCard();const out=$('#mfaBkOut');if(!out)return;const txt=(codes||[]).join('\n');
+      out.innerHTML='<div style="margin-top:10px;padding:12px;border:2px dashed var(--pink,#ec8aa8);border-radius:10px"><p style="margin:0 0 6px"><b>הקודים שלך — מופיעים רק עכשיו, פעם אחת:</b></p>'+
+        '<pre dir="ltr" style="font-size:17px;line-height:1.7;columns:2;margin:0">'+esc(txt)+'</pre><div class="row2 wrap15" style="margin-top:8px"><button class="btn sec" data-mfacopy>📋 העתקה</button><button class="btn sec" data-mfaprint>🖨️ הדפסה</button></div></div>';
+      out.onclick=ev=>{if(ev.target.closest('[data-mfacopy]'))navigator.clipboard.writeText(txt).then(()=>flash('הועתק'),()=>flash('⚠️ לא הצלחנו להעתיק — לסמן ולהעתיק ידנית'));
+        if(ev.target.closest('[data-mfaprint]')){const w=window.open('','_blank');if(!w)return;w.document.write('<pre style="font-size:20px;line-height:1.8">ים שופינג — קודי גיבוי\n\n'+esc(txt)+'</pre>');w.document.close();w.print();}};}
+  };}
 VIEWS.mfa=async function(){
   const {data:f,error}=await sb.auth.mfa.listFactors();if(error){$('#boMain').innerHTML='<div class="card">⚠️ '+esc(error.message)+'</div>';return;}
   const on=((f&&f.totp)||[]).find(x=>x.status==='verified');
   $('#boMain').innerHTML='<div class="card"><h2>🔐 אימות דו-שלבי</h2>'+(on
     ?'<p>✔️ <b>פעיל בחשבון הזה.</b> בכל כניסה חדשה תתבקש להקליד את הקוד מהאפליקציה. בלי הקוד האתר עובד, אבל בלי הרשאות ניהול.</p><p class="muted">מחליפים טלפון? קודם לבטל כאן ולהפעיל מחדש עם הטלפון החדש, ורק אחר כך למחוק את האפליקציה מהטלפון הישן.</p><button class="btn sec" data-mfaoff>ביטול האימות הדו-שלבי</button>'
-    :'<p>כך גם מי שגילה את הסיסמה שלך לא יוכל להיכנס לבק אופיס. צריך אפליקציה בחינם: בטלפון <b>Google Authenticator</b>, ובמחשב התוסף <b>Authenticator</b> לכרום (authenticator.cc). במחשב מקלידים את המפתח שבשלב 2 במקום לסרוק.</p><button class="btn" data-mfaon>הפעלה</button><div id="mfaEnroll"></div>')+'</div><div id="mfaTeam"></div>';
+    :'<p>כך גם מי שגילה את הסיסמה שלך לא יוכל להיכנס לבק אופיס. צריך אפליקציה בחינם: בטלפון <b>Google Authenticator</b>, ובמחשב התוסף <b>Authenticator</b> לכרום (authenticator.cc). במחשב מקלידים את המפתח שבשלב 2 במקום לסרוק.</p><button class="btn" data-mfaon>הפעלה</button><div id="mfaEnroll"></div>')+'</div><div id="mfaAlt"></div><div id="mfaTeam"></div>';mfaAltCard();
   if(isOwner()){const [{data:st},{data:off}]=await Promise.all([sb.rpc('mfa_staff_status'),sb.rpc('mfa_global_off')]);
     $('#mfaTeam').innerHTML='<div class="card"><h2>🎚️ מתג לכל האתר</h2><p>'+(off?'⚠️ <b>האימות הדו-שלבי כבוי כרגע לכל האתר.</b> סיסמה לבד מספיקה לכל הצוות, גם למי שהפעיל קוד.':'✔️ <b>האימות הדו-שלבי פועל</b> לכל מי שהפעיל אותו.')+'</p><p class="muted">מטעמי אבטחה אי אפשר לכבות את האימות הדו-שלבי לכל הצוות בבת אחת. מי שאיבד טלפון — "איפוס" למטה, רק לו.</p>'+(off?'<button class="btn" data-mfaglobal="on">הדלקה מחדש לכל האתר</button>':'')+'</div>'+
       '<div class="card"><h2>👮 אימות דו-שלבי בצוות</h2><p class="muted">איש צוות החליף או איבד טלפון? לוחצים "איפוס", והוא נכנס עם הסיסמה בלבד ומפעיל מחדש מהטלפון החדש.</p><div class="tw"><table><thead><tr><th>מי</th><th>מייל</th><th>מצב</th><th></th></tr></thead><tbody>'+
