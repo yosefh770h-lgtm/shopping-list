@@ -3062,3 +3062,10 @@ body.r2 #login.lc97 #lBack97{display:none!important}
 #botMsgs .bub:focus-visible{outline:2px solid var(--hdr);outline-offset:2px}
 #botMsgs .tool43{color:var(--text)}#botMsgs .tool43 svg{stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #botBar96{padding:6px 12px 0}#botBar96 .it43{margin:0;color:var(--text)}
+
+/* 🧩 יאמי בשורה העליונה (בחירה ב"מה יופיע אצלי") */
+#btnYami97{display:none}
+html.yt97 #btnYami97:not([hidden]){display:inline-flex;align-items:center;justify-content:center}
+html.yt97 #botFab{display:none!important}
+.botnudge.atfab.below97::after{bottom:auto;top:-8px;transform:rotate(225deg)}
+html.hv97-yami #btnYami97{display:none!important}
