@@ -11,7 +11,7 @@ import { SCRIPT_CSP, watchCsp } from './site-csp.mjs';
 import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../shopping-list-site');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.xml': 'application/xml', '.txt': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.xml': 'application/xml', '.txt': 'text/plain' };
 const server = http.createServer((req, res) => {
   const p = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html');
   if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; }
@@ -3655,6 +3655,25 @@ await test('🔑 אימות דו-שלבי עם קוד אישי / קוד גיבו
   }
   assert(!errors.length, errors.join(' | '));
   await page.context().close();
+});
+
+await test('🪄 אשף הגדרה בפתיחה הראשונה: פשוט/מלא, כהה, יאמי למעלה, ובסוף סיור', async () => {
+  const { ctx, page, errors } = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S901B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.3' });
+  await page.evaluate(() => { document.querySelectorAll('.qp15.open').forEach((e) => e.remove()); openSetup98(); });
+  assert(await page.locator('#setup98 img[src*="setup98/simple"]').count(), 'אין צילום מסך');
+  await page.click('#setup98 [data-s98=full]');
+  assert(JSON.parse(await page.evaluate(() => localStorage.getItem('yam_view97'))).m === 'full', 'מלא לא נשמר');
+  await page.click('#setup98 [data-n98]'); await page.click('#setup98 [data-s98=dark]');
+  assert(await page.evaluate(() => document.body.classList.contains('dark')), 'מצב כהה לא הופעל');
+  await page.click('#setup98 [data-n98]'); await page.click('#setup98 [data-s98=top]');
+  assert(await page.locator('#btnYami97').isVisible(), 'יאמי לא עבר לשורה העליונה');
+  await page.click('#setup98 [data-n98]'); await page.click('#setup98 [data-s98=small]');
+  assert(await page.evaluate(() => document.documentElement.classList.contains('sz66-s')), 'גודל לא הוחל');
+  await page.click('#setup98 [data-n98]'); await page.click('#setup98 [data-tour98]');
+  assert(await page.locator('#tour165').isVisible(), 'הסיור לא נפתח בסוף');
+  for (const f of ['simple', 'full', 'dark', 'yamibot', 'yamitop']) assert(fs.existsSync(path.join(ROOT, 'screenshots/setup98', f + '.webp')), 'חסר צילום ' + f);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
 });
 
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });

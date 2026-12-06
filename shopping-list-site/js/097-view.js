@@ -39,6 +39,7 @@ function body(){const v=V.get(),h=V.hidden(v);
     ITEMS.map(g=>'<div class="r2st"><h4>'+g[1]+'</h4>'+g[2].map(it=>'<button type="button" class="r2row" role="switch" data-v97k="'+it[0]+'" aria-checked="'+(h.indexOf(it[0])<0)+'"><span>'+it[1]+'</span><span class="r2sw2" aria-hidden="true"></span></button>').join('')+'</div>').join('')+
     '<div class="r2st"><h4>'+tt('מקום של יאמי','Where Yami sits')+'</h4><button type="button" class="r2row" role="switch" data-v97top="1" aria-checked="'+!!v.top+'"><span>'+tt('יאמי בשורה העליונה, ליד הפעמון','Yami in the top bar, next to the bell')+'</span><span class="r2sw2" aria-hidden="true"></span></button>'+
     '<p class="r2hint">'+tt('כבוי: יאמי בעיגול למטה בצד, כמו היום.','Off: Yami stays as the round button at the bottom.')+'</p></div>'+
+    '<button type="button" class="linkbtn v97wiz" data-v97wiz="1">🪄 '+tt('לעבור שוב על אשף ההגדרה','Run the setup wizard again')+'</button>'+
     '<p class="v97a11y">'+tt('כפתור הנגישות מוצג תמיד.','The accessibility button always shows.')+'</p>';}
 function openView(){if(typeof openSheet!=='function')return;openSheet(tt('מה יופיע אצלי','What I see'),body());}
 window.openView97=openView;
@@ -50,8 +51,10 @@ document.addEventListener('click',e=>{
   const kb=e.target.closest('[data-v97k]');
   if(kb){const v=V.get(),k=kb.dataset.v97k,h=V.hidden(v),i=h.indexOf(k);if(i>=0)h.splice(i,1);else h.push(k);V.set({m:'custom',h:h,top:v.top||0});redraw();return;}
   if(e.target.closest('[data-v97open]')){e.stopPropagation();openView();}
+  if(e.target.closest('[data-v97wiz]')&&typeof openSetup98==='function'){e.stopPropagation();if(typeof closeSheet==='function')closeSheet();openSetup98();}
 },true);
 /* יאמי בשורה העליונה (בחירה של המשתמש): כפתור ליד הפעמון שפותח את אותה שיחה. העיגול למטה מוסתר ב-CSS (html.yt97) */
+window.yamiTop97=function(on){const v=V.get();v.top=on?1:0;V.set(v);topBtn();redraw();};
 function topBtn(){const bell=$('#btnBell'),fab=$('#botFab');if(!bell||!fab)return;let b=$('#btnYami97');
   if(!b){(($('#btnChat')&&$('#btnChat').parentNode===bell.parentNode)?$('#btnChat'):bell).insertAdjacentHTML('beforebegin','<button type="button" class="hbtn" id="btnYami97" title="'+tt('שיחה עם יאמי','Chat with Yami')+'" aria-label="'+tt('פתיחת שיחה עם יאמי','Open chat with Yami')+'"></button>');b=$('#btnYami97');
     b.onclick=()=>{const s=$('#botNudge');if(s)s.hidden=true;fab.click();};

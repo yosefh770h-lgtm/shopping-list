@@ -35,7 +35,9 @@ function tryTour165(){try{if(localStorage.getItem('yam_tour165'))return;
   if(!state.user||onLogin||!authUser){if(++tourTries165<60)setTimeout(tryTour165,4000);return;}
   const fresh=!(state.history||[]).length&&(state.lists||[]).reduce((a,l)=>a+(l.items||[]).length,0)<=3;
   if(!fresh){localStorage.setItem('yam_tour165','1');return;}
-  if(document.querySelector('.qp15.open,#v8Sheet.open,#updPop:not([hidden])')){if(++tourTries165<60)setTimeout(tryTour165,4000);return;}openTour165();}catch(e){}}
+  if(document.querySelector('.qp15.open,#v8Sheet.open,#updPop:not([hidden])')){if(++tourTries165<60)setTimeout(tryTour165,4000);return;}
+  /* 🪄 קודם אשף ההגדרה (js/098-setup.js), ובסופו הצעה לסיור */
+  if(typeof openSetup98==='function')openSetup98();else openTour165();}catch(e){}}
 setTimeout(tryTour165,2500);
 
 /* ---------- 📋 רשימות מוכנות לשבת ולחגים (המנהל עורך בבק אופיס) ---------- */
