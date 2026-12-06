@@ -10172,3 +10172,116 @@ end $$;
 revoke all on function public.security_escalate() from public, anon, authenticated;
 drop trigger if exists security_escalate on public.security_events;
 create trigger security_escalate after insert on public.security_events for each row execute function public.security_escalate();
+
+-- ================= 🗓️ גיבוי לילי של הרשימות וההיסטוריה + הגנה על היסטוריית הקניות (דצמבר 2026) =================
+-- 1) הגנה: היסטוריה שיש בה קניות לא מתרוקנת בשמירה רגילה (למשל מכשיר שהתחבר עם מצב ריק).
+--    מותר לרוקן רק בניקוי מכוון: האתר שולח histClear = הזמן שבו לחצו "לנקות" (עד 10 דקות אחורה).
+create or replace function public.rooms_data_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare clr bigint := 0; nowms bigint := (extract(epoch from now()) * 1000)::bigint;
+begin
+  if tg_op = 'UPDATE' and new.data is not distinct from old.data then return new; end if;
+  new.data := public.room_clean(coalesce(new.data, '{}'::jsonb), 86400000);
+  if tg_op = 'UPDATE' and jsonb_typeof(old.data->'tomb') = 'object' then
+    new.data := new.data || jsonb_build_object('tomb', public.room_tomb_union(old.data->'tomb', new.data->'tomb'));
+  end if;
+  if tg_op = 'UPDATE' and jsonb_typeof(old.data->'history') = 'array' and jsonb_array_length(old.data->'history') > 0
+     and (jsonb_typeof(new.data->'history') is distinct from 'array' or jsonb_array_length(new.data->'history') = 0) then
+    if coalesce(new.data->>'histClear', '') ~ '^[0-9]{1,16}$' then clr := (new.data->>'histClear')::bigint; end if;
+    if clr < nowms - 600000 or clr > nowms + 600000 then
+      new.data := new.data || jsonb_build_object('history', old.data->'history');
+    end if;
+  end if;
+  return new;
+end $$;
+revoke execute on function public.rooms_data_guard() from public, anon, authenticated;
+
+-- 2) גיבוי לילי: כל רשימה שהשתנתה (או שעוד אין לה גיבוי) נשמרת פעם בלילה, ונשמרת 14 יום.
+--    הגיבוי האחרון של כל רשימה נשאר גם אחרי 14 יום (כדי שתמיד יהיה ממה לשחזר); חשבון שנמחק — הגיבויים שלו נמחקים איתו.
+create table if not exists public.room_snapshots (
+  code text not null,
+  owner uuid references auth.users(id) on delete cascade,
+  day date not null,
+  data jsonb not null,
+  hist_n int not null default 0,
+  lists_n int not null default 0,
+  at timestamptz not null default now(),
+  primary key (code, day)
+);
+create index if not exists room_snapshots_owner on public.room_snapshots (owner, day desc);
+alter table public.room_snapshots enable row level security;
+revoke all on public.room_snapshots from anon, authenticated;
+
+create or replace function public.room_snapshot_nightly() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int; today date := (now() at time zone 'Asia/Jerusalem')::date;
+begin
+  insert into public.room_snapshots (code, owner, day, data, hist_n, lists_n)
+  select r.code, r.owner, today, r.data,
+         case when jsonb_typeof(r.data->'history') = 'array' then jsonb_array_length(r.data->'history') else 0 end,
+         case when jsonb_typeof(r.data->'lists') = 'array' then jsonb_array_length(r.data->'lists') else 0 end
+    from public.rooms r
+   where r.data is not null
+     and (r.updated_at > now() - interval '2 days' or not exists (select 1 from public.room_snapshots s where s.code = r.code))
+  on conflict (code, day) do update set data = excluded.data, hist_n = excluded.hist_n, lists_n = excluded.lists_n, owner = excluded.owner, at = now();
+  get diagnostics n = row_count;
+  delete from public.room_snapshots s
+   where s.day < today - 14
+     and (exists (select 1 from public.room_snapshots t where t.code = s.code and t.day > s.day)
+          or not exists (select 1 from public.rooms r where r.code = s.code));
+  return n;
+end $$;
+revoke all on function public.room_snapshot_nightly() from public, anon, authenticated;
+do $$ begin
+  if to_regnamespace('cron') is not null then
+    execute $c$select cron.schedule('yam-room-snapshots', '30 1 * * *', 'select public.room_snapshot_nightly()')$c$;
+  end if;
+exception when others then raise notice 'cron schedule: %', sqlerrm; end $$;
+select public.room_snapshot_nightly();
+
+-- 3) בבק אופיס (רק הבעלים): הגיבויים של משתמש לפי המייל שלו — הרשימה שלו והרשימות המשותפות שהוא חבר בהן
+create or replace function public.room_snapshots_for(p_email text)
+returns table(code text, day date, hist_n int, lists_n int, mine boolean, cur_hist int)
+language plpgsql stable security definer set search_path = public, auth as $$
+declare uid uuid;
+begin
+  if not public.is_owner() then raise exception 'forbidden' using errcode = '42501'; end if;
+  select u.id into uid from auth.users u where lower(u.email) = lower(trim(coalesce(p_email, '')));
+  if uid is null then return; end if;
+  return query
+  select s.code, s.day, s.hist_n, s.lists_n, s.owner = uid,
+         (select case when jsonb_typeof(r.data->'history') = 'array' then jsonb_array_length(r.data->'history') else 0 end from public.rooms r where r.code = s.code)
+    from public.room_snapshots s
+   where s.owner = uid or s.code in (select m.room_code from public.room_members m where m.user_id = uid)
+   order by s.code, s.day desc;
+end $$;
+revoke all on function public.room_snapshots_for(text) from public, anon;
+grant execute on function public.room_snapshots_for(text) to authenticated;
+
+-- שחזור בלי למחוק כלום: מוסיף להיסטוריה הנוכחית את הקניות שהיו בגיבוי ואינן עכשיו. מה שנוסף אחרי הגיבוי נשאר.
+-- הרשימות עצמן לא משתנות. המכשירים המחוברים מקבלים את העדכון לבד.
+create or replace function public.room_snapshot_restore(p_code text, p_day date) returns int
+language plpgsql security definer set search_path = public as $$
+declare s public.room_snapshots; d jsonb; h jsonb; added int;
+begin
+  if not public.is_owner() then raise exception 'forbidden' using errcode = '42501'; end if;
+  select * into s from public.room_snapshots where code = p_code and day = p_day;
+  if not found then raise exception 'no_snapshot'; end if;
+  select data into d from public.rooms where code = p_code for update;
+  if not found then raise exception 'no_room'; end if;
+  d := coalesce(d, '{}'::jsonb);
+  h := case when jsonb_typeof(d->'history') = 'array' then d->'history' else '[]'::jsonb end;
+  select coalesce(jsonb_agg(x order by case when x->>'ts' ~ '^[0-9]{1,16}$' then (x->>'ts')::bigint else 0 end desc), '[]'::jsonb),
+         count(*) filter (where src = 'b')
+    into h, added
+    from (select x, 'a' src from jsonb_array_elements(h) x
+          union all
+          select x, 'b' from jsonb_array_elements(case when jsonb_typeof(s.data->'history') = 'array' then s.data->'history' else '[]'::jsonb end) x
+           where not exists (select 1 from jsonb_array_elements(h) y where y->'ts' = x->'ts' and y->'listName' is not distinct from x->'listName')) t;
+  if added > 0 then
+    update public.rooms set data = d || jsonb_build_object('history', h), updated_by = 'restore', updated_at = now() where code = p_code;
+  end if;
+  return added;
+end $$;
+revoke all on function public.room_snapshot_restore(text, date) from public, anon;
+grant execute on function public.room_snapshot_restore(text, date) to authenticated;

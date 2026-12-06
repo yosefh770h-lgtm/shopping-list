@@ -542,6 +542,22 @@ VIEWS.backup=async function(){
   $('#boMain').innerHTML='<div class="card"><h2>💾 גיבוי מלא של האתר</h2><p class="muted">מוריד קובץ אחד עם כל הנתונים: הגדרות, מתכונים, ידע הבוט, רשתות וסניפים, מחירים, פרסומות, עדכונים, הערות, משתמשים, צוות ובעלי סופרים'+(own?', והרשימות של המשפחות':'')+'. מומלץ להוריד פעם בשבוע ולשמור במקום בטוח.</p><button class="btn" id="bkExport">⬇️ הורדת גיבוי מלא</button><div class="muted" id="bkStatus" style="margin-top:6px"></div></div>'+
     (own?'<div class="card"><h2>♻️ שחזור מגיבוי</h2><p class="muted">מחזיר נתונים מקובץ גיבוי. שורות קיימות מתעדכנות לגרסה שבקובץ, ושורות שנמחקו חוזרות. משתמשים ומייל לא משוחזרים (הם של מערכת ההתחברות).</p><input type="file" id="bkFile" accept=".json"><div class="muted" id="rsStatus" style="margin-top:6px"></div></div>':'')+
     '<div class="card"><h2>🕘 היסטוריית שינויים</h2><p class="muted">כל שינוי באתר נשמר כאן — מי שינה, מתי ומה. אפשר לשחזר גרסה קודמת בלחיצה.</p><div class="row" style="margin-bottom:8px"><select id="auTable"><option value="">כל הטבלאות</option>'+[['prices','מחירים'],['store_posts','מבצעי חנויות'],['chains','רשתות'],['branches','סניפים'],['ads','פרסומות'],['site_updates','עדכונים'],['site_config','הגדרות'],['bot_knowledge','ידע הבוט'],['staff','צוות'],['store_managers','בעלי סופרים'],['feedback','הערות']].map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><button class="btn sec" id="auLoad">רענון</button></div><div id="auList"></div></div>';
+  /* 🗓️ גיבוי לילי של הרשימות וההיסטוריה (14 יום) — שחזור מוסיף קניות שחסרות, בלי למחוק כלום */
+  if(own){const c=document.createElement('div');c.className='card';
+    c.innerHTML='<h2>🗓️ שחזור היסטוריית קניות של משתמש</h2><p class="muted">כל לילה נשמר גיבוי של הרשימות וההיסטוריה של כל משתמש (14 יום אחורה). "שחזור" מחזיר להיסטוריה קניות שהיו בגיבוי ונעלמו, ולא מוחק כלום ממה שיש עכשיו.</p>'+
+      '<div class="row"><input id="rsnEmail" type="email" dir="ltr" placeholder="המייל של המשתמש" style="flex:1;min-width:0"><button class="btn" id="rsnFind">הצגת הגיבויים</button></div><div id="rsnList" style="margin-top:8px"></div>';
+    $('#boMain').appendChild(c);
+    const day=d=>new Date(d+'T12:00:00').toLocaleDateString('he-IL');
+    const find=async()=>{const em=($('#rsnEmail').value||'').trim();if(!em)return;const box=$('#rsnList');box.textContent='טוען...';
+      const {data,error}=await sb.rpc('room_snapshots_for',{p_email:em});
+      if(error){box.textContent='⚠️ '+(/room_snapshots_for/.test(error.message)?'צריך להריץ את קוד ה-SQL המעודכן ב-Supabase':error.message);return;}
+      if(!data||!data.length){box.textContent='אין גיבויים למשתמש הזה (או שהמייל לא נמצא).';return;}
+      box.innerHTML='<div class="tw"><table><thead><tr><th>רשימה</th><th>תאריך הגיבוי</th><th>קניות בגיבוי</th><th>קניות עכשיו</th><th></th></tr></thead><tbody>'+data.map(r=>'<tr><td>'+(r.mine?'הרשימה שלו':'רשימה משותפת')+' <span class="muted" dir="ltr">'+esc(r.code.slice(0,3))+'…</span></td><td>'+day(r.day)+'</td><td>'+r.hist_n+'</td><td>'+(r.cur_hist==null?'—':r.cur_hist)+'</td><td>'+(r.hist_n>0?'<button class="btn sm" data-rsncode="'+esc(r.code)+'" data-rsnday="'+esc(r.day)+'">♻️ שחזור</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';};
+    $('#rsnFind').onclick=find;$('#rsnEmail').onkeydown=e=>{if(e.key==='Enter')find();};
+    $('#rsnList').onclick=async e=>{const b=e.target.closest('[data-rsncode]');if(!b)return;e.stopPropagation();
+      if(!(await uiConfirm('להחזיר להיסטוריה את הקניות מהגיבוי של '+day(b.dataset.rsnday)+'? שום דבר לא יימחק.')))return;
+      b.disabled=true;const {data:n,error}=await sb.rpc('room_snapshot_restore',{p_code:b.dataset.rsncode,p_day:b.dataset.rsnday});
+      if(error){b.disabled=false;flash('⚠️ '+error.message);return;}flash(n?'✔️ הוחזרו '+n+' קניות להיסטוריה':'כל הקניות מהגיבוי כבר נמצאות בהיסטוריה');find();};}
   const TABLES=['site_config','bot_knowledge','chains','branches','prices','ads','site_updates','feedback','store_posts'];
   const fetchAll=async(t)=>{let out=[],from=0;for(;;){const {data,error}=await sb.from(t).select('*').range(from,from+999);if(error)throw error;out=out.concat(data||[]);if(!data||data.length<1000)break;from+=1000;}return out;};
   $('#bkExport').onclick=async()=>{
