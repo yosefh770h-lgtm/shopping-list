@@ -1535,7 +1535,7 @@ body.ixbusy,body.ixbusy *{cursor:grabbing!important;user-select:none!important}
 #swCard .swchip{display:inline-block;border-radius:999px;padding:1px 8px;margin:1px 2px;font-size:12px;background:var(--line,#eee);white-space:nowrap}
 #swCard .swchip.hot{background:#fde2e1;color:#8a1c14}
 #swCard .swbl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-#swCard .swbl span{border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;display:inline-flex;gap:6px;align-items:center}
+#swCard .swbl span{border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;display:inline-flex;gap:6px;align-items:center;max-width:100%;min-width:0;overflow-wrap:anywhere}
 #swCard .swbl button{border:0;background:none;cursor:pointer;font-size:14px;padding:0 4px;color:var(--text)}
 #swCard td .btn{padding:4px 10px;font-size:13px;white-space:nowrap}
 @media (max-width:640px){
@@ -1543,10 +1543,19 @@ body.ixbusy,body.ixbusy *{cursor:grabbing!important;user-select:none!important}
   #swCard table,#swCard tbody,#swCard tr,#swCard td{display:block;width:auto}
   #swCard thead{display:none}
   #swCard tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
-  #swCard td{border:0;padding:2px 0}
+  #swCard td{border:0;padding:2px 0;overflow-wrap:anywhere}
   #swCard td[data-l]:not([data-l=""])::before{content:attr(data-l) ": ";color:var(--muted);font-size:12px}
 }
 #swCard .swrow td{vertical-align:top}
+#scLog td{overflow-wrap:anywhere}
+@media (max-width:640px){
+  #scLog .tw{overflow:visible}
+  #scLog table,#scLog tbody,#scLog tr,#scLog td{display:block;width:auto}
+  #scLog thead{display:none}
+  #scLog tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:8px 0}
+  #scLog td{border:0;padding:2px 0;text-align:right!important;white-space:normal!important}
+  #scLog td[data-l]:not([data-l=""])::before{content:attr(data-l) ": ";color:var(--muted);font-size:12px}
+}
 #swCard td.swwho{min-width:160px;overflow-wrap:anywhere}
 #swCard .swdrow>td{background:var(--card2,rgba(0,0,0,.03));padding:10px}
 #swCard .swdet{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
