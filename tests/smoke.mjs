@@ -3671,7 +3671,7 @@ await test('🪄 אשף הגדרה בפתיחה הראשונה: פשוט/מלא,
   assert(await page.evaluate(() => document.documentElement.classList.contains('sz66-s')), 'גודל לא הוחל');
   await page.click('#setup98 [data-n98]'); await page.click('#setup98 [data-tour98]');
   assert(await page.locator('#tour165').isVisible(), 'הסיור לא נפתח בסוף');
-  for (const f of ['simple', 'full', 'dark', 'yamibot', 'yamitop']) assert(fs.existsSync(path.join(ROOT, 'screenshots/setup98', f + '.webp')), 'חסר צילום ' + f);
+  for (const f of ['simple', 'full', 'dark', 'yamibot', 'yamitop', 'simple-pc', 'full-pc', 'dark-pc']) assert(fs.existsSync(path.join(ROOT, 'screenshots/setup98', f + '.webp')), 'חסר צילום ' + f);
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });

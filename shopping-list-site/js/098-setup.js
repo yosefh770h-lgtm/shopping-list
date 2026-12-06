@@ -8,7 +8,8 @@ const tt=(he,en)=>typeof T==='function'?T(he,en):he;
 const V=window.VIEW97;
 if(!V||typeof sheet165!=='function')return;
 const desk=()=>document.documentElement.classList.contains('r2d')||innerWidth>=900;
-const IMG=n=>'/screenshots/setup98/'+n+'.webp';
+/* במחשב — צילומי מחשב (simple-pc, full-pc, dark-pc); בטלפון — צילומים מהאפליקציה */
+const IMG=n=>'/screenshots/setup98/'+n+(desk()&&/^(simple|full|dark)$/.test(n)?'-pc':'')+'.webp';
 
 function isDark(){return typeof state!=='undefined'&&!!(state&&state.dark);}
 function setDark(on){if(typeof state==='undefined'||!state)return;state.dark=!!on;document.body.classList.toggle('dark',state.dark);try{save(true);}catch(e){}
@@ -51,7 +52,7 @@ function open(){let i=0;const S=steps();const N=S.length+1;
         '<button type="button" class="s98o" role="radio" data-s98="'+o[0]+'" aria-checked="'+(o[0]===c)+'">'+
         (o[3]?'<img src="'+IMG(o[3])+'" alt="'+tt('צילום מסך: ','Screenshot: ')+o[1]+'" loading="lazy">':'')+
         '<b>'+o[1]+'</b>'+(o[2]?'<small>'+o[2]+'</small>':'')+'</button>').join('')+'</div>'+
-      (pic?'<p class="s98cap">'+tt('הצילומים מתוך האפליקציה, כך זה נראה בטלפון.','Screenshots from the app, as on a phone.')+'</p>':'')+dots()+
+      (pic?'<p class="s98cap">'+(desk()?tt('צילומי מסך אמיתיים, כך זה נראה במחשב.','Real screenshots, as on a computer.'):tt('הצילומים מתוך האפליקציה, כך זה נראה בטלפון.','Screenshots from the app, as on a phone.'))+'</p>':'')+dots()+
       '<div class="row2 wrap15">'+(i?'<button class="btn sec" data-p98>→ '+tt('הקודם','Back')+'</button>':'<button class="btn sec" data-x165>'+tt('דלג','Skip')+'</button>')+
       '<button class="btn" data-n98>'+tt('הבא','Next')+' ←</button></div>';}
   draw();
