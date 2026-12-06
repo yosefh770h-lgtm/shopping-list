@@ -3069,3 +3069,5 @@ html.yt97 #btnYami97:not([hidden]){display:inline-flex;align-items:center;justif
 html.yt97 #botFab{display:none!important}
 .botnudge.atfab.below97::after{bottom:auto;top:-8px;transform:rotate(225deg)}
 html.hv97-yami #btnYami97{display:none!important}
+/* יאמי למעלה: לא מציגים איפה שהעיגול של יאמי מוסתר ממילא (מחשב — יאמי בעמודה ליד הרשימה, עסקים, אופליין) */
+html.r2d body.r2[data-tab="list"] #btnYami97,body.bizmode #btnYami97,html.offapp #btnYami97{display:none!important}
