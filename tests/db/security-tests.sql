@@ -1208,6 +1208,59 @@ select tst.ok(not public.mfa_global_off(), '🔐 turning it back on still works'
 select set_config('request.jwt.claims', '', false);
 reset role;
 delete from auth.mfa_factors;
+-- ======== 🔑 personal code + one-time backup codes as the second step ========
+insert into auth.sessions(id, user_id) values ('30000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001'),
+  ('30000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001'), ('30000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-000000000001');
+select set_config('request.jwt.claims', '{"aal":"aal1","session_id":"30000000-0000-0000-0000-000000000001"}', false);
+select tst.ok(public.is_owner() and (public.mfa_alt_status()->>'pin') = 'false', '🔑 owner with nothing set: password is enough, no personal code yet');
+select tst.err($$select public.mfa_alt_set_pin('123')$$, '🔑 a personal code needs at least 6 characters');
+select tst.ok(public.mfa_alt_set_pin('my-secret-77') = 'set', '🔑 owner sets a personal code');
+select tst.ok(public.is_owner(), '🔑 the session that set the code stays verified');
+select tst.err($$select pin_hash from public.mfa_alt$$, '🔑 nobody reads the stored code (even hashed)');
+-- a new session (password only) → no owner powers until the code is typed
+select set_config('request.jwt.claims', '{"aal":"aal1","session_id":"30000000-0000-0000-0000-000000000002"}', false);
+select tst.ok(not public.is_owner() and not public.mfa_ok(), '🔑 new sign-in with password only: no owner powers');
+select tst.err($$select public.mfa_alt_set_pin('stolen-123')$$, '🔑 password only cannot change the personal code');
+select tst.err($$select public.mfa_alt_backup_new()$$, '🔑 password only cannot make backup codes');
+select tst.ok(public.mfa_alt_verify('wrong-code') = 'wrong', '🔑 a wrong code is refused');
+select tst.ok(public.mfa_alt_verify('my-secret-77') = 'ok', '🔑 the right personal code is accepted');
+select tst.ok(public.is_owner(), '🔑 … and unlocks owner powers for this session');
+reset role; select tst.ok((select count(*) from public.push_queue where title like '🔑 כניסה עם קוד אישי%') >= 1, '🔑 a sign-in with the personal code sends an alert'); set role authenticated;
+-- backup codes: 10, each works once
+select tst.ok(array_length(public.mfa_alt_backup_new(), 1) = 10, '🔑 10 backup codes are made');
+select set_config('tst.codes', array_to_string(public.mfa_alt_backup_new(), ','), false);
+select tst.ok((public.mfa_alt_status()->>'backups_left')::int = 10, '🔑 making new codes replaces the old ones');
+select set_config('request.jwt.claims', '{"aal":"aal1","session_id":"30000000-0000-0000-0000-000000000003"}', false);
+select tst.ok(not public.is_owner(), '🔑 third session starts locked');
+select tst.ok(public.mfa_alt_verify(lower(split_part(current_setting('tst.codes'), ',', 1))) = 'ok', '🔑 a backup code works (any case, with the dash)');
+select tst.ok(public.is_owner(), '🔑 … and unlocks owner powers');
+select tst.ok((public.mfa_alt_status()->>'backups_left')::int = 9, '🔑 a used backup code is gone');
+reset role; delete from public.mfa_alt_sessions where session_id = '30000000-0000-0000-0000-000000000003'; set role authenticated;
+select tst.ok(public.mfa_alt_verify(split_part(current_setting('tst.codes'), ',', 1)) = 'wrong', '🔑 the same backup code does not work twice');
+-- 5 wrong tries → locked for an hour, even the right code
+select public.mfa_alt_verify('nope-' || g) from generate_series(1, 3) g;
+select tst.ok(public.mfa_alt_verify('nope-x') = 'locked', '🔑 the fifth wrong code locks it');
+select tst.ok(public.mfa_alt_verify('my-secret-77') = 'locked', '🔑 while locked even the right code is refused');
+select tst.ok(not public.is_owner(), '🔑 … and no owner powers');
+-- signing out (session deleted) drops the verified mark
+reset role; delete from auth.sessions where id = '30000000-0000-0000-0000-000000000002';
+select tst.ok(not exists (select 1 from public.mfa_alt_sessions where session_id = '30000000-0000-0000-0000-000000000002'), '🔑 sign-out removes the verified session');
+-- regular users cannot use it; owner reset clears a staff member's codes
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
+select tst.err($$select public.mfa_alt_set_pin('abcdef12')$$, '🔑 regular users have no personal code');
+select tst.err($$select public.mfa_alt_verify('abcdef12')$$, '🔑 regular users cannot try codes');
+select tst.as_user('00000000-0000-0000-0000-000000000002'); select set_config('request.jwt.claims', '{"aal":"aal1"}', false);
+select public.mfa_alt_set_pin('mod-pin-123');
+select tst.ok(not public.is_staff(), '🔑 moderator with a personal code: password alone gives no staff powers');
+reset role; delete from public.mfa_alt where user_id = '00000000-0000-0000-0000-000000000001'; delete from public.mfa_backup where user_id = '00000000-0000-0000-0000-000000000001';
+insert into auth.sessions(id, user_id) values ('30000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000001');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-000000000001'); select set_config('request.jwt.claims', '{"aal":"aal1","session_id":"30000000-0000-0000-0000-000000000009"}', false);
+select public.mfa_reset('00000000-0000-0000-0000-000000000002');
+select set_config('request.jwt.claims', '', false);
+reset role;
+select tst.ok(not exists (select 1 from public.mfa_alt where user_id = '00000000-0000-0000-0000-000000000002'), '🔑 owner reset also clears a staff member''s personal code');
+delete from public.mfa_alt_sessions; delete from public.mfa_alt; delete from public.mfa_backup; delete from auth.sessions where id::text like '30000000-%';
 -- ======== 🔔 staff sign-in from a new device → push to the owner ========
 insert into public.push_subs(endpoint, user_id, p256dh, auth_key) values ('https://push.example/owner-1', '00000000-0000-0000-0000-000000000001', 'k', 'a') on conflict do nothing;
 delete from public.push_queue where tag like 'newdev:%';

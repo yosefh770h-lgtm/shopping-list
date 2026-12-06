@@ -29,12 +29,24 @@ create table if not exists public.mfa_settings (id int primary key default 1 che
 insert into public.mfa_settings(id) values (1) on conflict (id) do nothing;
 alter table public.mfa_settings enable row level security;
 revoke all on public.mfa_settings from anon, authenticated;
+-- 🔐 עבר אימות דו-שלבי בחיבור הזה? קוד מהאפליקציה (aal2), או קוד אישי / קוד גיבוי (mfa_alt_sessions, למטה).
+-- מי שלא הפעיל שום שיטה — סיסמה מספיקה, כמו קודם.
 create or replace function public.mfa_ok() returns boolean
 language plpgsql stable security definer set search_path = public, auth as $$
+declare has_totp boolean := false; has_alt boolean := false;
 begin
   if coalesce(auth.jwt()->>'aal', '') = 'aal2' then return true; end if;
-  return not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status::text = 'verified');
-exception when undefined_table then return true;
+  begin
+    if exists (select 1 from public.mfa_alt_sessions s where s.user_id = auth.uid() and s.session_id::text = coalesce(auth.jwt()->>'session_id', '')) then return true; end if;
+    has_alt := exists (select 1 from public.mfa_alt a where a.user_id = auth.uid() and a.pin_hash is not null)
+            or exists (select 1 from public.mfa_backup b where b.user_id = auth.uid() and b.used_at is null);
+  exception when undefined_table then null;
+  end;
+  begin
+    has_totp := exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status::text = 'verified');
+  exception when undefined_table then null;
+  end;
+  return not (has_totp or has_alt);
 end $$;
 revoke all on function public.mfa_ok() from public, anon;
 grant execute on function public.mfa_ok() to authenticated;
@@ -6122,6 +6134,8 @@ begin
     raise exception 'not_staff';
   end if;
   delete from auth.mfa_factors where user_id = p_user;
+  delete from public.mfa_alt where user_id = p_user;
+  delete from public.mfa_backup where user_id = p_user;
 end $$;
 revoke all on function public.mfa_reset(uuid) from public, anon;
 grant execute on function public.mfa_reset(uuid) to authenticated;
@@ -6139,6 +6153,156 @@ begin
 end $$;
 revoke all on function public.mfa_set_off(boolean) from public, anon;
 grant execute on function public.mfa_set_off(boolean) to authenticated;
+
+-- ================= 🔑 קוד אישי וקודי גיבוי לאימות הדו-שלבי (דצמבר 2026) =================
+-- במקום (או בנוסף) לקוד מהאפליקציה: קוד שהמשתמש בוחר בעצמו (אפשר לשנות), ו/או 10 קודי גיבוי חד-פעמיים.
+-- נשמר רק מוצפן (bcrypt). 5 טעויות → נעול לשעה. כל כניסה עם קוד כזה → התראה לבעלים ולמי שנכנס.
+-- החיבור שאומת נרשם ב-mfa_alt_sessions (נמחק לבד כשהחיבור נמחק / מתנתקים), ו-mfa_ok() מכיר בו.
+create table if not exists public.mfa_alt (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  pin_hash text,
+  pin_at timestamptz,
+  fails int not null default 0,
+  lock_until timestamptz,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.mfa_backup (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  code_hash text not null,
+  made_at timestamptz not null default now(),
+  used_at timestamptz,
+  primary key (user_id, code_hash)
+);
+create table if not exists public.mfa_alt_sessions (
+  session_id uuid primary key references auth.sessions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  at timestamptz not null default now(),
+  via text not null default '' check (via in ('', 'pin', 'backup', 'setup'))
+);
+alter table public.mfa_alt enable row level security;
+alter table public.mfa_backup enable row level security;
+alter table public.mfa_alt_sessions enable row level security;
+revoke all on public.mfa_alt, public.mfa_backup, public.mfa_alt_sessions from anon, authenticated;
+
+-- מי יכול להשתמש: הבעלים ואנשי הצוות (כמו האימות מהאפליקציה)
+create or replace function public.mfa_alt_allowed() returns boolean
+language sql stable security definer set search_path = public, auth as $$
+  select auth.uid() is not null and (
+    exists (select 1 from public.staff s where s.user_id = auth.uid())
+    or exists (select 1 from auth.users u where u.id = auth.uid() and public.yam_owner_match(u.email, u.raw_app_meta_data)));
+$$;
+revoke all on function public.mfa_alt_allowed() from public, anon, authenticated;
+
+-- החיבור הנוכחי כבר מאומת (למשל מי שהגדיר קוד עכשיו — לא נזרק מהבק אופיס)
+create or replace function public.mfa_alt_mark(p_via text) returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare sid uuid;
+begin
+  begin sid := nullif(auth.jwt()->>'session_id', '')::uuid; exception when others then sid := null; end;
+  if sid is null or not exists (select 1 from auth.sessions where id = sid) then return; end if;
+  insert into public.mfa_alt_sessions (session_id, user_id, via) values (sid, auth.uid(), p_via)
+  on conflict (session_id) do update set at = now(), via = excluded.via;
+end $$;
+revoke all on function public.mfa_alt_mark(text) from public, anon, authenticated;
+
+create or replace function public.mfa_alt_status() returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+declare a public.mfa_alt; n int;
+begin
+  if auth.uid() is null then return '{}'::jsonb; end if;
+  select * into a from public.mfa_alt where user_id = auth.uid();
+  select count(*)::int into n from public.mfa_backup where user_id = auth.uid() and used_at is null;
+  return jsonb_build_object('allowed', public.mfa_alt_allowed(), 'pin', a.pin_hash is not null, 'pin_at', a.pin_at, 'backups_left', n,
+    'locked', coalesce(a.lock_until > now(), false), 'ok', public.mfa_ok());
+end $$;
+revoke all on function public.mfa_alt_status() from public, anon;
+grant execute on function public.mfa_alt_status() to authenticated;
+
+-- לקבוע / לשנות / למחוק (p_pin ריק) את הקוד האישי. רק מחיבור שכבר עבר אימות — סיסמה שדלפה לא מספיקה כדי לשנות
+create or replace function public.mfa_alt_set_pin(p_pin text) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare pin text := coalesce(p_pin, '');
+begin
+  if not public.mfa_alt_allowed() or not public.mfa_ok() then raise exception 'forbidden' using errcode = '42501'; end if;
+  if pin <> '' and (char_length(pin) < 6 or char_length(pin) > 64) then raise exception 'pin_length'; end if;
+  insert into public.mfa_alt as m (user_id, pin_hash, pin_at, fails, lock_until, updated_at)
+  values (auth.uid(), case when pin = '' then null else extensions.crypt(pin, extensions.gen_salt('bf', 8)) end, case when pin = '' then null else now() end, 0, null, now())
+  on conflict (user_id) do update set pin_hash = excluded.pin_hash, pin_at = excluded.pin_at, fails = 0, lock_until = null, updated_at = now();
+  perform public.mfa_alt_mark('setup');
+  perform public.push_enqueue(auth.uid(), 'staff', '🔑 הקוד האישי ' || case when pin = '' then 'נמחק' else 'נקבע / שונה' end,
+    'אם זה לא את/ה — להחליף סיסמה מיד ולבדוק בבק אופיס ← 🔐 אימות דו-שלבי.', '/#admin-mfa', 'mfaalt:' || auth.uid());
+  return case when pin = '' then 'removed' else 'set' end;
+end $$;
+revoke all on function public.mfa_alt_set_pin(text) from public, anon;
+grant execute on function public.mfa_alt_set_pin(text) to authenticated;
+
+-- 10 קודי גיבוי חדשים (הישנים נמחקים). מוחזרים פעם אחת בלבד — במסד נשמר רק המוצפן
+create or replace function public.mfa_alt_backup_new() returns text[]
+language plpgsql security definer set search_path = public, auth as $$
+declare out text[] := '{}'; c text; i int;
+begin
+  if not public.mfa_alt_allowed() or not public.mfa_ok() then raise exception 'forbidden' using errcode = '42501'; end if;
+  delete from public.mfa_backup where user_id = auth.uid();
+  for i in 1..10 loop
+    c := upper(encode(extensions.gen_random_bytes(5), 'hex'));
+    insert into public.mfa_backup (user_id, code_hash) values (auth.uid(), extensions.crypt(c, extensions.gen_salt('bf', 8)));
+    out := out || (substr(c, 1, 5) || '-' || substr(c, 6, 5));
+  end loop;
+  perform public.mfa_alt_mark('setup');
+  perform public.push_enqueue(auth.uid(), 'staff', '🔑 נוצרו 10 קודי גיבוי חדשים', 'הקודים הקודמים כבר לא עובדים. אם זה לא את/ה — להחליף סיסמה מיד.', '/#admin-mfa', 'mfaalt:' || auth.uid());
+  return out;
+end $$;
+revoke all on function public.mfa_alt_backup_new() from public, anon;
+grant execute on function public.mfa_alt_backup_new() to authenticated;
+
+-- בדיקת קוד אישי / קוד גיבוי בכניסה. מחזיר ok / wrong / locked / none
+create or replace function public.mfa_alt_verify(p_code text) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare a public.mfa_alt; code text := trim(coalesce(p_code, '')); norm text; via text := ''; h text; left_n int; who text; o uuid;
+begin
+  if not public.mfa_alt_allowed() then raise exception 'forbidden' using errcode = '42501'; end if;
+  insert into public.mfa_alt (user_id) values (auth.uid()) on conflict (user_id) do nothing;
+  select * into a from public.mfa_alt where user_id = auth.uid() for update;
+  if a.lock_until > now() then return 'locked'; end if;
+  if a.pin_hash is null and not exists (select 1 from public.mfa_backup where user_id = auth.uid() and used_at is null) then return 'none'; end if;
+  if code = '' or char_length(code) > 64 then return 'wrong'; end if;
+  if a.pin_hash is not null and extensions.crypt(code, a.pin_hash) = a.pin_hash then via := 'pin';
+  else
+    norm := upper(regexp_replace(code, '[^0-9A-Za-z]', '', 'g'));
+    if char_length(norm) = 10 then
+      select b.code_hash into h from public.mfa_backup b
+       where b.user_id = auth.uid() and b.used_at is null and extensions.crypt(norm, b.code_hash) = b.code_hash limit 1;
+      if h is not null then
+        update public.mfa_backup set used_at = now() where user_id = auth.uid() and code_hash = h;
+        via := 'backup';
+      end if;
+    end if;
+  end if;
+  if via = '' then
+    update public.mfa_alt set fails = fails + 1,
+           lock_until = case when fails + 1 >= 5 then now() + interval '1 hour' end,
+           updated_at = now() where user_id = auth.uid();
+    if a.fails + 1 >= 5 then
+      perform public.push_enqueue(auth.uid(), 'staff', '🔒 5 קודים שגויים — האימות ננעל לשעה',
+        'מישהו הקליד קוד אישי / קוד גיבוי שגוי 5 פעמים. אם זה לא את/ה — להחליף סיסמה מיד.', '/#admin-mfa', 'mfaalt:' || auth.uid());
+      return 'locked';
+    end if;
+    return 'wrong';
+  end if;
+  update public.mfa_alt set fails = 0, lock_until = null, updated_at = now() where user_id = auth.uid();
+  perform public.mfa_alt_mark(via);
+  select count(*)::int into left_n from public.mfa_backup where user_id = auth.uid() and used_at is null;
+  who := coalesce(nullif((select p.name from public.profiles p where p.id = auth.uid()), ''), (select email from auth.users where id = auth.uid()));
+  for o in select u.id from auth.users u where public.yam_owner_match(u.email, u.raw_app_meta_data) and u.email_confirmed_at is not null
+           union select auth.uid() loop
+    perform public.push_enqueue(o, 'staff', '🔑 כניסה עם ' || case via when 'pin' then 'קוד אישי' else 'קוד גיבוי' end,
+      who || ' נכנס/ה עכשיו עם ' || case via when 'pin' then 'הקוד האישי' else 'קוד גיבוי (נשארו ' || left_n || ')' end || '. אם זה לא את/ה — להחליף סיסמה וקוד מיד.',
+      '/#admin-mfa', 'mfaalt-in:' || auth.uid());
+  end loop;
+  return 'ok';
+end $$;
+revoke all on function public.mfa_alt_verify(text) from public, anon;
+grant execute on function public.mfa_alt_verify(text) to authenticated;
 
 -- 🔔 כניסה של בעלים / מנהל / צוות ממכשיר חדש (דפדפן וכתובת שלא נראו אצלו ב-180 הימים האחרונים) → התראה לבעלים ולמי שנכנס.
 --    זה הסימן הראשון לחשבון שנפרץ. משתמשים רגילים לא נבדקים.

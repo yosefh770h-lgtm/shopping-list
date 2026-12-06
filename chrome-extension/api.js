@@ -163,14 +163,65 @@ export async function login(email, code) {
     }
   }
   await storeSession(d, email);
+  return finishLogin();
+}
+
+async function finishLogin() {
   const role = await rpc('my_role');
-  if (!role) { await logout(); throw new ApiError('התוסף פתוח רק לצוות ולמנהלי האתר', 'not_staff'); }
-  await chrome.storage.local.set({ role, events: [], unread: 0, lastSeen: null, primed: false, pending: {} });
+  if (!role) {
+    const m = await mfaNeeded();
+    if (m) throw new ApiError('החשבון מוגן באימות דו-שלבי — צריך להקליד קוד', 'mfa_needed');
+    await logout(); throw new ApiError('התוסף פתוח רק לצוות ולמנהלי האתר', 'not_staff');
+  }
+  await chrome.storage.local.set({ role, events: [], unread: 0, lastSeen: null, primed: false, pending: {}, mfa: null });
   return role;
 }
 
+// ---------- 🔐 אימות דו-שלבי: אחרי המייל והקוד, צוות שהפעיל אימות צריך גם קוד מהאפליקציה או קוד אישי / קוד גיבוי ----------
+// בלי זה my_role ריק (כמו באתר) — ולכן קודם התוסף ניתק מיד אחרי הכניסה.
+function jwtClaims(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return {}; } }
+export async function mfaNeeded() {
+  const s = await refresh(false);
+  if (jwtClaims(s.access_token).aal === 'aal2') return null;
+  let totp = null, alt = {};
+  try {
+    const r = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } });
+    const u = await r.json().catch(() => ({}));
+    totp = ((u && u.factors) || []).find(f => f.factor_type === 'totp' && f.status === 'verified') || null;
+  } catch (e) {}
+  try { alt = (await rpc('mfa_alt_status')) || {}; } catch (e) {}
+  if (alt.ok === true) return null;
+  const hasAlt = !!(alt.pin || alt.backups_left > 0);
+  if (!totp && !hasAlt) return null;
+  const m = { totp: totp ? totp.id : null, alt: hasAlt, locked: !!alt.locked };
+  await chrome.storage.local.set({ mfa: m });
+  return m;
+}
+
+// kind: 'totp' (6 ספרות מהאפליקציה) או 'alt' (קוד אישי / קוד גיבוי)
+export async function verifyMfa(kind, code) {
+  const m = (await chrome.storage.local.get('mfa')).mfa || (await mfaNeeded());
+  if (!m) return finishLogin();
+  if (kind === 'totp') {
+    if (!m.totp) throw new ApiError('אין קוד מהאפליקציה בחשבון הזה', 'no_totp');
+    const c = String(code || '').replace(/\D/g, '');
+    if (c.length !== 6) throw new ApiError('צריך 6 ספרות', 'bad_code');
+    const s = await refresh(false);
+    // דרך השרת (auth-guard): שתי הבקשות מאותה כתובת — אחרת בסינון / סלולרי Supabase דוחה קוד נכון
+    const r = await fetch(SB_URL + '/functions/v1/auth-guard', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mfa_verify', factor_id: m.totp, code: c }) });
+    const g = await r.json().catch(() => ({}));
+    if (g.ok && g.session && g.session.access_token) await storeSession(g.session, s.email);
+    else throw new ApiError(g.error === 'invalid' ? 'הקוד לא נכון או שפג תוקפו — נסו את הקוד הבא באפליקציה' : g.error === 'rate' ? 'יותר מדי ניסיונות, נסו בעוד דקה' : 'לא הצלחנו לבדוק את הקוד', 'bad_code');
+  } else {
+    const r = await rpc('mfa_alt_verify', { p_code: String(code || '').trim() });
+    if (r === 'locked') throw new ApiError('🔒 יותר מדי קודים שגויים — נעול לשעה', 'locked');
+    if (r !== 'ok') throw new ApiError('הקוד לא נכון. אחרי 5 טעויות הוא ננעל לשעה', 'bad_code');
+  }
+  return finishLogin();
+}
+
 async function clearLocal() {
-  await chrome.storage.local.remove(['session', 'role', 'events', 'unread', 'lastSeen', 'primed', 'pending', 'alertQueue']);
+  await chrome.storage.local.remove(['session', 'role', 'events', 'unread', 'lastSeen', 'primed', 'pending', 'alertQueue', 'mfa']);
   try { await chrome.action.setBadgeText({ text: '' }); } catch (e) {}
 }
 

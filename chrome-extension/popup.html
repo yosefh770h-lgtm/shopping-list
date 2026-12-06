@@ -26,6 +26,16 @@
   <p class="note">נכנסים לאתר עם גוגל? לתוסף צריך קוד: באתר ← הגדרות ← האזור האישי ← "שינוי קוד כניסה" (או במסך הכניסה: "שכחתי קוד"), ואז נכנסים כאן עם המייל והקוד.</p>
 </section>
 
+<section id="vMfa" hidden>
+  <h2>🔐 קוד אימות</h2>
+  <p id="mfaTxt" class="muted">החשבון מוגן באימות דו-שלבי.</p>
+  <input id="inMfa" dir="ltr" autocomplete="one-time-code" aria-label="קוד אימות">
+  <button id="btnMfa" class="btn wide">אישור</button>
+  <p id="mfaErr" class="err" role="alert"></p>
+  <p style="text-align:center"><button id="btnMfaKind" class="btn sec" hidden></button></p>
+  <p style="text-align:center"><button id="btnMfaCancel" class="btn sec">ביטול והתנתקות</button></p>
+</section>
+
 <section id="vMain" hidden>
   <div id="upd" class="upd" hidden></div>
   <div id="pending" class="chips"></div>

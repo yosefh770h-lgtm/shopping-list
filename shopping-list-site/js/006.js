@@ -43,23 +43,39 @@ let myPerms=null;
 function permOk(k){if(isOwner())return true;if(!isStaff())return false;if(!myPerms)return k==='visitors'||k==='notify'||(isAdmin()&&(k==='emails'||k==='delete_users'));return !!myPerms[k];}
 function tabPermOk(s){if(isOwner()||!myPerms||!Array.isArray(myPerms.tabs))return true;return s==='dash'||myPerms.tabs.includes(s);}
 /* 🔐 אימות דו-שלבי: מי שהפעיל קוד מאפליקציית Authenticator מתבקש להקליד אותו אחרי הכניסה. בלי הקוד — האתר עובד כרגיל, אבל בלי הרשאות ניהול */
-function askMfaCode(again){return new Promise(res=>{const ov=document.createElement('div');ov.className='qp15 open';ov.id='mfaAsk';
-  ov.innerHTML='<div class="qpcard"><div class="qphead"><b>🔐 '+T('קוד אימות','Verification code')+'</b><button aria-label="'+T('סגירה','Close')+'">✕</button></div>'+
-    '<p class="muted164">'+(again?T('הקוד לא נכון או שפג תוקפו. נסו את הקוד החדש מהאפליקציה.','Wrong or expired code. Try the new code from the app.'):T('החשבון שלך מוגן באימות דו-שלבי. הקלידו את הקוד בן 6 הספרות מאפליקציית Authenticator.','Your account uses two-step sign-in. Type the 6-digit code from your Authenticator app.'))+'</p>'+
-    '<input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" style="font-size:22px;letter-spacing:6px;text-align:center">'+
-    '<div class="row2 wrap15"><button class="btn" data-mfaok>✔ '+T('אישור','OK')+'</button><button class="btn sec" data-mfano>'+T('בלי הרשאות ניהול','Skip')+'</button></div></div>';
-  document.body.appendChild(ov);const inp=ov.querySelector('#mfaCode');setTimeout(()=>inp.focus(),50);
+/* m: {totp: יש קוד מהאפליקציה, alt: יש קוד אישי / קודי גיבוי}. מחזיר {kind:'totp'|'alt', code} או null (בלי הרשאות ניהול) */
+function askMfaCode(again,m){m=m||{totp:true};return new Promise(res=>{const ov=document.createElement('div');ov.className='qp15 open';ov.id='mfaAsk';
+  let kind=m.kind||(m.totp?'totp':'alt');
+  const draw=()=>{const tot=kind==='totp';
+    ov.innerHTML='<div class="qpcard"><div class="qphead"><b>🔐 '+T('קוד אימות','Verification code')+'</b><button aria-label="'+T('סגירה','Close')+'">✕</button></div>'+
+    '<p class="muted164">'+(again?(again==='locked'?T('🔒 יותר מדי קודים שגויים. הקוד האישי וקודי הגיבוי נעולים לשעה.','🔒 Too many wrong codes. Personal and backup codes are locked for an hour.'):
+      tot?T('הקוד לא נכון או שפג תוקפו. נסו את הקוד החדש מהאפליקציה.','Wrong or expired code. Try the new code from the app.'):T('הקוד לא נכון. אחרי 5 טעויות הוא ננעל לשעה.','Wrong code. After 5 mistakes it locks for an hour.'))
+      :tot?T('החשבון שלך מוגן באימות דו-שלבי. הקלידו את הקוד בן 6 הספרות מאפליקציית Authenticator.','Your account uses two-step sign-in. Type the 6-digit code from your Authenticator app.')
+      :T('החשבון שלך מוגן באימות דו-שלבי. הקלידו את הקוד האישי שבחרתם, או אחד מקודי הגיבוי.','Your account uses two-step sign-in. Type your personal code or one of your backup codes.'))+'</p>'+
+    (tot?'<input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" style="font-size:22px;letter-spacing:6px;text-align:center">'
+       :'<input id="mfaCode" type="password" autocomplete="off" maxlength="64" dir="ltr" aria-label="'+T('קוד אישי או קוד גיבוי','Personal or backup code')+'" style="font-size:18px;text-align:center">')+
+    '<div class="row2 wrap15"><button class="btn" data-mfaok>✔ '+T('אישור','OK')+'</button><button class="btn sec" data-mfano>'+T('בלי הרשאות ניהול','Skip')+'</button></div>'+
+    (m.totp&&m.alt?'<p style="margin:10px 0 0;text-align:center"><button class="btn sec sm" data-mfakind>'+(tot?'🔑 '+T('קוד אישי / קוד גיבוי','Personal / backup code'):'📱 '+T('קוד מהאפליקציה','Code from the app'))+'</button></p>':'')+'</div>';
+    const inp=ov.querySelector('#mfaCode');setTimeout(()=>inp.focus(),50);inp.addEventListener('keydown',e=>{if(e.key==='Enter')go();});};
+  document.body.appendChild(ov);draw();
   const done=v=>{ov.remove();res(v);};
-  const go=()=>{const v=inp.value.replace(/\D/g,'');if(v.length===6)done(v);};
-  inp.addEventListener('keydown',e=>{if(e.key==='Enter')go();});
-  ov.addEventListener('click',e=>{if(e.target.closest('[data-mfaok]'))go();else if(e.target===ov||e.target.closest('.qphead button')||e.target.closest('[data-mfano]'))done(null);});});}
+  const go=()=>{const raw=ov.querySelector('#mfaCode').value;
+    if(kind==='totp'){const v=raw.replace(/\D/g,'');if(v.length===6)done({kind,code:v});}else if(raw.trim())done({kind,code:raw.trim()});};
+  ov.addEventListener('click',e=>{if(e.target.closest('[data-mfaok]'))go();else if(e.target.closest('[data-mfakind]')){kind=kind==='totp'?'alt':'totp';again=false;draw();}
+    else if(e.target===ov||e.target.closest('.qphead button')||e.target.closest('[data-mfano]'))done(null);});});}
 let mfaSkip=false;
 async function mfaGate(){mfaPending=false;try{
-  const {data}=await sb.auth.mfa.getAuthenticatorAssuranceLevel();if(!data||data.currentLevel!=='aal1'||data.nextLevel!=='aal2')return;
+  const [{data},alt]=await Promise.all([sb.auth.mfa.getAuthenticatorAssuranceLevel(),sb.rpc('mfa_alt_status').then(r=>r.data||{},()=>({}))]);
+  if(alt.ok===true)return;
+  const needT=!!(data&&data.currentLevel==='aal1'&&data.nextLevel==='aal2'),hasAlt=!!(alt.pin||alt.backups_left>0);
+  if(!needT&&!hasAlt)return;
   try{const {data:off}=await sb.rpc('mfa_global_off');if(off===true)return;}catch(e){}
   mfaPending=true;if(mfaSkip)return;
-  const {data:f}=await sb.auth.mfa.listFactors();const t=((f&&f.totp)||[]).find(x=>x.status==='verified');if(!t)return;
-  for(let i=0;i<5;i++){const code=await askMfaCode(i>0);if(!code){mfaSkip=true;return;}if(await mfaVerify(t.id,code)){mfaPending=false;return;}}
+  const {data:f}=needT?await sb.auth.mfa.listFactors():{data:null};const t=((f&&f.totp)||[]).find(x=>x.status==='verified');if(!t&&!hasAlt)return;
+  let again=alt.locked?'locked':false,last=alt.locked||!t?'alt':'totp';
+  for(let i=0;i<5;i++){const a=await askMfaCode(again,{totp:!!t,alt:hasAlt,kind:last});if(!a){mfaSkip=true;return;}last=a.kind;
+    if(a.kind==='totp'){if(await mfaVerify(t.id,a.code)){mfaPending=false;return;}again=true;continue;}
+    const {data:r}=await sb.rpc('mfa_alt_verify',{p_code:a.code});if(r==='ok'){mfaPending=false;return;}again=r==='locked'?'locked':true;}
 }catch(e){}}
 /* בדיקת הקוד בשרת (auth-guard): שם "צור אתגר" ו"בדוק קוד" יוצאים מאותה כתובת. מהדפדפן, בחיבור דרך סינון או סלולרי,
    כל בקשה יכולה לצאת מכתובת אחרת — ו-Supabase דחה קוד נכון ("הקוד לא נכון"). אם השרת לא זמין — כמו קודם, ועוד ניסיון אחד */

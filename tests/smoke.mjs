@@ -3586,6 +3586,48 @@ await test('🔌 לנתק את הפורץ: ניתוק חשבון אחד, שחר�
   await page.context().close();
 });
 
+await test('🔑 אימות דו-שלבי עם קוד אישי / קוד גיבוי: בכניסה, וקביעה בבק אופיס', async () => {
+  const { page, errors } = await newPage();
+  await page.evaluate(() => { sb = __stub({}); window.__rc = []; let n = 0;
+    sb.rpc = (name, a) => { window.__rc.push([name, a]);
+      const R = { mfa_alt_status: { allowed: true, pin: true, backups_left: 3, ok: false }, mfa_global_off: false,
+        mfa_alt_set_pin: 'set', mfa_alt_backup_new: ['A1B2C-3D4E5', 'F6A7B-8C9D0', 'AAAAA-BBBBB', 'CCCCC-DDDDD', 'EEEEE-FFFFF', '11111-22222', '33333-44444', '55555-66666', '77777-88888', '99999-00000'] };
+      if (name === 'mfa_alt_verify') return Promise.resolve({ data: ++n === 1 ? 'wrong' : 'ok', error: null });
+      return Promise.resolve({ data: R[name], error: null }); };
+    sb.auth.mfa = { getAuthenticatorAssuranceLevel: () => Promise.resolve({ data: { currentLevel: 'aal1', nextLevel: 'aal2' } }), listFactors: () => Promise.resolve({ data: { totp: [{ id: 'f1', status: 'verified' }], all: [] } }) };
+    authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; window.uiConfirm = async () => true;
+    mfaSkip = false; window.__gate = mfaGate().then(() => 'done'); });
+  await page.waitForSelector('#mfaAsk [data-mfakind]');
+  let r = await page.evaluate(() => ({ owner: isOwner(), num: document.querySelector('#mfaCode').getAttribute('inputmode') }));
+  assert(!r.owner && r.num === 'numeric', 'לפני הקוד: בלי הרשאות, ושדה של 6 ספרות: ' + JSON.stringify(r));
+  await page.click('#mfaAsk [data-mfakind]');
+  r = await page.evaluate(() => ({ type: document.querySelector('#mfaCode').type, txt: document.querySelector('#mfaAsk').textContent }));
+  assert(r.type === 'password' && r.txt.includes('הקוד האישי'), 'מעבר לקוד אישי: ' + JSON.stringify(r));
+  if (process.env.SHOTS) { await page.setViewportSize({ width: 412, height: 700 }); await page.screenshot({ path: process.env.SHOTS + '/1-טלפון-כניסה-עם-קוד-אישי.png' }); }
+  await page.fill('#mfaCode', 'wrong-one'); await page.click('#mfaAsk [data-mfaok]');
+  await page.waitForFunction(() => document.querySelector('#mfaAsk') && document.querySelector('#mfaAsk').textContent.includes('ננעל לשעה'));
+  await page.fill('#mfaCode', 'my-secret-77'); await page.click('#mfaAsk [data-mfaok]');
+  r = await page.evaluate(async () => ({ g: await window.__gate, pend: mfaPending, owner: isOwner(), calls: window.__rc.filter((c) => c[0] === 'mfa_alt_verify').map((c) => c[1].p_code) }));
+  assert(r.g === 'done' && !r.pend && r.owner && r.calls.join() === 'wrong-one,my-secret-77', 'אחרי קוד נכון: ' + JSON.stringify(r));
+  // בבק אופיס ← 🔐 אימות דו-שלבי
+  await page.evaluate(() => { sb.rpc = ((o) => (name, a) => name === 'mfa_alt_status' ? Promise.resolve({ data: { allowed: true, pin: false, backups_left: 0, ok: true }, error: null }) : o(name, a))(sb.rpc);
+    sb.auth.mfa.listFactors = () => Promise.resolve({ data: { totp: [{ id: 'f1', status: 'verified' }], all: [] } }); sb.rpc.mfa_staff_status = 1; openBO('mfa'); });
+  await page.waitForSelector('#mfaAlt [data-mfapin]');
+  await page.fill('#mfaPin1', 'abc'); await page.fill('#mfaPin2', 'abc'); await page.click('[data-mfapin]');
+  r = await page.evaluate(() => window.__rc.filter((c) => c[0] === 'mfa_alt_set_pin').length);
+  assert(r === 0, 'קוד קצר מדי נשלח');
+  await page.fill('#mfaPin1', 'my-secret-77'); await page.fill('#mfaPin2', 'my-secret-77'); await page.click('[data-mfapin]'); await page.waitForTimeout(300);
+  await page.click('[data-mfabk]'); await page.waitForSelector('#mfaBkOut pre');
+  r = await page.evaluate(() => ({ pin: window.__rc.filter((c) => c[0] === 'mfa_alt_set_pin').map((c) => c[1].p_pin), codes: document.querySelector('#mfaBkOut pre').textContent.split('\n').length }));
+  assert(r.pin.join() === 'my-secret-77' && r.codes === 10, 'קביעת קוד / קודי גיבוי: ' + JSON.stringify(r));
+  if (process.env.SHOTS) {
+    await page.setViewportSize({ width: 412, height: 1600 }); await page.waitForTimeout(200); await page.locator('#mfaAlt').screenshot({ path: process.env.SHOTS + '/2-טלפון-בק-אופיס-קוד-אישי.png' });
+    await page.setViewportSize({ width: 1366, height: 1200 }); await page.waitForTimeout(200); await page.locator('#mfaAlt').screenshot({ path: process.env.SHOTS + '/3-מחשב-בק-אופיס-קוד-אישי.png' });
+  }
+  assert(!errors.length, errors.join(' | '));
+  await page.context().close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
