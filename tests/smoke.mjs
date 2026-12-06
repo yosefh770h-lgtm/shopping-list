@@ -3676,6 +3676,26 @@ await test('🪄 אשף הגדרה בפתיחה הראשונה: פשוט/מלא,
   await ctx.close();
 });
 
+await test('📱 מסכי האבטחה בבק אופיס לא גולשים הצידה בטלפון (נתיב ארוך, IPv6, מייל ארוך)', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 360, height: 780 } });
+  const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
+  const v6 = '2001:0db8:85a3:0000:0000:8a2e:0370:7334', geo = { city: 'Sheung Wan', country: 'Hong Kong', country_code: 'HK', org: 'TC DATACENTER LIMITED', hosting: true };
+  const D = {
+    security_events: [{ id: 1, at: ago(5), kind: 'probe', ip: '45.138.12.43', detail: { path: '/index.php?n=none&offset=0&option=com_acym&perCalls=1&task=loadEmailsAndSendThemNx-zDHub', min: 1440, geo, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 13_2_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)' } }],
+    'site_config:one': { value: { blocked: [{ ip: v6, note: 'אוטומטי: ניחוש סיסמאות SSH — 4 פעמים בשבוע', at: ago(60) }] } },
+    auth_events: [{ kind: 'login_fail', email: 'someone.with.a.very.long.email.address@example-domain.co.il', ip: v6, ua: 'Mozilla/5.0 (Linux; Android 14)', created_at: ago(3) }],
+    scrape_watch: [{ day: new Date().toISOString().slice(0, 10), ip: v6, n: 900, site: 0, stores: 1, queries: 1, cities: 1, score: 3, reasons: ['bot'], geo, accounts: [] }],
+  };
+  await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; }, D);
+  for (const s of ['shield', 'security', 'scrapers']) {
+    await page.evaluate((s) => openBO(s), s); await page.waitForTimeout(800);
+    const w = await page.evaluate(() => { const b = document.querySelector('#bo'); return b.scrollWidth - b.clientWidth; });
+    assert(w <= 1, s + ': המסך גולש הצידה ב-' + w + 'px');
+  }
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
