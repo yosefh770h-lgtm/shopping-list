@@ -246,7 +246,7 @@ function broadcastForm161(b){
 let ch43=null;
 async function drawThread161(b,uid,quiet){
   if(quiet&&ch43&&ch43.uid===uid&&ch43.busy())return;
-  const {data,error}=await sb.from('support_messages').select('*').eq('user_id',uid).order('created_at').limit(300);
+  const {data:d0,error}=await sb.from('support_messages').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(500);const data=(d0||[]).slice().sort((x,y)=>String(x.created_at||'').localeCompare(String(y.created_at||'')));
   if(error){b.innerHTML='<p class="muted-note">⚠️ '+esc(error.message)+'</p>';return;}
   if(quiet&&ch43&&ch43.uid===uid&&$43('#adm161m')){ch43.msgs=data||[];ch43.render(true);}
   else{
@@ -314,7 +314,7 @@ window.boView&&window.boView('support',async function(){const main=$43('#boMain'
       '<div class="qr96 can96" data-noicon role="group" aria-label="תשובות מוכנות">'+CANNED96.map((c,i)=>'<button type="button" data-can="'+i+'" title="'+esc(c)+'">⚡ '+esc(c.length>34?c.slice(0,32)+'…':c)+'</button>').join('')+'</div>'+
       '<div class="bar43" id="supBar43"></div>'+composer96('supReply','supSend',{pic:true,ph:'כתבו תשובה...'})+
       '<div class="ft96"><button type="button" id="supSendClose">📨 שליחה וסגירת הפנייה</button></div>';
-    const {data:ms,error:er}=await sb.from('support_messages').select('*').eq('user_id',uid).order('created_at').limit(500);
+    const {data:m0,error:er}=await sb.from('support_messages').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(500);const ms=(m0||[]).slice().sort((x,y)=>String(x.created_at||'').localeCompare(String(y.created_at||'')));
     if(seq!==sup96.seq||sup96.uid!==uid)return;
     if(er){$43('#supBox').innerHTML='<p class="muted">⚠️ '+esc(er.message)+'</p>';return;}
     bo43=chat43({staff:true,uid,box:$43('#supBox'),bar:$43('#supBar43'),text:$43('#supReply'),empty:'<div class="hi96">עוד אין הודעות</div>',

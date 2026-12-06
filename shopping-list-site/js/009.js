@@ -364,7 +364,7 @@ let chatMsgs=[],chatUnread=0;
 (function(){const b=document.createElement('button');b.className='hbtn chatbtn';b.id='btnChat';b.title=T('התכתבות עם האתר','Chat with us');b.setAttribute('aria-label',T('התכתבות עם האתר','Chat with us'));
   b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/></svg><span class="bellbadge" id="chatBadge" hidden></span>';
   const bell=$9('#btnBell');bell.parentNode.insertBefore(b,bell);b.onclick=e=>{e.stopPropagation();openChat();};})();
-async function loadChat(){if(!sb||!authUser)return [];try{const {data,error}=await sb.from('support_messages').select('*').eq('user_id',authUser.id).order('created_at').limit(300);if(error)return null;chatMsgs=data||[];}catch(e){return null;}
+async function loadChat(){if(!sb||!authUser)return [];try{const {data,error}=await sb.from('support_messages').select('*').eq('user_id',authUser.id).order('created_at',{ascending:false}).limit(500);if(error)return null;chatMsgs=(data||[]).slice().sort((x,y)=>String(x.created_at||'').localeCompare(String(y.created_at||'')));}catch(e){return null;}
   chatUnread=chatMsgs.filter(m=>m.from_staff&&!m.read_by_user).length;const bd=$9('#chatBadge');bd.hidden=!chatUnread;bd.textContent=chatUnread;
   chatTell(chatMsgs.filter(m=>m.from_staff&&!m.read_by_user));
   return chatMsgs;}
