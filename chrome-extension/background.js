@@ -1,5 +1,5 @@
 // בודק כל דקה מה חדש באתר ומקפיץ התראה. השרת מחזיר רק מה שמותר לתפקיד של המחובר.
-import { rpc, getSession, getSettings, logout, siteUrl, KINDS, kindsForRole, ApiError, checkUpdate, getSeen } from './api.js';
+import { rpc, getSession, getSettings, logout, mfaNeeded, siteUrl, KINDS, kindsForRole, ApiError, checkUpdate, getSeen } from './api.js';
 // כמה מבקשות ההצטרפות שסומנו "קראתי" עדיין ממתינות (כדי להוריד רק אותן מהמספר)
 async function seenStillPending(seen) {
   try { return ((await rpc('staff_pending_items')) || []).filter(e => e.kind === 'bizreq' && seen['bizreq:' + e.ref]).length; } catch (e) { return 0; }
@@ -41,6 +41,8 @@ async function doPoll() {
   try {
     // בודקים כל פעם מחדש שעדיין בצוות — אם ההרשאה בוטלה, מתנתקים מיד
     const role = await rpc('my_role');
+    // מחכה לקוד אימות (אימות דו-שלבי) — לא מנתקים; החלון של התוסף מבקש את הקוד
+    if (!role && await mfaNeeded()) { await chrome.storage.local.remove('role'); await setBadge(0, true); return { loggedIn: true, mfa: true }; }
     if (!role) {
       await logout();
       notify('yam-revoked', false, 'הגישה לתוסף הסתיימה', 'החשבון כבר לא מוגדר כצוות באתר.', '');

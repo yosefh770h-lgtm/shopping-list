@@ -1,8 +1,8 @@
 // חלון התוסף: כניסה, מה ממתין לאישור, עדכונים אחרונים, חיפוש מחירים והגדרות
-import { login, logout, getSession, getSettings, saveSettings, siteUrl, KINDS, ROLE_NAMES, kindsForRole, rpc, getSeen, checkUpdate, searchPrices, searchProducts, groupPrices, DEFAULT_SITE } from './api.js';
+import { login, logout, verifyMfa, getSession, getSettings, saveSettings, siteUrl, KINDS, ROLE_NAMES, kindsForRole, rpc, getSeen, checkUpdate, searchPrices, searchProducts, groupPrices, DEFAULT_SITE } from './api.js';
 import { $, esc, icon, paintIcons, kindOf, eventCard, onActClick, itemAttr } from './ui.js';
 
-const VIEWS = ['vLogin', 'vMain', 'vSearch', 'vSettings'];
+const VIEWS = ['vLogin', 'vMfa', 'vMain', 'vSearch', 'vSettings'];
 const OLD_DAYS = 30;
 const send = msg => chrome.runtime.sendMessage(msg).catch(() => null);
 let filter = '';
@@ -10,7 +10,7 @@ let prevUnread = 0;
 
 function view(v) {
   for (const id of VIEWS) $('#' + id).hidden = id !== v;
-  $('#btnSettings').hidden = $('#btnSearch').hidden = v === 'vLogin';
+  $('#btnSettings').hidden = $('#btnSearch').hidden = v === 'vLogin' || v === 'vMfa';
   $('#btnSearch').classList.toggle('on', v === 'vSearch');
   $('main').scrollTop = 0;
 }
@@ -32,7 +32,8 @@ function pendingChip(k, n) {
 async function render() {
   const session = await getSession();
   if (!session) { $('#who').textContent = 'התראות ואישורים'; view('vLogin'); return; }
-  const st = await chrome.storage.local.get(['role', 'events', 'pending', 'lastPoll', 'lastError']);
+  const st = await chrome.storage.local.get(['role', 'events', 'pending', 'lastPoll', 'lastError', 'mfa']);
+  if (st.mfa && !st.role) { $('#who').textContent = session.email; showMfa(st.mfa); return; }
   const settings = await getSettings();
   const kinds = kindsForRole(st.role);
   $('#who').textContent = session.email + (ROLE_NAMES[st.role] ? ' · ' + ROLE_NAMES[st.role] : '');
@@ -174,7 +175,8 @@ $('#btnLogin').onclick = async () => {
   if (!email || !code) { $('#loginErr').textContent = 'צריך מייל וקוד'; return; }
   btn.disabled = true; btn.textContent = 'מתחבר...';
   try {
-    await login(email, code);
+    try { await login(email, code); }
+    catch (e) { if (e.code !== 'mfa_needed') throw e; $('#inCode').value = ''; await render(); return; }
     $('#inCode').value = '';
     await send({ type: 'reschedule' });
     await send({ type: 'poll' });
@@ -183,6 +185,32 @@ $('#btnLogin').onclick = async () => {
   finally { btn.disabled = false; btn.textContent = 'כניסה'; }
 };
 $('#inCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnLogin').click(); });
+
+// ---------- 🔐 קוד אימות (אחרי המייל והקוד) ----------
+let mfaKind = 'totp', mfaInfo = null;
+function showMfa(m) {
+  mfaInfo = m; if (current() !== 'vMfa') { mfaKind = m.totp ? 'totp' : 'alt'; $('#mfaErr').textContent = m.locked ? '🔒 יותר מדי קודים שגויים — נעול לשעה' : ''; }
+  const tot = mfaKind === 'totp', inp = $('#inMfa');
+  $('#mfaTxt').textContent = tot ? 'הקלידו את הקוד בן 6 הספרות מאפליקציית Authenticator.' : 'הקלידו את הקוד האישי שבחרתם, או אחד מקודי הגיבוי.';
+  inp.type = tot ? 'text' : 'password'; inp.inputMode = tot ? 'numeric' : 'text'; inp.maxLength = tot ? 6 : 64;
+  const k = $('#btnMfaKind'); k.hidden = !(m.totp && m.alt); k.textContent = tot ? '🔑 קוד אישי / קוד גיבוי' : '📱 קוד מהאפליקציה';
+  view('vMfa'); setTimeout(() => inp.focus(), 50);
+}
+$('#btnMfaKind').onclick = () => { mfaKind = mfaKind === 'totp' ? 'alt' : 'totp'; $('#inMfa').value = ''; $('#mfaErr').textContent = ''; showMfa(mfaInfo); };
+$('#btnMfa').onclick = async () => {
+  const code = $('#inMfa').value.trim(), btn = $('#btnMfa');
+  if (!code) return;
+  btn.disabled = true; $('#mfaErr').textContent = '';
+  try {
+    await verifyMfa(mfaKind, code);
+    $('#inMfa').value = '';
+    await send({ type: 'reschedule' }); await send({ type: 'poll' });
+    view('vMain'); await render(); loadTodo();
+  } catch (err) { $('#mfaErr').textContent = err.message || 'שגיאה'; if (err.code === 'not_staff') { view('vLogin'); $('#loginErr').textContent = err.message; } }
+  finally { btn.disabled = false; }
+};
+$('#inMfa').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnMfa').click(); });
+$('#btnMfaCancel').onclick = async () => { await logout(); view('vLogin'); render(); };
 
 $('#btnBO').onclick = () => openSite('');
 $('#btnRefresh').onclick = async () => {
