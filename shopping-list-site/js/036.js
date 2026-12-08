@@ -72,8 +72,11 @@ const _v28AskCity=askCity;askCity=function(){if(!authUser||state.follow||$28('#o
   if(needStep1_28())return openOnboarding28(1);
   if(!(p.onb&&(p.onb.done||p.onb.later)))return openOnboarding28(2);};
 /* תזכורת עדינה פעם ביום כשהפרופיל לא מלא */
+/* תזכורת למלא את הפרופיל — לא כל יום: אחרי 3, 7 ו-14 ימים, ואז מפסיקים (אפשר תמיד למלא מהאזור האישי) */
+const NUDGE28_GAP=[0,3,7,14];
 function nudge28(){if(!authUser||state.follow)return;const pct=profilePct28();if(pct>=100)return;const k=dayKey(new Date());const p=prof28();if(p.nudged===k)return;
-  if(p.onb&&p.onb.later&&Date.now()-p.onb.later<DAY_MS)return;p.nudged=k;meSave();
+  const n=+p.nudgeN||0;if(n>=NUDGE28_GAP.length||(p.nudgeAt&&Date.now()-p.nudgeAt<NUDGE28_GAP[n]*DAY_MS))return;
+  if(p.onb&&p.onb.later&&Date.now()-p.onb.later<DAY_MS)return;p.nudged=k;p.nudgeN=n+1;p.nudgeAt=Date.now();meSave();
   notify('onb-'+k,'order','📊 '+T('הפרופיל שלך מולא '+pct+'%','Your profile is '+pct+'% complete'),T('עוד כמה לחיצות — ויאמי תדע כמויות ותזכיר מה צריך. לחצו להשלמה','A few taps and Yami will know amounts'),'list');}
 document.addEventListener('click',e=>{const it=e.target.closest('[data-id^="onb-"],[data-nid^="onb-"]');if(it)setTimeout(()=>openOnboarding28(),50);});
 /* ---------- 📊 באזור האישי: אחוז מילוי + מה חסר ---------- */
@@ -107,7 +110,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-bystore28]')){s
 function dayBefore28(){if(!authUser||state.follow)return;const p=prof28();if(p.day==null||p.day==='')return;const now=new Date();const tomorrow=(now.getDay()+1)%7;if(+p.day!==tomorrow)return;
   const k='db-'+dayKey(now);if(inbox.some(x=>x.id===k))return;
   const inList=new Set(curList().items.filter(i=>!i.done).map(i=>i.n));
-  const names=Array.from(new Set([...(typeof dueItems==='function'?dueItems().map(x=>x.n):[]),...((p.staples)||[]),...((state.recurring||[]).filter(r=>!r.del).map(r=>r.n))])).filter(n=>!inList.has(n)).slice(0,12);
+  const names=Array.from(new Set([...dueItems().map(x=>x.n),...((p.staples)||[]),...((state.recurring||[]).filter(r=>!r.del).map(r=>r.n))])).filter(n=>!inList.has(n)&&sg98Keep(n)).slice(0,12);
   const label=names.map(n=>{const s=suggestQty28(n);return s?n+' ×'+s.q:n;});
   if(names.length)notifySugg(k,'🛒 '+T('מחר יום הקנייה שלך ('+orderDayName(+p.day)+') — מה צריך?','Tomorrow is your shopping day — what do you need?'),names,'list');
   else notify(k,'order','🛒 '+T('מחר יום הקנייה שלך ('+orderDayName(+p.day)+')','Tomorrow is your shopping day'),T('כדאי לבדוק מה חסר בבית 🙂','Check what is missing at home'),'list');

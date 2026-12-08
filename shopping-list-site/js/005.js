@@ -132,6 +132,7 @@ function cleanRoom(d){if(!d||typeof d!=='object')return d;
   if('pantry' in d){if(isObj(d.pantry))d.pantry=objMap(d.pantry,v=>v?true:undefined);else delete d.pantry;}
   if('stats' in d){if(isObj(d.stats))d.stats=objMap(d.stats,v=>{v=Number(v);return isFinite(v)&&v>0?Math.min(v,1e6):undefined;});else delete d.stats;}
   if('stock' in d){if(isObj(d.stock))d.stock=objMap(d.stock,v=>{if(!isObj(v))return undefined;const o=Object.assign({},v);const q=Number(o.q);o.q=isFinite(q)?q:1;if(o.ts!==undefined)o.ts=cleanTs(o.ts);return o;});else delete d.stock;}
+  ['sg98','nrd98'].forEach(k=>{if(k in d&&!isObj(d[k]))delete d[k];});
   if('me' in d){if(isObj(d.me)){const m=Object.assign({},d.me);m.address=isObj(m.address)?m.address:{};['stores','orders','providers'].forEach(k=>{m[k]=Array.isArray(m[k])?objArr(m[k]):[];});if(m.ts!==undefined)m.ts=cleanTs(m.ts);d.me=m;}else delete d.me;}
   return d;}
 /* "מצבות" — מה שנמחק נזכר 30 יום, כדי שמכשיר אחר שעוד מחזיק אותו לא יחזיר אותו בסנכרון */

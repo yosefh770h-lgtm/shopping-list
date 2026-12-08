@@ -29,10 +29,58 @@ function habits(){
   return habitMemo;
 }
 function usualStore(n){const p=habits().byName[n];return p&&p.store?p.store:'';}
-function dueItems(){
+/* ---------- 🧠 "כנראה נגמר" — חכם ולא חופר ----------
+   • שורות בקבלה שאינן מוצר (שקית גופיה/קנייה של הסופר, פיקדון, משלוח, הנחה...) — לא מציעים לעולם.
+     שקיות שהן מוצר (אשפה, הקפאה, סנדוויץ'...) — כן.
+   • לכל מוצר המשתמש יכול לבחור: "לא להציע לעולם" או "להזכיר כל X ימים" (state.sg98.m, משותף לבית ומסונכרן).
+   • הצעה יזומה (פעמון / יאמי מעצמה): מוצר שהוצע לא חוזר מיד — רק אחרי כמה ימים, וגם לא בכל רענון.
+     הציעו כמה פעמים ולא קנו, או ענו "לא" — המרווח מוכפל (2, 4, 8...). קנו בינתיים — מתחילים מחדש.
+   • כשהמשתמש עצמו מבקש ("מה כנראה נגמר") — מראים הכל חוץ ממה שנמחק לצמיתות ומשורות שאינן מוצר. */
+const BAG98=/^(?:\d+\s*)?שקי(?:ת|ות|ה)(?![\s\S]*(?:אשפה|זבל|הקפא|פריזר|אוכל|מזון|סנדו?ו?יץ|סנדביץ|ואקום|אפי|זיפ|לחם|כביס|צלי|קוקי|חימום|תינוק|חיתול|קקי|כלבים|ריח|נייר אפיה))/;
+const NOTPROD98=/^(?:דמי|עלות|תוספת)\s|פי?קדון|פקדון|משלוח|ליקוט|^הנחה|^הנחת|^זיכוי|^קופון|^שובר|^תו\s|^גיפט|^עיגול|^תרומה|^מועדון|^עמלה|^מע"?מ|^סה"?כ|^סך הכל|^עודף|^תשלום|^אשראי|^מזומן|^החזר|^ביטול/;
+function notProduct98(n){const t=String(n||'').replace(/['’`׳״]/g,'"').replace(/\s+/g,' ').trim();return !t||BAG98.test(t)||NOTPROD98.test(t);}
+function sg98(){let d=state.sg98;if(!d||typeof d!=='object'||Array.isArray(d))d=state.sg98={};
+  ['m','seen','no'].forEach(k=>{if(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))d[k]={};});return d;}
+/* מתי להציע שוב: לפי ההרגל, או לפי מה שהמשתמש בחר; כל "לא" / הצעה שלא נקנתה מכפילים */
+/* "לא" נספר רק עד שקונים שוב את המוצר */
+const noN98=(d,k,since)=>{const v=d.no[k];return v&&typeof v==='object'&&(+v.t||0)>(since||0)?+v.c||0:0;};
+function sg98Every(p){const d=sg98(),k=norm(p.n),m=d.m[k];if(m&&m.f)return 0;
+  const base=m&&m.every?m.every:p.every;if(!base)return 0;
+  const s=d.seen[k],ign=s&&s.t>=p.last?Math.max(0,(s.c||0)-1):0;
+  return base*Math.pow(2,Math.min(4,noN98(d,k,p.last)+ign));}
+function sg98Due(p,now,nag){if(notProduct98(p.n))return false;const d=sg98(),k=norm(p.n),m=d.m[k];
+  const every=sg98Every(p);if(!every)return false;
+  const from=Math.max(p.last,m&&m.every?(m.ts||0):0);if((now-from)/DAY_MS<every*0.9)return false;
+  if(!nag)return true;
+  /* הצעה יזומה: הוצע לאחרונה ולא נקנה מאז — מחכים לפחות 4 ימים (או חצי מהמרווח) */
+  const s=d.seen[k];return !(s&&s.t>p.last&&(now-s.t)/DAY_MS<Math.max(4,every*0.5));}
+/* יאמי לא אומרת כל פעם את אותו משפט */
+function sg98Line(ns){const lst=ns.join(', '),a=[
+  '⏰ לפי הקצב שלכם, כנראה כבר כמעט נגמר: '+lst+'. להוסיף לרשימה?',
+  '🛒 עבר בערך הזמן שבו '+GW2('את קונה','אתה קונה')+' '+lst+'. לשים ברשימה?',
+  '💡 אולי חסר בבית: '+lst+'? אם כן — אוסיף לרשימה.',
+  '🧺 תזכורת קטנה: '+lst+' — לפי הקניות הקודמות הגיע הזמן. להוסיף?'];
+  return T(a[Math.floor(Date.now()/DAY_MS)%a.length],'⏰ Based on your habits, probably running out: '+lst+'. Add to the list?');}
+/* nag=true — הצעה שיאמי/הפעמון מציעים מעצמם (עם המרווחים); בלי — כשהמשתמש ביקש */
+function dueItems(nag){
   const now=Date.now(),l=curList();const inList=new Set(l.items.filter(i=>!i.done).map(i=>i.n));
-  return habits().prods.filter(p=>p.count>=2&&p.every>0&&!inList.has(p.n)&&(now-p.last)/DAY_MS>=p.every*0.9).slice(0,12);
+  return habits().prods.filter(p=>(p.count>=2||sg98().m[norm(p.n)]&&sg98().m[norm(p.n)].every)&&!inList.has(p.n)&&sg98Due(p,now,nag)).slice(0,12);
 }
+/* שם בלי הרגל קנייה (מוצר קבוע בפרופיל, "חסר בבית") — לא מחוק לצמיתות, ולא הוצע בימים האחרונים */
+function sg98Keep(n){if(notProduct98(n))return false;const m=sg98().m[norm(n)];return !(m&&m.f);}
+function sg98Ok(n){if(!sg98Keep(n))return false;const d=sg98(),k=norm(n),m=d.m[k],s=d.seen[k];if(!s)return true;
+  const p=habits().byName[n];if(p&&p.last>s.t)return true;
+  return (Date.now()-s.t)/DAY_MS>=Math.max(4,(m&&m.every)||0)*Math.pow(2,Math.min(4,noN98(d,k)+Math.max(0,(s.c||0)-1)));}
+/* המוצרים האלה הוצעו עכשיו (יזום) — לא להציע אותם שוב מיד */
+function sg98Seen(names){const d=sg98(),now=Date.now();(names||[]).forEach(n=>{const k=norm(n);if(!k)return;const s=d.seen[k];
+  const p=habits().byName[n];const bought=!s||(p&&p.last>s.t);d.seen[k]={t:now,c:bought?1:(s.c||0)+1};});
+  const ks=Object.keys(d.seen);if(ks.length>300)ks.sort((a,b)=>d.seen[a].t-d.seen[b].t).slice(0,ks.length-300).forEach(k=>delete d.seen[k]);save();}
+/* ענו "לא" על הצעה — לומדים: בפעם הבאה מחכים כפליים */
+function sg98No(names){const d=sg98(),now=Date.now();(names||[]).forEach(n=>{const k=norm(n);if(k)d.no[k]={c:Math.min(4,noN98(d,k)+1),t:now};});save();}
+/* המשתמש בחר: f=לא להציע לעולם, every=כל X ימים, null=לחזור לאוטומטי */
+function sg98Set(n,v){const d=sg98(),k=norm(n);if(!k)return;
+  /* גם "חזרה לאוטומטי" נשמרת עם זמן — כדי שמכשיר אחר לא יחזיר את הבחירה הישנה */
+  d.m[k]=Object.assign({n:String(n).slice(0,60),ts:Date.now()},v||{});if(!v){d.no[k]={c:0,t:Date.now()};delete d.seen[k];}save();}
 /* הקנייה הקודמת — כולל קניות חלקיות באותו יום בכמה חנויות */
 function lastShopping(){
   const h=state.history;if(!h.length)return null;const t0=h[0].ts;
@@ -107,7 +155,25 @@ function openFinish(){
 /* ---------- פעמון — התראות ועדכונים מהמערכת ---------- */
 const INBOX_KEY='yamh_inbox';
 let inbox=[];try{inbox=JSON.parse(localStorage.getItem(INBOX_KEY)||'[]');if(!Array.isArray(inbox))inbox=[];}catch(e){inbox=[];}
-function saveInbox(){inbox=inbox.slice(0,80);try{localStorage.setItem(INBOX_KEY,JSON.stringify(inbox));}catch(e){}}
+function saveInbox(){inbox=inbox.slice(0,80);try{localStorage.setItem(INBOX_KEY,JSON.stringify(inbox));}catch(e){}nrdNote98();}
+/* ✔ "נקרא" עובר בין כל המכשירים של אותו חשבון (state.nrd98 — במפתח של המשתמש, מסונכרן בענן עם מיזוג, js/006.js extraMerge98):
+   קראו בטלפון / סימנו "נקרא" בהתראה של האפליקציה / לחצו על ההתראה — העדכון נקרא גם באתר ובמחשב, ולא קופץ שם שוב */
+const nrdU98=()=>(authUser&&authUser.id)||(state.user&&state.user.id)||'';
+function nrdMine98(){const u=nrdU98();if(!u)return null;const o=state.nrd98=state.nrd98&&typeof state.nrd98==='object'&&!Array.isArray(state.nrd98)?state.nrd98:{};
+  return o[u]=o[u]&&typeof o[u]==='object'?o[u]:{};}
+const nrdHas98=id=>{const a=nrdMine98();return !!(a&&a[id]);};
+function nrdNote98(){const a=nrdMine98();if(!a)return;let ch=0;const now=Date.now();
+  inbox.forEach(x=>{if(x&&x.read&&x.id&&!a[x.id]&&!/^chat:/.test(x.id)){a[x.id]=now;ch=1;}});if(!ch)return;
+  const old=now-30*DAY_MS,e=Object.entries(a).filter(x=>x[1]>old).sort((p,q)=>q[1]-p[1]).slice(0,200);
+  Object.keys(a).forEach(k=>delete a[k]);e.forEach(([k,v])=>{a[k]=v;});save();}
+function nrdApply98(){const a=nrdMine98();if(!a)return;let ch=0;inbox.forEach(x=>{if(x&&!x.read&&a[x.id]){x.read=true;ch=1;}});
+  if(ch){saveInbox();updateBell(false);if(document.querySelector('#notifOverlay.open'))renderNotif();}}
+/* לאפליקציה מ-2.3: מה שסימנו "נקרא" בהתראות בטלפון — נשמר גם אם העדכון עוד לא הגיע לפעמון במכשיר הזה */
+window.nrdFromApp98=R=>{const a=nrdMine98();if(!a||!Array.isArray(R))return;const now=Date.now();let ch=0;
+  R.forEach(id=>{if(typeof id==='string'&&id&&id.length<200&&!a[id]){a[id]=now;ch=1;}});if(ch)save();nrdApply98();};
+/* פתחו את האתר/האפליקציה מלחיצה על התראה בטלפון (?nid=...) — העדכון הזה נקרא */
+try{const q=new URLSearchParams(location.search),nid=q.get('nid');if(nid){q.delete('nid');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash);
+  const x=inbox.find(y=>y.id===nid);if(x){x.read=true;saveInbox();}}}catch(e){}
 const NCATS={deal:['🏷️','מבצעים על מוצרים שאני קונה ומחנויות שאני עוקב/ת','Deals on my products & followed stores'],drop:['📉','הוזלות מחיר','Price drops'],order:['⏰','זמני הזמנה ומוצרים שכנראה נגמרו','Order times & running-out items'],app:['🤖','גרסה חדשה לאפליקציה לאנדרואיד (למי שעוקב)','New Android app version (if you follow)']};
 function nCatOn(c){return !prefs.nOff||!prefs.nOff[c];}
 function sysNotify(title,body,tag,url){
@@ -120,9 +186,11 @@ function sysNotify(title,body,tag,url){
 function notify(id,cat,title,body,tab){
   if(!id||inbox.some(x=>x.id===id)||!nCatOn(cat))return false;
   const icon=(NCATS[cat]||['🔔'])[0];
-  inbox.unshift({id,cat,icon,title:String(title).slice(0,120),body:String(body||'').slice(0,300),tab:tab||'',ts:Date.now(),read:false});
-  saveInbox();updateBell(true);
-  if(prefs.notify)sysNotify(icon+' '+title,body,id,tab?'./?tab='+tab:'./');
+  /* כבר נקרא במכשיר אחר — נכנס לפעמון כנקרא, בלי צלצול ובלי התראה בטלפון */
+  const seen=nrdHas98(id);
+  inbox.unshift({id,cat,icon,title:String(title).slice(0,120),body:String(body||'').slice(0,300),tab:tab||'',ts:Date.now(),read:seen});
+  saveInbox();updateBell(!seen);
+  if(prefs.notify&&!seen)sysNotify(icon+' '+title,body,id,'./?'+(tab?'tab='+encodeURIComponent(tab)+'&':'')+'nid='+encodeURIComponent(id));
   return true;
 }
 function updateBell(ring){
@@ -678,9 +746,9 @@ function v7Offers(){
   const asked=()=>state.pending;
   const dow=new Date().getDay();const ord=meData().orders.filter(o=>+o.day===dow);
   if(ord.length&&!offeredToday('order')&&(dow!==6||new Date().getHours()>=19)){markOffered('order');botSay('⏰ '+T('תזכורת: היום יום הזמנה','Reminder: order day today')+' — '+ord.map(o=>(o.store||'')+(o.time?' '+T('בשעה','at')+' '+o.time:'')+(o.note?' ('+o.note+')':'')).join(' · '));}
-  const due=dueItems();
-  if(due.length&&!asked()&&!offeredToday('due')){markOffered('due');state.pending={items:due.map(p=>p.n)};save();
-    botSay('⏰ '+T('לפי ההרגלים שלך, כנראה נגמרו:','Based on your habits, probably running out:')+' '+due.map(p=>p.n).join(', ')+'\n'+T('להוסיף לרשימה? (כן/לא)','Add to the list? (yes/no)'));}
+  const due=dueItems(true);
+  if(due.length&&!asked()&&!offeredToday('due')){markOffered('due');const ns=due.map(p=>p.n);state.pending={items:ns,due98:1};sg98Seen(ns);
+    rc24Say(sg98Line(ns),[{l:'✅ '+T('כן, להוסיף','Yes, add'),s:T('כן','yes')},{l:T('לא עכשיו','Not now'),s:T('לא','no')},{l:'⚙️ '+T('לא להציע / כל כמה זמן','Stop / how often'),a:'sg98'}]);}
   else if(!curList().items.length&&state.history.length&&!offeredToday('reorder')){markOffered('reorder');botSay('🔁 '+T('הרשימה ריקה — '+GW2('רוצה','רוצה')+' להתחיל מהקנייה הקודמת? '+GW2('כתבי','כתוב')+' "קנייה קודמת"','The list is empty — start from last time? Write "last shopping"'));}
   if(!offeredToday('deals')&&storePosts.length){
     nearbyDeals(false).then(r=>{if(!r.deals.length||offeredToday('deals'))return;markOffered('deals');const mineHits=r.deals.filter(x=>x.hit.length);
@@ -694,7 +762,6 @@ document.querySelector('#botFab').onclick=()=>openBot();
 function v7AfterEnter(){
   if(!state.user)return;
   const dow=new Date().getDay();meData().orders.filter(o=>+o.day===dow&&(dow!==6||new Date().getHours()>=19)).forEach(o=>notify('order:'+o.id+':'+dayKey(new Date()),'order',T('היום יום הזמנה','Order day today')+(o.store?' — '+o.store:''),(o.time?T('בשעה ','at ')+o.time:'')+(o.note?' · '+o.note:''),'list'));
-  const due=dueItems();if(due.length)notify('due:'+dayKey(new Date()),'order',T('כנראה נגמרו: ','Probably running out: ')+due.slice(0,4).map(p=>p.n).join(', '),T('לפי ההרגלים שלך — אפשר להוסיף בלחיצה מהרשימה הריקה או מיאמי','Based on your habits'),'list');
   setTimeout(checkSaleAlerts,6000);
 }
 /* ביציאה — מנקים את ההתראות של המשתמש מהמכשיר */

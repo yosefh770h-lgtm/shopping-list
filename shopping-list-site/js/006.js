@@ -434,7 +434,7 @@ async function yamiCore(raw){
     if(YES.test(t)){
       const p=state.pending;state.pending=null;p.items.forEach(n=>addItem(n,''));
       return botSay('הוספתי הכל לרשימה ✅\n'+p.items.map(n=>'• '+n).join('\n'));}
-    if(/^(לא|בטל|אין|לא עכשיו|לא צריך)/.test(t)){state.pending=null;save();return botSay('בסדר, לא נוגעים 🙂');}
+    if(/^(לא|בטל|אין|לא עכשיו|לא צריך)/.test(t)){const pd=state.pending;state.pending=null;if(pd.due98)sg98No(pd.items);save();return botSay(pd.due98?'בסדר 🙂 אזכיר את זה רק בעוד כמה זמן.':'בסדר, לא נוגעים 🙂');}
   }
 
   /* דבר תורה הוסר: בקשה כזו מקבלת תשובה קצרה, ולא נכנסת לרשימה */
@@ -852,7 +852,18 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ================= סנכרון ענן — "חדר" משפחתי עם קוד ================= */
 /* customRecipes: מתכונים ששמרו פעם (לפני שהמתכונים הוסרו) — רק עוברים הלאה בסנכרון, כדי לא למחוק נתונים של משתמשים */
-const SYNC_KEYS=['lists','history','histClear','plans','planMeta','pantry','customPantry','customRecipes','stats','knowledge','me','tomb'];
+const SYNC_KEYS=['lists','history','histClear','plans','planMeta','pantry','customPantry','customRecipes','stats','knowledge','me','tomb','sg98','nrd98'];
+/* 🔔 sg98 — מה לא להציע / כל כמה זמן (לכל הבית), nrd98 — אילו עדכונים בפעמון כבר נקראו (לכל משתמש לחוד).
+   ממזגים ולא דורסים: בכל מוצר הבחירה האחרונה גוברת, ו"נקרא" במכשיר אחד — נקרא בכולם */
+function extraMerge98(r){if(!r||typeof r!=='object')return;
+  const o=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{},E=x=>Object.entries(o(x)).filter(([k])=>!/^(__proto__|constructor|prototype)$/.test(k));
+  if(r.sg98){const L=state.sg98=o(state.sg98),R=o(r.sg98);
+    L.m=o(L.m);E(R.m).forEach(([k,v])=>{if(v&&(!L.m[k]||(+v.ts||0)>(+L.m[k].ts||0)))L.m[k]=v;});
+    L.seen=o(L.seen);E(R.seen).forEach(([k,v])=>{if(v&&(!L.seen[k]||(+v.t||0)>(+L.seen[k].t||0)))L.seen[k]=v;});
+    L.no=o(L.no);E(R.no).forEach(([k,v])=>{if(v&&(!L.no[k]||(+v.t||0)>(+L.no[k].t||0)))L.no[k]=v;});}
+  if(r.nrd98){const L=state.nrd98=o(state.nrd98),old=Date.now()-30*864e5;
+    E(r.nrd98).forEach(([u,ids])=>{const a=L[u]=o(L[u]);E(ids).forEach(([id,t])=>{if(+t>old&&!(+a[id]>=+t))a[id]=+t;});});
+    if(typeof nrdApply98==='function')nrdApply98();}}
 /* האזור האישי (me) לא עובר לרשימה משותפת של מישהו אחר — רק לחדר שלי */
 /* ניקוי היסטוריה מכוון: מסמנים מתי — רק כך השרת מסכים לרוקן היסטוריה שיש בה קניות (הגנה מפני מחיקה בטעות) */
 function clearHist(){state.history=[];state.histClear=Date.now();save();renderHist();}
@@ -886,7 +897,7 @@ function applyRemote(remote,replaceLists){
   if(+remote.histClear>(+state.histClear||0)){state.histClear=+remote.histClear;state.history=state.history.filter(h=>h&&h.ts>state.histClear);}
   if(Array.isArray(remote.history)){const seen=new Set(state.history.map(h=>h.ts+'|'+h.listName));state.history=state.history.concat(remote.history.filter(h=>!seen.has(h.ts+'|'+h.listName))).sort((a,b)=>b.ts-a.ts).slice(0,300);}
   if(replaceLists&&Array.isArray(remote.history))state.history=remote.history;
-  planMerge(remote.plans,remote.planMeta);
+  planMerge(remote.plans,remote.planMeta);extraMerge98(remote);
   state.pantry=replaceLists?(remote.pantry||{}):{...(remote.pantry||{}),...(state.pantry||{})};
   state.customPantry=Array.from(new Set([...(state.customPantry||[]),...(remote.customPantry||[])]));
   const rs=remote.customRecipes||[];state.customRecipes=(state.customRecipes||[]).filter(r=>!rs.some(x=>norm(x.n)===norm(r.n))).concat(rs);
@@ -972,7 +983,7 @@ function pushCloud(){
       let base={};
       if(row&&row.data&&typeof row.data==='object'&&!Array.isArray(row.data)){base=cleanRoom(row.data);
         const before=JSON.stringify(state.lists);
-        planMerge(base.plans,base.planMeta);
+        planMerge(base.plans,base.planMeta);extraMerge98(base);
         if(Array.isArray(base.lists)&&base.lists.length)state.lists=mergeLists(state.lists,base.lists,base.tomb);
         else if(base.tomb){state.tomb=tombUnion(state.tomb,base.tomb);state.lists=tombApply(state.lists,state.tomb);}
         if(!state.lists.length)state.lists=defState().lists;

@@ -3696,6 +3696,50 @@ await test('📱 מסכי האבטחה בבק אופיס לא גולשים הצ�
   await ctx.close();
 });
 
+await test('💡 הצעות "כנראה נגמר": שקיות/פיקדון לא מוצעים, לא חוזרים בכל ריענון, "לא" מרחיק, מחיקה לצמיתות ו"כל X"; 🔔 "נקרא" עובר בין מכשירים', async () => {
+  const { ctx, page, errors } = await newPage();
+  const r = await page.evaluate(async () => {
+    state.user = { name: 'בודק', email: '', id: 'u1' };
+    const D = 864e5, now = Date.now(), trip = (d, items) => ({ ts: now - d * D, store: 'רמי לוי', listName: 'x', items: items.map((n) => ({ n })) });
+    state.history = [trip(1, ['שקית גופיה רמי לוי']), trip(8, ['חלב', 'שקית גופיה רמי לוי', 'פיקדון בקבוק', 'שקיות אשפה']), trip(15, ['חלב', 'שקית גופיה רמי לוי', 'פיקדון בקבוק', 'שקיות אשפה']), trip(22, ['חלב', 'שקיות אשפה'])];
+    state.lists[0].items = []; state.sg98 = {};
+    const o = {};
+    o.np = ['שקית גופיה שופרסל', 'שקיות', 'פיקדון בקבוק', 'דמי משלוח', 'הנחת מועדון'].every(notProduct98) && !['שקיות אשפה', 'שקיות הקפאה', 'חלב'].some(notProduct98);
+    o.due1 = dueItems(true).map((p) => p.n);
+    sg98Seen(o.due1); o.due2 = dueItems(true).map((p) => p.n); o.ask = dueItems().map((p) => p.n);
+    sg98No(['חלב']); state.sg98.seen = {}; o.afterNo = dueItems(true).map((p) => p.n);
+    sg98Set('חלב', { f: 1 }); o.forever = dueItems().map((p) => p.n);
+    sg98Set('חלב', { every: 30 }); o.every30 = dueItems().map((p) => p.n);
+    sg98Set('חלב', null); state.sg98.no = {};
+    // 🔔 נקרא
+    inbox = []; notify('t:1', 'deal', 'בדיקה', 'x', 'list'); inbox[0].read = true; saveInbox();
+    o.noted = !!(state.nrd98.u1 && state.nrd98.u1['t:1']);
+    inbox = []; seen16.delete('t:1'); /* כמו במכשיר אחר */ notify('t:1', 'deal', 'בדיקה', 'x', 'list'); o.cameRead = inbox[0].read === true;
+    notify('t:2', 'deal', 'עוד', 'x', 'list'); extraMerge98({ nrd98: { u1: { 't:2': Date.now() } } }); o.remote = inbox.find((x) => x.id === 't:2').read === true;
+    return o;
+  });
+  assert(r.np, 'זיהוי שורות שאינן מוצר');
+  assert(r.due1.includes('חלב') && r.due1.includes('שקיות אשפה') && !r.due1.some((n) => /גופיה|פיקדון/.test(n)), 'מה שכנראה נגמר: ' + r.due1);
+  assert(!r.due2.length, 'אחרי שהוצע — לא חוזר מיד: ' + r.due2);
+  assert(r.ask.includes('חלב'), 'כשהמשתמש מבקש — מראים');
+  assert(!r.afterNo.includes('חלב'), '"לא" מכפיל את המרווח');
+  assert(!r.forever.includes('חלב'), 'נמחק לצמיתות');
+  assert(!r.every30.includes('חלב'), 'כל 30 יום — עוד לא הגיע הזמן');
+  assert(r.noted && r.cameRead && r.remote, '🔔 נקרא: ' + JSON.stringify(r));
+  // החלון: מחיקה לצמיתות שואלת קודם
+  await page.evaluate(() => openSugg98(['חלב', 'שקיות אשפה']));
+  await page.waitForTimeout(300);
+  await page.click('#v8SheetBody [data-n98="חלב"] [data-del98]');
+  await page.waitForTimeout(300);
+  const ask = await page.evaluate(() => document.body.innerText.includes('בטוח למחוק לצמיתות'));
+  assert(ask, 'אין שאלת אישור');
+  await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+  const f = await page.evaluate(() => !!(state.sg98.m['חלב'] && state.sg98.m['חלב'].f));
+  assert(f, 'לא נמחק אחרי אישור');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
