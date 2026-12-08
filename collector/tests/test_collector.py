@@ -1710,3 +1710,50 @@ def test_no_price_deal_gifts_and_coupons():
     assert no("הגדלת סל- אוראו ב5.9", 3)
     assert no("במבה 2 ב-10 בכרטיס אשראי", 2)
     assert not no("במבה 3 ב-12", 3) and not no("קנה 2 קבל 1 חינם", 3) and not no("סופגניה++ 30ב59.9", 30)
+
+
+def test_kt_paged_list_format():
+    """משנת יוסף (קיי.טי) עברה (12.2026) מרשימה במערך ל-{"data": [...], "page", "last_page"} — זה הפיל את האיסוף
+    ב-"'str' object has no attribute 'get'". שני הפורמטים צריכים לעבוד, ועמוד ישן מהיום עוצר את הדפדוף."""
+    from yam import sources
+
+    class R:
+        def __init__(self, data):
+            self._data = data
+
+        def json(self):
+            return self._data
+
+    def row(n):
+        return {"type": "PriceFull", "name": n, "url": "https://kt-prices.s3.eu-central-003.backblazeb2.com/" + n}
+
+    today = "PriceFull5144744100002-001-001-20261208-000001.xml.gz"
+    older = "PriceFull5144744100002-001-001-20261129-000002.xml.gz"
+    pages = {1: {"data": [row(today), {"type": "Stores", "name": "Stores5144744100002-000-20261208-000000.xml.gz",
+                                       "url": "https://kt/x"}, "junk"], "page": 1, "last_page": 3, "size": 30},
+             2: {"data": [row(older)], "page": 2, "last_page": 3, "size": 30},
+             3: {"data": [row("PriceFull5144744100002-001-001-20261120-000001.xml.gz")], "page": 3, "last_page": 3}}
+    seen = []
+
+    class FakeHttp:
+        def get(self, url, **k):
+            seen.append(url)
+            return R(pages[int(url.split("page=")[1]) if "page=" in url else 1])
+
+    day = dt.date(2026, 12, 8)
+    assert sources.list_files(FakeHttp(), "MESHMAT_YOSEF_2", "pricefull", day) == [(today, row(today)["url"])]
+    assert len(seen) == 2  # עמוד 2 כולו ישן — לא ממשיכים לעמוד 3
+
+    class Old(FakeHttp):
+        def get(self, url, **k):
+            return R([row(today)])
+    assert sources.list_files(Old(), "MESHMAT_YOSEF_2", "pricefull", day) == [(today, row(today)["url"])]
+
+    class Weird(FakeHttp):
+        def get(self, url, **k):
+            return R("not a list")
+    try:
+        sources.list_files(Weird(), "MESHMAT_YOSEF_2", "pricefull", day)
+        raise AssertionError("צריך לזרוק")
+    except RuntimeError as e:
+        assert "פורמט לא מוכר" in str(e)
