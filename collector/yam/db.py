@@ -374,7 +374,7 @@ def chain_deals(con, chain, min_share=0.5):
            group by pr.promo_id having n >= ?""", (chain, today, today, need)).fetchall()
     out = {}
     for r in rows:
-        if xmlparse.payment_only(r["description"]):  # נשמר לפני שהתחלנו לסנן — רק בסיבוס / בכרטיס מסוים
+        if xmlparse.no_price_deal(r["description"], r["min_qty"]):  # נשמר לפני שהתחלנו לסנן — בכרטיס מסוים / מתנה
             continue
         codes = con.execute(
             "select distinct pi.code from promo_items pi join stores s on s.id = pi.store where s.chain=? and pi.promo_id=? limit 2000",

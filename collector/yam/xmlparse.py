@@ -268,6 +268,16 @@ def payment_only(description):
     return bool(PAYMENT_ONLY.search(description or ""))
 
 
+# מתנה בקנייה / קופון / "הגדלת סל" (מוצר נוסף במחיר מיוחד) — לא מחיר מבצע על המוצר עצמו.
+# רמי לוי כותבים בהם את סכום הקנייה באגורות ב-MinQty ("קנה ב-59.90 ש ח - קבל מתנה" ← 5990 יחידות).
+NOT_A_PRICE = re.compile(r"מתנה|הגדלת סל|קופון|הטבת|שובר")
+
+
+def no_price_deal(description, min_qty=None):
+    """מבצע שלא נותן מחיר מבצע לכל הלקוחות: רק באמצעי תשלום מסוים, מתנה / קופון, או כמות לא הגיונית."""
+    return payment_only(description) or bool(NOT_A_PRICE.search(description or "")) or (min_qty or 0) > 100
+
+
 def _when(rec, d, h):
     day = first(rec, d)
     hour = first(rec, h)
@@ -307,7 +317,7 @@ def parse_promos(path_or_bytes, file_name=""):
             if c:
                 p["codes"].add(c[:20])
     for p in promos.values():
-        if payment_only(p["description"]):
+        if no_price_deal(p["description"], p["min_qty"]):
             p["public"] = 0
     chain_id = re.sub(r"\D", "", first(ctx, "chainid")) or ids_from_filename(file_name)[0]
     sid = re.sub(r"\D", "", first(ctx, "storeid"))
