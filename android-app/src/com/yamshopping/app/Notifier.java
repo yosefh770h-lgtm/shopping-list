@@ -42,8 +42,13 @@ final class Notifier {
 
     /** התראה שפותחת דף באתר שלנו (או את האפליקציה) */
     static void showUrl(Context c, String channel, int id, String title, String body, String url) {
+        showUrl(c, channel, id, title, body, url, null);
+    }
+
+    /** tag = המזהה של אותו עדכון בפעמון באתר (למשל shb45:2026-12-11), כדי ש"סמן כנקרא" יסמן אותו גם שם (2.3) */
+    static void showUrl(Context c, String channel, int id, String title, String body, String url, String tag) {
         // 2.0: תזכורות והודעות — עם הכפתורים "פתח"/"פתח רשימה" ו"סמן כנקרא" ישר בהתראה
-        if (CH_GENERAL.equals(channel) || CH_NOTICES.equals(channel)) { BellActions.show(c, channel, id, title, body, url, null); return; }
+        if (CH_GENERAL.equals(channel) || CH_NOTICES.equals(channel)) { BellActions.show(c, channel, id, title, body, url, tag); return; }
         Intent i = new Intent(c, AppActivity.class);
         i.setAction(Intent.ACTION_VIEW);
         Uri u = url == null || url.isEmpty() ? null : Uri.parse(url);

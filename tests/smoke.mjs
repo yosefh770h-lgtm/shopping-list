@@ -3716,8 +3716,19 @@ await test('💡 הצעות "כנראה נגמר": שקיות/פיקדון לא 
     o.noted = !!(state.nrd98.u1 && state.nrd98.u1['t:1']);
     inbox = []; seen16.delete('t:1'); /* כמו במכשיר אחר */ notify('t:1', 'deal', 'בדיקה', 'x', 'list'); o.cameRead = inbox[0].read === true;
     notify('t:2', 'deal', 'עוד', 'x', 'list'); extraMerge98({ nrd98: { u1: { 't:2': Date.now() } } }); o.remote = inbox.find((x) => x.id === 't:2').read === true;
+    // 🗑️ מחיקה במכשיר אחר
+    notify('t:3', 'deal', 'למחוק', 'x', 'list'); extraMerge98({ nrd98: { u1: { '~t:3': Date.now() } } }); o.gone = !inbox.some((x) => x.id === 't:3');
+    seen16.delete('t:3'); o.noBack = notify('t:3', 'deal', 'למחוק', 'x', 'list') === false;
+    // 🥛 קנו יותר מהרגיל — יספיק ליותר זמן
+    state.history = [{ ts: now - 8 * D, items: [{ n: 'קפה', q: '3' }] }, { ts: now - 15 * D, items: [{ n: 'קפה', q: '1' }] }, { ts: now - 22 * D, items: [{ n: 'קפה', q: '1' }] }];
+    o.qty = !dueItems().some((p) => p.n === 'קפה');
+    // הצעה בפעמון שלא נפתח — לא נספרת כ"התעלמות"
+    state.sg98 = {}; sg98Seen(['קפה'], false); o.unseen = state.sg98.seen['קפה'].c === 0 && state.sg98.seen['קפה'].w === 1; sg98Shown(['קפה']); o.shown = state.sg98.seen['קפה'].c === 1;
     return o;
   });
+  assert(r.gone && r.noBack, '🗑️ מחיקה לא עברה בין מכשירים');
+  assert(r.qty, 'כמות גדולה לא האריכה את הזמן');
+  assert(r.unseen && r.shown, 'ספירת הצעה שלא נראתה');
   assert(r.np, 'זיהוי שורות שאינן מוצר');
   assert(r.due1.includes('חלב') && r.due1.includes('שקיות אשפה') && !r.due1.some((n) => /גופיה|פיקדון/.test(n)), 'מה שכנראה נגמר: ' + r.due1);
   assert(!r.due2.length, 'אחרי שהוצע — לא חוזר מיד: ' + r.due2);

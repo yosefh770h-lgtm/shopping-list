@@ -4,7 +4,7 @@
    נפתח מ: ⚙️ בהצעה שבפעמון, הכפתור בהודעה של יאמי, הגדרות ← גודל תצוגה ונוחות, או כשכותבים ליאמי "ההצעות שלי". */
 const SG98_EVERY=[[7,'כל שבוע','Every week'],[14,'כל שבועיים','Every 2 weeks'],[21,'כל 3 שבועות','Every 3 weeks'],[30,'כל חודש','Every month'],[60,'כל חודשיים','Every 2 months'],[90,'כל 3 חודשים','Every 3 months'],[180,'כל חצי שנה','Every 6 months']];
 (function(){const st=document.createElement('style');st.textContent=
-  '.sg98 p.lead{margin:0 0 10px;color:var(--muted)}.sg98 h4{margin:14px 0 6px}'+
+  '.sg98 p.lead{margin:0 0 10px;color:var(--muted)}.sg98 p.lead small{display:block;margin-top:4px}.sg98 h4{margin:14px 0 6px}'+
   '.sg98 .row98{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--chipbr)}'+
   '.sg98 .row98 b{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}.sg98 .row98 small{display:block;font-weight:400;color:var(--muted)}'+
   '.sg98 .row98 select{flex:1 1 0;min-width:0;padding:6px 8px;border-radius:10px;border:1px solid var(--chipbr);background:var(--inputbg);color:var(--text);font:inherit}'+
@@ -25,7 +25,7 @@ function openSugg98(names){
   const top=Array.from(new Set((names&&names.length?names:dueItems().map(p=>p.n)).filter(sg98Keep)));
   const more=set.filter(n=>!top.includes(n));
   const b=openSheet('💡 '+T('ההצעות של יאמי','Yami\'s suggestions'),'<div class="sg98">'+
-    '<p class="lead">'+T('יאמי מציעה מוצרים שכנראה נגמרו, לפי הקניות שלכם. לכל מוצר אפשר לבחור כל כמה זמן להזכיר — או למחוק לצמיתות.','Yami suggests items that are probably running out. Choose how often per item, or remove it for good.')+'</p>'+
+    '<p class="lead">'+T('יאמי מציעה מוצרים שכנראה נגמרו, לפי הקניות שלכם. לכל מוצר אפשר לבחור כל כמה זמן להזכיר — או למחוק לצמיתות.','Yami suggests items that are probably running out. Choose how often per item, or remove it for good.')+(state.follow||state.room?' <small>👨‍👩‍👧 '+T('הבחירות חלות על כל מי שמשתף את הרשימה בבית.','Choices apply to everyone sharing the list.')+'</small>':'')+'</p>'+
     (top.length?'<h4>'+(names&&names.length?T('בהצעה הזו','In this suggestion'):T('מה שכנראה נגמר עכשיו','Probably running out now'))+'</h4>'+top.map(sg98Row).join(''):'<p class="muted-note">'+T('כרגע אין הצעות 🙂','No suggestions right now 🙂')+'</p>')+
     (more.length?'<h4>⏰ '+T('בחרתם כל כמה זמן','Custom timing')+'</h4>'+more.map(sg98Row).join(''):'')+
     (muted.length?'<h4>🚫 '+T('לא מוצעים לעולם','Never suggested')+'</h4>'+muted.map(n=>'<div class="row98" data-n98="'+esc(n)+'"><b>'+esc(emojiOf(n)+' '+n)+'</b><button type="button" data-back98>↩️ '+T('להחזיר','Restore')+'</button></div>').join(''):'')+
@@ -43,7 +43,7 @@ function sg98Drop(n){let ch=0;inbox.forEach(x=>{if(Array.isArray(x.sugg)&&x.sugg
   inbox=inbox.filter(x=>!Array.isArray(x.sugg)||x.sugg.length);if(ch){saveInbox();updateBell(false);}
   const p=state.pending;if(p&&p.due98&&Array.isArray(p.items)){p.items=p.items.filter(y=>y!==n);if(!p.items.length)state.pending=null;save();}}
 /* 🔔 בפעמון: ⚙️ ליד כל הצעה, ובלי מה שכבר נמחק */
-{const _r=renderNotif;renderNotif=function(){inbox.forEach(x=>{if(Array.isArray(x.sugg))x.sugg=x.sugg.filter(sg98Keep);});const r=_r.apply(this,arguments);
+{const _r=renderNotif;renderNotif=function(){inbox.forEach(x=>{if(Array.isArray(x.sugg)){x.sugg=x.sugg.filter(sg98Keep);sg98Shown(x.sugg);}});const r=_r.apply(this,arguments);
   inbox.forEach(x=>{if(!x.sugg||!x.sugg.length)return;const row=document.querySelector('#notifBody [data-nid="'+CSS.escape(x.id)+'"] .suggrow');
     if(row&&!row.querySelector('[data-sg98]'))row.insertAdjacentHTML('beforeend','<button class="mini" data-sg98="'+esc(x.id)+'">⚙️ '+T('לא להציע / כל כמה זמן','Stop / how often')+'</button>');});return r;};}
 document.querySelector('#notifBody').addEventListener('click',e=>{const b=e.target.closest('[data-sg98]');if(!b)return;e.stopPropagation();

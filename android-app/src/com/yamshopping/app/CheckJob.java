@@ -7,6 +7,7 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -144,7 +145,7 @@ public class CheckJob extends JobService {
             Release.Info r = Release.best(c);
             if (r == null || r.version.equals(p.getString("ver_told", ""))) return;
             Notifier.showUrl(c, Notifier.CH_UPDATES, 6601, "🔄 גרסה חדשה לאפליקציה (" + r.version + ")",
-                    (r.notes.isEmpty() ? "" : r.notes + "\n") + "לוחצים כאן לעדכון בתוך האפליקציה", SITE + "/?appupdate=1");
+                    (r.notes.isEmpty() ? "" : r.notes + "\n") + "לוחצים כאן לעדכון בתוך האפליקציה", SITE + "/?appupdate=1&nid=" + Uri.encode("apk-" + r.version));
             p.edit().putString("ver_told", r.version).apply();
         } catch (Exception ignored) {
         }
@@ -179,7 +180,7 @@ public class CheckJob extends JobService {
         if (h < 8 || h >= 14) return;
         String day = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(now.getTime());
         if (day.equals(p.getString("shb_told", ""))) return;
-        Notifier.showUrl(c, Notifier.CH_GENERAL, 6620, "🕯️ ערב שבת קודש", "כדאי לבדוק את רשימת הקניות לשבת — מה עוד חסר?", SITE + "/?tab=list");
+        Notifier.showUrl(c, Notifier.CH_GENERAL, 6620, "🕯️ ערב שבת קודש", "כדאי לבדוק את רשימת הקניות לשבת — מה עוד חסר?", SITE + "/?tab=list", "shb45:" + day);
         p.edit().putString("shb_told", day).apply();
     }
 

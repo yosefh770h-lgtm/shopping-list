@@ -460,7 +460,7 @@ $9('#meBody').addEventListener('click',async e=>{const q=e.target.closest('[data
 },true);
 
 /* ---------- פעמון: הצעות להוספה + הודעה לקהילה ---------- */
-function notifySugg(id,title,names,tab){if(!names.length||inbox.some(x=>x.id===id))return;const seen=nrdHas98(id);inbox.unshift({id,cat:'order',icon:'💡',title,body:names.join(', '),sugg:names.slice(0,12),tab:tab||'list',ts:Date.now(),read:seen});saveInbox();updateBell(!seen);}
+function notifySugg(id,title,names,tab){if(!names.length||inbox.some(x=>x.id===id)||nrdGone98(id))return;const seen=nrdHas98(id);inbox.unshift({id,cat:'order',icon:'💡',title,body:names.join(', '),sugg:names.slice(0,12),tab:tab||'list',ts:Date.now(),read:seen});saveInbox();updateBell(!seen);}
 const _v9RenderNotif=renderNotif;
 renderNotif=function(){_v9RenderNotif();const b=$9('#notifBody');
   b.insertAdjacentHTML('afterbegin','<p class="muted-note" style="background:var(--chipbg);border-radius:10px;padding:8px 10px">💚 '+T('האתר נועד לעזור לאנשים — נא לדווח רק מחירים ומידע נכונים. כל דיווח עוזר לכולם לחסוך.','This site exists to help people — please report only correct information.')+'</p>');
@@ -474,7 +474,7 @@ function makeSuggestions(){
   const due=dueItems(true).map(p=>p.n);const staples=((meData().profile||{}).staples||[]).filter(n=>!pantryHas(n));const miss=(state.missingHome||[]);
   const names=Array.from(new Set(due.concat(miss.concat(staples).filter(sg98Ok)))).filter(n=>!inList.has(n));
   const id='sugg:'+dayKey(new Date());
-  if(names.length&&!inbox.some(x=>x.id===id)){notifySugg(id,T('💡 הצעה: אולי להוסיף לרשימה?','💡 Suggestion: add to your list?'),names,'list');sg98Seen(names.slice(0,12));}
+  if(names.length&&!inbox.some(x=>x.id===id)){notifySugg(id,T('💡 הצעה: אולי להוסיף לרשימה?','💡 Suggestion: add to your list?'),names,'list');sg98Seen(names.slice(0,12),false);}
 }
 
 /* ---------- יאמי: אוצר מילים רחב יותר + פעולות לבעלי עסקים ---------- */

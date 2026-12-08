@@ -17,12 +17,15 @@ function habits(){
   state.history.forEach(h=>{
     const st=String(h.store||'').trim();if(st){stores[st]=(stores[st]||0)+1;withStore++;}
     const d=new Date(h.ts);dows[d.getDay()]++;const hr=d.getHours();const part=hr<12?T('בוקר','morning'):hr<17?T('צהריים','afternoon'):T('ערב','evening');hours[part]=(hours[part]||0)+1;
-    (h.items||[]).forEach(i=>{if(!i||!i.n)return;items++;const p=prods[i.n]||(prods[i.n]={n:i.n,e:i.e||emojiOf(i.n),count:0,stores:{},times:[]});p.count++;p.times.push(h.ts);if(st)p.stores[st]=(p.stores[st]||0)+1;});
+    (h.items||[]).forEach(i=>{if(!i||!i.n)return;items++;const p=prods[i.n]||(prods[i.n]={n:i.n,e:i.e||emojiOf(i.n),count:0,stores:{},times:[]});p.count++;p.times.push(h.ts);const q=parseFloat(String(i.q||'').replace(/[^\d.]+/,''))||1;(p.qa=p.qa||[]).push([h.ts,q>0&&q<1000?q:1]);if(st)p.stores[st]=(p.stores[st]||0)+1;});
   });
   const list=Object.values(prods).map(p=>{
     p.times.sort((a,b)=>a-b);p.last=p.times[p.times.length-1];
     const days=Array.from(new Set(p.times.map(t=>Math.floor(t/DAY_MS))));
     p.every=days.length>=2?Math.max(1,Math.round((days[days.length-1]-days[0])/(days.length-1))):0;
+    /* בפעם האחרונה קנו יותר מהרגיל (למשל 6 חלב במקום 2) — זה יספיק ליותר זמן (עד פי 3) */
+    const qs=p.qa.map(x=>x[1]).sort((x,y)=>x-y),med=qs[Math.floor((qs.length-1)/2)]||1,lastQ=p.qa.filter(x=>x[0]===p.last).reduce((t,x)=>t+x[1],0)||1;
+    p.qMul=Math.min(3,Math.max(1,lastQ/med));
     const se=Object.entries(p.stores).sort((a,b)=>b[1]-a[1]);p.store=se.length?se[0][0]:'';p.storePct=se.length?Math.round(100*se[0][1]/p.count):0;
     return p;}).sort((a,b)=>b.count-a.count||b.last-a.last);
   habitMemo={prods:list,byName:prods,stores,dows,hours,trips:state.history.length,items,withStore};habitMemoKey=key;
@@ -45,7 +48,7 @@ function sg98(){let d=state.sg98;if(!d||typeof d!=='object'||Array.isArray(d))d=
 /* "לא" נספר רק עד שקונים שוב את המוצר */
 const noN98=(d,k,since)=>{const v=d.no[k];return v&&typeof v==='object'&&(+v.t||0)>(since||0)?+v.c||0:0;};
 function sg98Every(p){const d=sg98(),k=norm(p.n),m=d.m[k];if(m&&m.f)return 0;
-  const base=m&&m.every?m.every:p.every;if(!base)return 0;
+  const base=m&&m.every?m.every:Math.round(p.every*(p.qMul||1));if(!base)return 0;
   const s=d.seen[k],ign=s&&s.t>=p.last?Math.max(0,(s.c||0)-1):0;
   return base*Math.pow(2,Math.min(4,noN98(d,k,p.last)+ign));}
 function sg98Due(p,now,nag){if(notProduct98(p.n))return false;const d=sg98(),k=norm(p.n),m=d.m[k];
@@ -72,9 +75,11 @@ function sg98Ok(n){if(!sg98Keep(n))return false;const d=sg98(),k=norm(n),m=d.m[k
   const p=habits().byName[n];if(p&&p.last>s.t)return true;
   return (Date.now()-s.t)/DAY_MS>=Math.max(4,(m&&m.every)||0)*Math.pow(2,Math.min(4,noN98(d,k)+Math.max(0,(s.c||0)-1)));}
 /* המוצרים האלה הוצעו עכשיו (יזום) — לא להציע אותם שוב מיד */
-function sg98Seen(names){const d=sg98(),now=Date.now();(names||[]).forEach(n=>{const k=norm(n);if(!k)return;const s=d.seen[k];
-  const p=habits().byName[n];const bought=!s||(p&&p.last>s.t);d.seen[k]={t:now,c:bought?1:(s.c||0)+1};});
+/* shown=false (נכנס לפעמון, עוד לא ראו): רק מונעים חזרה מיד; "הוצע ולא נקנה" נספר כשבאמת פותחים את הפעמון (sg98Shown) */
+function sg98Seen(names,shown){if(shown===undefined)shown=true;const d=sg98(),now=Date.now();(names||[]).forEach(n=>{const k=norm(n);if(!k)return;const s=d.seen[k];
+  const p=habits().byName[n];const c=!s||(p&&p.last>s.t)?0:(s.c||0);d.seen[k]=shown?{t:now,c:c+1}:{t:now,c,w:1};});
   const ks=Object.keys(d.seen);if(ks.length>300)ks.sort((a,b)=>d.seen[a].t-d.seen[b].t).slice(0,ks.length-300).forEach(k=>delete d.seen[k]);save();}
+function sg98Shown(names){const d=sg98();let ch=0;(names||[]).forEach(n=>{const s=d.seen[norm(n)];if(s&&s.w){delete s.w;s.c=(s.c||0)+1;ch=1;}});if(ch)save();}
 /* ענו "לא" על הצעה — לומדים: בפעם הבאה מחכים כפליים */
 function sg98No(names){const d=sg98(),now=Date.now();(names||[]).forEach(n=>{const k=norm(n);if(k)d.no[k]={c:Math.min(4,noN98(d,k)+1),t:now};});save();}
 /* המשתמש בחר: f=לא להציע לעולם, every=כל X ימים, null=לחזור לאוטומטי */
@@ -162,11 +167,14 @@ const nrdU98=()=>(authUser&&authUser.id)||(state.user&&state.user.id)||'';
 function nrdMine98(){const u=nrdU98();if(!u)return null;const o=state.nrd98=state.nrd98&&typeof state.nrd98==='object'&&!Array.isArray(state.nrd98)?state.nrd98:{};
   return o[u]=o[u]&&typeof o[u]==='object'?o[u]:{};}
 const nrdHas98=id=>{const a=nrdMine98();return !!(a&&a[id]);};
-function nrdNote98(){const a=nrdMine98();if(!a)return;let ch=0;const now=Date.now();
+/* 🗑️ מה שנמחק מהפעמון (או "ניקוי") — נשמר כ-"~מזהה" ונמחק גם בשאר המכשירים, ולא חוזר */
+const nrdGone98=id=>{const a=nrdMine98();return !!(a&&a['~'+id]);};
+function nrdDel98(ids){const a=nrdMine98();if(!a)return;const now=Date.now();(ids||[]).forEach(id=>{if(id&&!/^chat:/.test(id))a['~'+id]=now;});nrdNote98(true);}
+function nrdNote98(force){const a=nrdMine98();if(!a)return;let ch=!!force;const now=Date.now();
   inbox.forEach(x=>{if(x&&x.read&&x.id&&!a[x.id]&&!/^chat:/.test(x.id)){a[x.id]=now;ch=1;}});if(!ch)return;
-  const old=now-30*DAY_MS,e=Object.entries(a).filter(x=>x[1]>old).sort((p,q)=>q[1]-p[1]).slice(0,200);
+  const old=now-30*DAY_MS,e=Object.entries(a).filter(x=>x[1]>old).sort((p,q)=>q[1]-p[1]).slice(0,300);
   Object.keys(a).forEach(k=>delete a[k]);e.forEach(([k,v])=>{a[k]=v;});save();}
-function nrdApply98(){const a=nrdMine98();if(!a)return;let ch=0;inbox.forEach(x=>{if(x&&!x.read&&a[x.id]){x.read=true;ch=1;}});
+function nrdApply98(){const a=nrdMine98();if(!a)return;let ch=0;const n=inbox.length;inbox=inbox.filter(x=>!(x&&a['~'+x.id]));if(inbox.length!==n)ch=1;inbox.forEach(x=>{if(x&&!x.read&&a[x.id]){x.read=true;ch=1;}});
   if(ch){saveInbox();updateBell(false);if(document.querySelector('#notifOverlay.open'))renderNotif();}}
 /* לאפליקציה מ-2.3: מה שסימנו "נקרא" בהתראות בטלפון — נשמר גם אם העדכון עוד לא הגיע לפעמון במכשיר הזה */
 window.nrdFromApp98=R=>{const a=nrdMine98();if(!a||!Array.isArray(R))return;const now=Date.now();let ch=0;
@@ -184,7 +192,7 @@ function sysNotify(title,body,tag,url){
   if('serviceWorker' in navigator)navigator.serviceWorker.getRegistration().then(r=>{if(r&&r.showNotification)r.showNotification(title,opt).catch(direct);else direct();}).catch(direct);else direct();
 }
 function notify(id,cat,title,body,tab){
-  if(!id||inbox.some(x=>x.id===id)||!nCatOn(cat))return false;
+  if(!id||inbox.some(x=>x.id===id)||!nCatOn(cat)||nrdGone98(id))return false;
   const icon=(NCATS[cat]||['🔔'])[0];
   /* כבר נקרא במכשיר אחר — נכנס לפעמון כנקרא, בלי צלצול ובלי התראה בטלפון */
   const seen=nrdHas98(id);
