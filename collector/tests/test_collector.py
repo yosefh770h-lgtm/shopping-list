@@ -843,6 +843,7 @@ def test_sub_brands_shown_separately():
     assert api.shown_chain("FRESH_MARKET_AND_SUPER_DOSH", "", "יודה - אבן יהודה") == "סופר יודה"
     assert api.shown_chain("YAYNO_BITAN_AND_CARREFOUR", "", "קרפור סיטי  בר אילן (3174)") == "קרפור סיטי"
     assert "זכ" not in api.shown_chain("SUPER_SAPIR", "זכין קנין סופר ספיר", "")
+    assert api.shown_chain("BAREKET", "עוף והודו ברקת רשת ברקת", "יהוד") == "סופר ברקת"
     assert api.shown_chain("NETIV_HASED", "", "ברכל אלעד") == "ברכל טוב"
     assert api.shown_chain("RAMI_LEVY", "", "רמי לוי תלפיות") == "רמי לוי"
     # בלי מילים פנימיות של הרשת ובלי מילה כפולה: הלקוח לא צריך לדעת שהסניף של זכיין
