@@ -36,7 +36,9 @@ def download(chain, kind, dump_dir, status_dir, on_file, threads=3, limit=None, 
     try:
         files = sources.list_files(http, chain, kind, day)
     except Exception as e:  # noqa: BLE001 - שגיאה של רשת אחת לא עוצרת את השאר
-        return 0, [f"רשימת הקבצים: {e}"[:300]]
+        # RuntimeError/OSError = הרשת לא ענתה כמו שצריך. כל השאר (AttributeError וכו') = באג או פורמט חדש — שיהיה ברור בדוח
+        why = str(e) if isinstance(e, (RuntimeError, OSError)) else f"{type(e).__name__}: {e} (תקלת קוד — כנראה האתר של הרשת שינה פורמט)"
+        return 0, [f"רשימת הקבצים: {why}"[:300]]
     if skip:
         files = [f for f in files if not skip(f[0])]
     if limit:
