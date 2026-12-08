@@ -668,7 +668,7 @@ def active_promos(c, stores, codes):
                      (*stores, *codes, t, t)).fetchall()
     out = {}
     for r in rows:
-        if xmlparse.payment_only(r["description"]):  # רק בסיבוס / בכרטיס מסוים — לא המחיר שכולם משלמים
+        if xmlparse.no_price_deal(r["description"], r["min_qty"]):  # רק בסיבוס / בכרטיס, או מתנה — לא המחיר שכולם משלמים
             continue
         out.setdefault((r["store"], r["code"]), dict(r))
     return out
@@ -1023,7 +1023,7 @@ def store_deals(c, sid, per):
                         limit 20000""", (sid, t, t)).fetchall()
     best, count = {}, {}
     for r in rows:
-        if xmlparse.payment_only(r["description"]) or not r["price"]:
+        if xmlparse.no_price_deal(r["description"], r["min_qty"]) or not r["price"]:
             continue
         count[r["promo_id"]] = count.get(r["promo_id"], 0) + 1
         n = max(1, int(round(r["min_qty"] or 1)))
@@ -1031,6 +1031,8 @@ def store_deals(c, sid, per):
         if not deal:
             continue
         save = round(regular - total, 2)
+        if regular and save >= regular * 0.95:  # "30 ב-3.30" — כמעט בחינם = טעות בקובץ הרשת
+            continue
         old = best.get(r["promo_id"])
         if old is None or save > old["save"]:
             best[r["promo_id"]] = {"code": r["code"], "name": r["name"], "price": r["price"], "qty": deal["min_qty"],

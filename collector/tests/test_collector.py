@@ -1699,3 +1699,14 @@ def test_api_updates_latest_changes(built, monkeypatch):
     monkeypatch.setattr(db, "now", lambda: t)
     api._upd_cache.clear()
     assert not [g for g in c.get("/updates", params={"chain": "SHUFERSAL"}).json()["items"] if g["new"] == 34.9]
+
+
+def test_no_price_deal_gifts_and_coupons():
+    from yam import xmlparse
+    no = xmlparse.no_price_deal
+    assert no("קנה ב-59.90 ש ח שסטוביץ - קבל דלי מגבוני", 5990)  # סכום קנייה באגורות ב-MinQty
+    assert no("קנה 8 מארזי ארומה - קבל כוסות מתנה", 8)
+    assert no("קופון קולה/זירו 1.5ל 2יח ב1שח-הטבת ביטוח", 2)
+    assert no("הגדלת סל- אוראו ב5.9", 3)
+    assert no("במבה 2 ב-10 בכרטיס אשראי", 2)
+    assert not no("במבה 3 ב-12", 3) and not no("קנה 2 קבל 1 חינם", 3) and not no("סופגניה++ 30ב59.9", 30)
