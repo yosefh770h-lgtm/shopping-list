@@ -273,7 +273,7 @@ def km(lat1, lng1, lat2, lng2):
 
 
 # מילים בשם תת-הרשת שהן עניין פנימי של הרשת ולא שם שהלקוח מכיר ("זכיין סופר ספיר" ← "סופר ספיר", "סופר ספיר וולט" ← "סופר ספיר")
-INTERNAL_WORDS = re.compile(r"(?<!\w)(זכיינ(?:ים|ות|י)?|זכיין|זכיינות|franchise[ds]?|וולט|wolt)(?!\w)", re.I)
+INTERNAL_WORDS = re.compile(r"(?<!\w)(זכיינ(?:ים|ות|י)?|זכיין|זכין|זכיינות|franchise[ds]?|וולט|wolt)(?!\w)", re.I)
 
 
 def brand(sub, chain_name):
@@ -297,11 +297,24 @@ def brand(sub, chain_name):
 # רשתות שיושבות על קבצי המחירים של רשת אחרת, אבל ללקוח הן רשת נפרדת: מציגים אותן בשם שלהן ולא כ"שופרסל · יש חסד".
 # הזיהוי לפי שם תת-הרשת בקובץ, ואם הוא ריק — לפי שם הסניף. הסדר חשוב: "יש בשכונה" נבדק לפני "יש חסד".
 SPLIT = {
-    "SHUFERSAL": [("יש בשכונה", ["יש בשכונה"]), ("יש חסד", ["יש חסד"])],
+    "SHUFERSAL": [("יש בשכונה", ["יש בשכונה", "ישבשכונה"]), ("יש חסד", ["יש חסד"]), ("גוד מרקט", ["גוד מרקט", "good market"]),
+                  ("המפיץ סיטונאות", ["המפיץ"]), ("דן דיל", ["דן דיל"])],
     "NETIV_HASED": [("ברכל טוב", ["ברכל", "בר כל"]), ("שירה מרקט", ["שירה מרקט"])],
     # לפי הרשימה של משרד הכלכלה: רמי לוי כולל סופר קופיקס וקוויק, וקרפור כולל קוויק וביתן אונליין
     "RAMI_LEVY": [("סופר קופיקס", ["קופיקס", "cofix"]), ("קוויק", ["קוויק", "quik"])],
-    "YAYNO_BITAN_AND_CARREFOUR": [("קוויק", ["קוויק", "quik"]), ("ביתן אונליין", ["ביתן אונליין", "bitan online"])],
+    # בקבצים של סופר קופיקס יושבים גם סניפי "רמי לוי בשכונה" ("ר.ל.בשכונה", "רמילוי בשכונה") ו"שוויצריה הקטנה"
+    "COFIX": [("רמי לוי בשכונה", ["בשכונה", "בשכ "]), ("שוויצריה הקטנה", ["שוויצריה", "שווצריה"])],
+    "YAYNO_BITAN_AND_CARREFOUR": [("קוויק", ["קוויק", "quik"]), ("ביתן אונליין", ["ביתן אונליין", "bitan online"]),
+                                  ("יינות ביתן", ["יינות ביתן"]), ("שוק מהדרין", ["שוק מהדרין"]), ("קרפור סיטי", ["קרפור סיטי"]),
+                                  ("קרפור מרקט", ["קרפור מרקט"]), ("קרפור היפר", ["קרפור היפר", "היפר "])],
+    # פרש מרקט וסופר דוש: כל רשת שבקבצים שלהן בשם שלה
+    "FRESH_MARKET_AND_SUPER_DOSH": [("סופר יודה", ["סופר יודה", "יודה -"]), ("סופר דוש", ["סופר דוש"]), ("חביב", ["חביב"]),
+                                    ("טיפ טוב", ["טיפ טוב", "טיפ טופ"]), ("היפר דודו", ["היפר דודו"]), ("מחסני להב", ["מחסני להב"]),
+                                    ("מחסני מזון", ["מחסני מזון"]), ("סופר כרמים", ["סופר כרמים"])],
+    "MESHMAT_YOSEF_1": [("קיטי מרקט", ["קיטי"])],
+    # הקבצים של superbareket נקראים "עוף והודו ברקת", אבל הרשת היא סופר ברקת
+    "BAREKET": [("סופר ברקת", ["ברקת"])],
+    "SUPER_SAPIR": [("המכולת", ["המכולת"])],
 }
 
 
@@ -668,7 +681,7 @@ def active_promos(c, stores, codes):
                      (*stores, *codes, t, t)).fetchall()
     out = {}
     for r in rows:
-        if xmlparse.payment_only(r["description"]):  # רק בסיבוס / בכרטיס מסוים — לא המחיר שכולם משלמים
+        if xmlparse.no_price_deal(r["description"], r["min_qty"]):  # רק בסיבוס / בכרטיס, או מתנה — לא המחיר שכולם משלמים
             continue
         out.setdefault((r["store"], r["code"]), dict(r))
     return out
@@ -1023,7 +1036,7 @@ def store_deals(c, sid, per):
                         limit 20000""", (sid, t, t)).fetchall()
     best, count = {}, {}
     for r in rows:
-        if xmlparse.payment_only(r["description"]) or not r["price"]:
+        if xmlparse.no_price_deal(r["description"], r["min_qty"]) or not r["price"]:
             continue
         count[r["promo_id"]] = count.get(r["promo_id"], 0) + 1
         n = max(1, int(round(r["min_qty"] or 1)))
@@ -1031,6 +1044,8 @@ def store_deals(c, sid, per):
         if not deal:
             continue
         save = round(regular - total, 2)
+        if regular and save >= regular * 0.95:  # "30 ב-3.30" — כמעט בחינם = טעות בקובץ הרשת
+            continue
         old = best.get(r["promo_id"])
         if old is None or save > old["save"]:
             best[r["promo_id"]] = {"code": r["code"], "name": r["name"], "price": r["price"], "qty": deal["min_qty"],

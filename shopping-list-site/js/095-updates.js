@@ -41,6 +41,7 @@ function boxHtml(){const u=U(),p=u.p,ps=window.myStores?myStores():[];
     '</div>'+
     followsHtml(u)+
     '<div id="u95Chains">'+chainsHtml()+'</div>'+
+    '<div id="u95Board">'+boardHtml()+'</div>'+
     '<div class="upd95tools"><div class="upd95d" role="group" aria-label="'+T('איזה שינויים','Which changes')+'">'+dirBtn('all',T('הכל','All'))+dirBtn('down','▼ '+T('הוזלות','Drops'))+dirBtn('up','▲ '+T('התייקרויות','Rises'))+'</div>'+
       '<input id="u95Q" type="search" maxlength="60" value="'+esc(p.q)+'" placeholder="🔎 '+T('חיפוש מוצר','Find a product')+'" aria-label="'+T('חיפוש מוצר','Find a product')+'"></div>'+
     '<div id="u95Out" aria-live="polite">'+outHtml()+'</div></div>';}
@@ -49,28 +50,57 @@ function followsHtml(u){if(!u.follow.length)return '';
     '<button type="button" class="upd95fo" data-u95open="'+esc(f.id)+'">'+esc(f.name||chainLabel(f.chain))+' <small>'+esc(placeName(f))+'</small>'+(f.n?' <b class="tbadge in">'+(f.n>99?'99+':f.n)+'</b>':'')+'</button>'+
     '<button type="button" class="upd95fx" data-u95del="'+esc(f.id)+'" aria-label="'+T('להפסיק לעקוב אחרי ','Unfollow ')+esc(f.name||chainLabel(f.chain))+'">✕</button></span>').join('')+'</div>';}
 function chainLabel(code){const c=allChains.concat(V.chains).find(x=>x.chain===code);return c?c.name:code;}
-function chainsHtml(){const p=U().p,list=(p.chain&&allChains.length?allChains:V.chains);if(!list.length)return '';
+/* כשרשת נבחרה מציגים את כל הרשתות של המקום והזמן (לא רק אותה), כדי שתמיד אפשר לעבור רשת או לבטל */
+function chainsHtml(){const p=U().p;let list=p.chain?allChains:V.chains;
+  if(p.chain&&!list.some(c=>c.chain===p.chain&&(!p.cname||c.name===p.cname)))list=[{chain:p.chain,name:p.cname||chainLabel(p.chain),changes:0}].concat(list);
+  if(p.chain)list=list.filter(c=>c.chain===p.chain&&(!p.cname||c.name===p.cname)).concat(list.filter(c=>!(c.chain===p.chain&&(!p.cname||c.name===p.cname))));/* הנבחרת ראשונה */
+  if(!list.length)return '';
   const u=U();
   return '<div class="upd95c">'+list.map(c=>{const on=p.chain===c.chain&&(!p.cname||p.cname===c.name);
     const f=followOf(c.chain,c.name,p),fol=u.follow.some(x=>sameF(x,f));
     return '<div class="upd95chip'+(on?' on':'')+'"><button type="button" class="upd95cn" data-u95chain="'+esc(c.chain)+'" data-u95cname="'+esc(c.name)+'" aria-pressed="'+on+'"><b>'+esc(c.name)+'</b>'+
-      '<small>'+(c.updated?ago95(c.updated)+' · ':'')+c.changes+' '+T('שינויים','changes')+'</small></button>'+
+      '<small>'+(c.updated?ago95(c.updated)+' · ':'')+c.changes+' '+T('שינויים','changes')+(on?' · ✕':'')+'</small></button>'+
       '<button type="button" class="upd95bell'+(fol?' on':'')+'" data-u95fol="'+esc(c.chain)+'" data-u95fname="'+esc(c.name)+'" aria-pressed="'+fol+'" title="'+(fol?T('במעקב — לחיצה מפסיקה','Following — tap to stop'):T('לקבל התראה כשהרשת מעלה מחירים חדשים','Get notified when this chain posts new prices'))+'" aria-label="'+(fol?T('להפסיק לעקוב אחרי ','Unfollow '):T('לעקוב אחרי ','Follow '))+esc(c.name)+'">'+(fol?'🔔':'🔕')+'</button></div>';}).join('')+'</div>'+
     (u.follow.length?'':'<p class="upd95hint">'+T('לוחצים 🔕 ליד רשת כדי לקבל התראה כשהיא מעלה מחירים חדשים.','Tap 🔕 next to a chain to get notified when it posts new prices.')+'</p>');}
+/* ---- 📊 לוח מחירים (תוספת לפרו): כמה הוזל וכמה התייקר, פילוח לפי רשת, והמוצרים שזזו הכי הרבה. לכל השאר — שורת היכרות קטנה ---- */
+let B={key:'',down:[],up:[]};
+const pro95=()=>!!(window.pro2&&pro2.isPro());
+function boardHtml(){if(!V.key||V.err)return '';
+  if(!pro95())return '<button type="button" class="upd95tz" data-u95pro="1">📊 <b>'+T('לוח מחירים','Price board')+'</b> <span class="pro2tag">PRO</span><small>'+T('כמה התייקר וכמה הוזל בכל סופר, והמוצרים שזזו הכי הרבה','What rose and dropped in each chain, and the biggest movers')+'</small></button>';
+  const p=U().p,list=(p.chain?(allChains.length?allChains:V.chains):V.chains).filter(c=>!p.chain||(c.chain===p.chain&&(!p.cname||c.name===p.cname)));
+  const dn=list.reduce((a,c)=>a+(c.down||0),0),up=list.reduce((a,c)=>a+(c.up||0),0),all=dn+up;if(!all)return '';
+  const pd=Math.round(100*dn/all),top=list.slice().sort((a,b)=>b.changes-a.changes).slice(0,8),cur=myCurrency();
+  const mover=(g)=>'<li><span>'+esc(g.name)+'<small>'+esc(g.chain_name)+' · <s>'+fmtPrice(g.old,cur)+'</s> ← '+fmtPrice(g.new,cur)+'</small></span><i class="'+(g.new<g.old?'dn':'up')+'">'+(g.new<g.old?'▼':'▲')+Math.abs(g.pct)+'%</i></li>';
+  const col=(arr,h)=>arr.length?'<div class="upd95mv"><h4>'+h+'</h4><ol>'+arr.map(mover).join('')+'</ol></div>':'';
+  return '<section class="upd95brd" aria-label="'+T('לוח מחירים','Price board')+'"><div class="upd95bh"><b>📊 '+T('לוח מחירים','Price board')+'</b><span class="pro2tag">PRO</span></div>'+
+    '<div class="upd95k"><div class="dn"><b>'+dn.toLocaleString()+'</b><small>▼ '+T('הוזלות','drops')+'</small></div><div class="up"><b>'+up.toLocaleString()+'</b><small>▲ '+T('התייקרויות','rises')+'</small></div>'+
+      '<div><b>'+pd+'%</b><small>'+T('יחס הוזלות','share of drops')+'</small></div></div>'+
+    '<div class="upd95split" role="img" aria-label="'+T(pd+'% הוזלות, '+(100-pd)+'% התייקרויות',pd+'% drops, '+(100-pd)+'% rises')+'"><span class="dn" style="width:'+pd+'%"></span><span class="up" style="width:'+(100-pd)+'%"></span></div>'+
+    (top.length>1?'<div class="upd95bars">'+'<h4>'+T('לפי סופר: חלק ההוזלות וההתייקרויות','By supermarket: drops vs rises')+'</h4>'+top.map(c=>{const t=Math.max(1,(c.down||0)+(c.up||0)),w=(100*(c.down||0)/t).toFixed(1);
+      return '<div class="upd95br"><span class="nm">'+esc(c.name)+'</span><span class="tr"><span class="dn" style="width:'+w+'%"></span><span class="up" style="width:'+(100-w).toFixed(1)+'%"></span></span>'+
+      '<small><i class="dn">▼'+(c.down||0)+'</i> <i class="up">▲'+(c.up||0)+'</i></small></div>';}).join('')+'</div>':'')+
+    '<div class="upd95mvs">'+col(B.down,'▼ '+T('הכי הוזלו','Biggest drops'))+col(B.up,'▲ '+T('הכי התייקרו','Biggest rises'))+'</div></section>';}
+async function loadBoard(){if(!pro95())return;const o=apiParams(Object.assign({},U().p,{dir:'all'}));o.limit=4;const k=JSON.stringify(o);if(B.key===k)return;B={key:k,down:[],up:[]};
+  try{const [d,u]=await Promise.all([priceApi('/updates',Object.assign({},o,{sort:'down',dir:'down'})),priceApi('/updates',Object.assign({},o,{sort:'up',dir:'up'}))]);
+    if(B.key!==k)return;B.down=(d.items||[]).slice(0,4);B.up=(u.items||[]).slice(0,4);}catch(e){return;}
+  const b=$u('#u95Board');if(b)b.innerHTML=boardHtml();}
 function rowHtml(g){const cur=myCurrency(),down=g.new<g.old,p=U().p;
   const where=g.store?(g.store.online?T('אתר ההזמנות','online store'):[g.store.name,p.place==='city'?'':g.store.city].filter(Boolean).join(', ')):T(g.stores+' סניפים',g.stores+' branches');
   return '<div class="upd95r">'+thumb53(g.code,g.name,'','xs')+'<span class="grow"><b>'+esc(g.name)+'</b><small>'+(p.chain?'':esc(g.chain_name)+' · ')+ago95(g.at)+' · '+esc(where)+'</small></span>'+
     '<span class="upd95p"><b>'+fmtPrice(g.new,cur)+'</b><small><s>'+fmtPrice(g.old,cur)+'</s> <i class="'+(down?'dn':'up')+'">'+(down?'▼':'▲')+Math.abs(g.pct)+'%</i></small></span>'+
     '<button class="mini upd95add" data-u95add="'+esc(g.name)+'" title="'+T('להוסיף לרשימה','Add to list')+'" aria-label="'+T('להוסיף לרשימה: ','Add to list: ')+esc(g.name)+'">➕</button></div>';}
 function outHtml(){if(V.loading&&!V.items.length)return '<p class="upd95hint">'+T('טוענת עדכונים... ⏳','Loading updates... ⏳')+'</p>';
-  if(V.err)return '<p class="upd95hint">⚠️ '+esc(V.err)+'</p>';
+  if(V.err)return '<p class="upd95hint">⚠️ '+esc(V.err)+'</p><button type="button" class="btn sec" data-u95fix="retry" style="width:100%">🔄 '+T('לנסות שוב','Try again')+'</button>';
   if(!V.key)return '';
-  if(!V.items.length)return '<p class="upd95hint">🤷 '+T('אין שינויי מחיר כאן בזמן שבחרת. אפשר לבחור זמן ארוך יותר, או את כל הארץ.','No price changes here in that time. Try a longer time or all of Israel.')+'</p>';
-  const p=U().p,opt=(v,l)=>'<option value="'+v+'"'+(p.sort===v?' selected':'')+'>'+l+'</option>';
+  const p=U().p;
+  if(!V.items.length){const narrowed=p.chain||p.q||p.dir!=='all';
+    return '<p class="upd95hint">🤷 '+(narrowed?T('אין שינויים שמתאימים לסינון שבחרת.','No changes match your filter.'):T('אין שינויי מחיר כאן בזמן שבחרת.','No price changes here in that time.'))+'</p>'+
+      '<button type="button" class="btn sec" data-u95fix="'+(narrowed?'clear':'wide')+'" style="width:100%">'+(narrowed?'✕ '+T('לבטל את הסינון ולהציג הכל','Clear the filter and show all'):'🇮🇱 '+T('להציג שבוע אחרון בכל הארץ','Show the last week in all of Israel'))+'</button>';}
+  const opt=(v,l)=>'<option value="'+v+'"'+(p.sort===v?' selected':'')+'>'+l+'</option>';
   let h='<div class="upd95cnt"><span>'+T(V.total+' שינויים'+(V.capped?' (האחרונים)':''),V.total+' changes'+(V.capped?' (latest)':''))+'</span>'+
     '<select id="u95Sort" aria-label="'+T('סידור','Sort')+'">'+opt('new',T('החדשים קודם','Newest first'))+opt('down',T('הכי הוזל קודם','Biggest drop first'))+opt('up',T('הכי התייקר קודם','Biggest rise first'))+'</select></div>'+
     '<div class="upd95list">'+V.items.map(rowHtml).join('')+'</div>';
-  if(V.items.length<V.total)h+='<button class="sec" id="u95More" style="width:100%">'+T('עוד','More')+'</button>';
+  if(V.items.length<V.total)h+='<button class="btn sec" id="u95More" style="width:100%">'+T('עוד','More')+'</button>';
   return h;}
 async function load(more){const u=U(),p=u.p;const o=apiParams(p);if(more)o.offset=V.items.length;
   const key=JSON.stringify(o);if(!more){V={items:[],chains:[],total:0,capped:false,loading:true,err:'',key};draw();}else V.loading=true;
@@ -79,11 +109,22 @@ async function load(more){const u=U(),p=u.p;const o=apiParams(p);if(more)o.offse
     if(!p.chain)allChains=V.chains;}
   catch(e){V.err=e.message||'';}
   V.loading=false;draw();
+  if(p.chain&&!more&&!V.err)loadChains();
   if(p.chain){const f=u.follow.find(x=>sameF(x,followOf(p.chain,p.cname,p)));if(f&&f.n){f.n=0;save();badge();const fw=$u('.upd95fw');if(fw)fw.outerHTML=followsHtml(u);}}}
-function draw(){const o=$u('#u95Out');if(o)o.innerHTML=outHtml();const c=$u('#u95Chains');if(c)c.innerHTML=chainsHtml();}
-function mount(){const box=$u('#upd95');if(box)box.outerHTML=boxHtml();else storesPane.insertAdjacentHTML('beforeend',boxHtml());
-  const k=JSON.stringify(apiParams(U().p));if(V.key!==k&&!V.loading)load();}
-function setP(ch,reload){const u=U();if('place' in ch||'city' in ch||'hours' in ch)allChains=[];Object.assign(u.p,ch);save();mount();if(reload!==false)load();}
+/* כל הרשתות של המקום והזמן כשרשת אחת נבחרה (למשל אחרי רענון). שם רשת שמור שהשרת כבר לא מציג (השם השתנה) — עוברים לשם החדש */
+let chainsKey='';
+async function loadChains(){const p=U().p;if(allChains.length&&chainsKey===String(p.place)+p.city+p.hours)return checkStale();
+  const o=apiParams(Object.assign({},p,{chain:'',cname:'',q:'',dir:'all'}));o.limit=1;const k=JSON.stringify(o);chainsKey=k;
+  try{const d=await priceApi('/updates',o);if(chainsKey!==k)return;allChains=d.chains||[];chainsKey=String(p.place)+p.city+p.hours;}catch(e){return;}
+  draw();checkStale();}
+function checkStale(){const p=U().p;if(!p.chain||!allChains.length)return;
+  /* כל סופר בשם שלו: בלי שם, או עם שם ישן, כשיש לרשת כמה שמות — לא מערבבים אותם, חוזרים לכל הרשתות */
+  const same=allChains.filter(c=>c.chain===p.chain);if(!same.length||same.some(c=>c.name===p.cname))return;
+  setP(same.length===1?{cname:same[0].name}:{chain:'',cname:''});}
+function draw(){const o=$u('#u95Out');if(o)o.innerHTML=outHtml();const c=$u('#u95Chains');if(c)c.innerHTML=chainsHtml();const b=$u('#u95Board');if(b)b.innerHTML=boardHtml();if(V.key&&!V.loading&&!V.err)loadBoard();}
+function mount(noLoad){const box=$u('#upd95');if(box)box.outerHTML=boxHtml();else storesPane.insertAdjacentHTML('beforeend',boxHtml());
+  const k=JSON.stringify(apiParams(U().p));if(!noLoad&&V.key!==k&&!V.loading)load();}
+function setP(ch){const u=U();if('place' in ch||'city' in ch||'hours' in ch)allChains=[];Object.assign(u.p,ch);save();mount(true);load();}
 
 /* ---- המקום בלשונית החנויות: כפתור "🕘 עדכוני מחירים" אחרי "איפה הכי זול" (רק כשמחירי השרת מוצגים; המנהל יכול להסתיר בבק אופיס) ---- */
 STORE_SEGS.splice(Math.max(1,STORE_SEGS.findIndex(s=>s[0]==='feed')),0,['upd','🕘 '+T('עדכוני מחירים','Price updates')]);
@@ -112,13 +153,15 @@ storesPane.addEventListener('keydown',e=>{if(e.key!=='Enter'||storesView!=='upd'
   if(e.target.id==='u95Q'||e.target.id==='u95City'){e.preventDefault();e.target.blur();}});
 storesPane.addEventListener('click',e=>{if(storesView!=='upd')return;const t=e.target;
   if(t.closest('#u95More')){load(true);return;}
+  if(t.closest('[data-u95pro]')){if(window.pro2)pro2.open();return;}
+  const fx=t.closest('[data-u95fix]');if(fx){const k=fx.dataset.u95fix;if(k==='retry')load();else if(k==='clear')setP({chain:'',cname:'',q:'',dir:'all'});else setP({place:'all',hours:168,chain:'',cname:'',q:'',dir:'all'});return;}
   const dr=t.closest('[data-u95dir]');if(dr){setP({dir:dr.dataset.u95dir});return;}
   const fb=t.closest('[data-u95fol]');if(fb){toggleFollow(fb.dataset.u95fol,fb.dataset.u95fname);return;}
   const ch=t.closest('[data-u95chain]');if(ch){const p=U().p,c=ch.dataset.u95chain,n=ch.dataset.u95cname;
     if(p.chain===c&&p.cname===n)setP({chain:'',cname:''});else{if(!p.chain)allChains=V.chains;setP({chain:c,cname:n});}return;}
   const a=t.closest('[data-u95add]');if(a){addItem(a.dataset.u95add,'');return;}
   const op=t.closest('[data-u95open]');if(op){const u=U(),f=u.follow.find(x=>x.id===op.dataset.u95open);
-    if(f){allChains=[];Object.assign(u.p,{place:f.place,city:f.city||u.p.city,chain:f.chain,cname:f.name||'',q:'',dir:'all'});f.n=0;save();mount();load();badge();}return;}
+    if(f){allChains=[];Object.assign(u.p,{place:f.place,city:f.city||u.p.city,chain:f.chain,cname:f.name||'',q:'',dir:'all'});f.n=0;save();mount(true);load();badge();}return;}
   const dl=t.closest('[data-u95del]');if(dl){const u=U();u.follow=u.follow.filter(x=>x.id!==dl.dataset.u95del);save();mount();badge();return;}});
 function toggleFollow(chain,name){const u=U(),f=followOf(chain,name,u.p),ex=u.follow.find(x=>sameF(x,f));
   if(ex){u.follow=u.follow.filter(x=>x!==ex);save();mount();flash('🔕 '+T('הפסקת לעקוב אחרי ','Unfollowed ')+(name||chainLabel(chain)));return;}

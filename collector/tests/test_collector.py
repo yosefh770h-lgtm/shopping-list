@@ -836,6 +836,14 @@ def test_sub_brands_shown_separately():
     assert api.shown_chain("YAYNO_BITAN_AND_CARREFOUR", "קוויק", "") == "קוויק"
     assert api.shown_chain("YAYNO_BITAN_AND_CARREFOUR", "ביתן אונליין", "") == "ביתן אונליין"
     assert api.shown_chain("NETIV_HASED", "שירה מרקט", "") == "שירה מרקט"
+    # כל סופר בשם שלו, גם כשהוא יושב בקבצים של רשת אחרת
+    assert api.shown_chain("SHUFERSAL", "יש Good", "גוד מרקט בני ברק") == "גוד מרקט"
+    assert api.shown_chain("SHUFERSAL", "ישבשכונה", "") == "יש בשכונה"
+    assert api.shown_chain("COFIX", "", "ר.ל.בשכונה עפולה") == "רמי לוי בשכונה"
+    assert api.shown_chain("FRESH_MARKET_AND_SUPER_DOSH", "", "יודה - אבן יהודה") == "סופר יודה"
+    assert api.shown_chain("YAYNO_BITAN_AND_CARREFOUR", "", "קרפור סיטי  בר אילן (3174)") == "קרפור סיטי"
+    assert "זכ" not in api.shown_chain("SUPER_SAPIR", "זכין קנין סופר ספיר", "")
+    assert api.shown_chain("BAREKET", "עוף והודו ברקת רשת ברקת", "יהוד") == "סופר ברקת"
     assert api.shown_chain("NETIV_HASED", "", "ברכל אלעד") == "ברכל טוב"
     assert api.shown_chain("RAMI_LEVY", "", "רמי לוי תלפיות") == "רמי לוי"
     # בלי מילים פנימיות של הרשת ובלי מילה כפולה: הלקוח לא צריך לדעת שהסניף של זכיין
@@ -1699,3 +1707,61 @@ def test_api_updates_latest_changes(built, monkeypatch):
     monkeypatch.setattr(db, "now", lambda: t)
     api._upd_cache.clear()
     assert not [g for g in c.get("/updates", params={"chain": "SHUFERSAL"}).json()["items"] if g["new"] == 34.9]
+
+
+def test_no_price_deal_gifts_and_coupons():
+    from yam import xmlparse
+    no = xmlparse.no_price_deal
+    assert no("קנה ב-59.90 ש ח שסטוביץ - קבל דלי מגבוני", 5990)  # סכום קנייה באגורות ב-MinQty
+    assert no("קנה 8 מארזי ארומה - קבל כוסות מתנה", 8)
+    assert no("קופון קולה/זירו 1.5ל 2יח ב1שח-הטבת ביטוח", 2)
+    assert no("הגדלת סל- אוראו ב5.9", 3)
+    assert no("במבה 2 ב-10 בכרטיס אשראי", 2)
+    assert not no("במבה 3 ב-12", 3) and not no("קנה 2 קבל 1 חינם", 3) and not no("סופגניה++ 30ב59.9", 30)
+
+
+def test_kt_paged_list_format():
+    """משנת יוסף (קיי.טי) עברה (12.2026) מרשימה במערך ל-{"data": [...], "page", "last_page"} — זה הפיל את האיסוף
+    ב-"'str' object has no attribute 'get'". שני הפורמטים צריכים לעבוד, ועמוד ישן מהיום עוצר את הדפדוף."""
+    from yam import sources
+
+    class R:
+        def __init__(self, data):
+            self._data = data
+
+        def json(self):
+            return self._data
+
+    def row(n):
+        return {"type": "PriceFull", "name": n, "url": "https://kt-prices.s3.eu-central-003.backblazeb2.com/" + n}
+
+    today = "PriceFull5144744100002-001-001-20261208-000001.xml.gz"
+    older = "PriceFull5144744100002-001-001-20261129-000002.xml.gz"
+    pages = {1: {"data": [row(today), {"type": "Stores", "name": "Stores5144744100002-000-20261208-000000.xml.gz",
+                                       "url": "https://kt/x"}, "junk"], "page": 1, "last_page": 3, "size": 30},
+             2: {"data": [row(older)], "page": 2, "last_page": 3, "size": 30},
+             3: {"data": [row("PriceFull5144744100002-001-001-20261120-000001.xml.gz")], "page": 3, "last_page": 3}}
+    seen = []
+
+    class FakeHttp:
+        def get(self, url, **k):
+            seen.append(url)
+            return R(pages[int(url.split("page=")[1]) if "page=" in url else 1])
+
+    day = dt.date(2026, 12, 8)
+    assert sources.list_files(FakeHttp(), "MESHMAT_YOSEF_2", "pricefull", day) == [(today, row(today)["url"])]
+    assert len(seen) == 2  # עמוד 2 כולו ישן — לא ממשיכים לעמוד 3
+
+    class Old(FakeHttp):
+        def get(self, url, **k):
+            return R([row(today)])
+    assert sources.list_files(Old(), "MESHMAT_YOSEF_2", "pricefull", day) == [(today, row(today)["url"])]
+
+    class Weird(FakeHttp):
+        def get(self, url, **k):
+            return R("not a list")
+    try:
+        sources.list_files(Weird(), "MESHMAT_YOSEF_2", "pricefull", day)
+        raise AssertionError("צריך לזרוק")
+    except RuntimeError as e:
+        assert "פורמט לא מוכר" in str(e)

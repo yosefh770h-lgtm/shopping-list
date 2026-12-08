@@ -258,10 +258,45 @@ def list_wolt(http, spec, kind, day):
 
 
 # ---------- משנת יוסף (המקור השני, chp-kt.pages.dev): רשימה ב-JSON, הקבצים ב-Backblaze ----------
+_KT_LIST = "https://list-files.w5871031-kt.workers.dev/"
+_KT_PAGES = 5  # 30 קבצים בעמוד, החדשים קודם — 5 עמודים הם בערך שבועיים אחורה
+
+
+def _kt_rows(data):
+    """הרשימה הייתה מערך, ומ-12.2026 היא {"data": [...], "page": 1, "last_page": N}. מחזיר (שורות, עמוד אחרון)."""
+    if isinstance(data, list):
+        return data, 1
+    if isinstance(data, dict) and isinstance(data.get("data"), list):
+        try:
+            last = int(data.get("last_page") or 1)
+        except (TypeError, ValueError):
+            last = 1
+        return data["data"], last
+    raise RuntimeError(f"משנת יוסף: רשימת הקבצים חזרה בפורמט לא מוכר ({type(data).__name__})")
+
+
 def list_kt(http, spec, kind, day):
-    rows = http.get("https://list-files.w5871031-kt.workers.dev/").json()
-    out = [((r.get("name") or "").strip(), r.get("url") or "") for r in rows or []]
-    return _newest_first([(n, u) for n, u in out if n and u.startswith("https://")])
+    out, last, page = [], 1, 1
+    while page <= min(last, _KT_PAGES):
+        try:
+            data = http.get(_KT_LIST + (f"?page={page}" if page > 1 else "")).json()
+        except ValueError:
+            raise RuntimeError("משנת יוסף: רשימת הקבצים לא חזרה כ-JSON") from None
+        rows, last = _kt_rows(data)
+        names = []
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            n, u = str(r.get("name") or "").strip(), str(r.get("url") or "")
+            if n and u.startswith("https://"):
+                out.append((n, u))
+                names.append(n)
+        # העמודים מסודרים מהחדש לישן: כשכל העמוד ישן מהיום המבוקש — אין טעם להמשיך
+        dates = [file_date(n) for n in names]
+        if not rows or (day and dates and all(d and d < day for d in dates)):
+            break
+        page += 1
+    return _newest_first(out)
 
 
 # ---------- סיטי מרקט (חנויות): www.citymarket-shops.co.il ----------
