@@ -26,10 +26,11 @@ function openView66(){
     '<h4>🧹 '+T('מה להציג במסך','What to show')+'</h4>'+
     chk('tick',!prefs.noTick66,T('ההסבר "מסמנים ✓ ליד מה שקנית"','The "tick ✓ what you bought" tip'))+
     chk('sugg',!prefs.noSugg66,T('הצעות לקנייה (מה כנראה נגמר, קנייה קודמת, הצעות של יאמי)','Shopping suggestions'))+
+    '<button type="button" class="mini" data-sg98open style="margin:2px 0 8px">💡 '+T('אילו מוצרים יאמי מציעה, וכל כמה זמן','Which items Yami suggests, and how often')+'</button>'+
     chk('favs',!state.hideFavs,T('שורת המוצרים הקבועים ⭐','Favourites row ⭐'))+
     chk('rail',prefs.noRail66===false,T('הכפתורים בצד (מלאי, לבית, קבלה)','Side buttons (stock, add, receipt)'))+
     '<p class="muted-note">'+T('נשמר במכשיר הזה.','Saved on this device.')+'</p>'+plans66()+'</div>');
-  b.onclick=e=>{const pd=e.target.closest('[data-pdel66]');if(pd){planDel(pd.dataset.pdel66);save();try{render();}catch(x){}openView66();flash('🗑️ '+T('התוכנית נמחקה','Plan deleted'));return;}
+  b.onclick=e=>{if(e.target.closest('[data-sg98open]')){openSugg98();return;}const pd=e.target.closest('[data-pdel66]');if(pd){planDel(pd.dataset.pdel66);save();try{render();}catch(x){}openView66();flash('🗑️ '+T('התוכנית נמחקה','Plan deleted'));return;}
     const s=e.target.closest('[data-sz66]');if(!s)return;prefs.view66=s.dataset.sz66;savePrefs();applyView66();openView66();
     flash('📐 '+T('גודל התצוגה עודכן','Display size updated'));};
   b.onchange=e=>{const k=e.target.dataset.v66,on=e.target.checked;if(!k)return;

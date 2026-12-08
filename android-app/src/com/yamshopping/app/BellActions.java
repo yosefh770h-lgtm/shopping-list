@@ -16,7 +16,7 @@ import org.json.JSONArray;
 
 /**
  * 2.0: התראה עם כפתורים — אפשר לפעול ישר מתוך ההתראה, בלי לפתוח קודם את האפליקציה.
- * "סמן כנקרא" — ההתראה נעלמת, והפעמון באתר מסומן כנקרא בפעם הבאה שנכנסים.
+ * "סמן כנקרא" — ההתראה נעלמת, והפעמון באתר מסומן כנקרא בפעם הבאה שנכנסים — מ-2.3 גם בשאר המכשירים (nrdFromApp98, js/007.js).
  * "פתח רשימה" — להתראות על הרשימה (ערב שבת, יום קניות וכו').
  * "הוסף לרשימה" — למבצע חדש ברשת שעוקבים אחריה: המוצר נשמר בטלפון ומתווסף לרשימה כשנכנסים.
  */
@@ -138,7 +138,7 @@ final class BellActions {
         if ("[]".equals(r) && "[]".equals(a)) return;
         applying = true;
         String js = "(function(R,A){try{if(typeof inbox==='undefined'||typeof state==='undefined'||!state.lists||!state.lists.length)return 'wait';"
-                + "var ch=0;inbox.forEach(function(x){if(R.indexOf(x.id)>=0&&!x.read){x.read=true;ch=1;}});if(ch){saveInbox();updateBell(false);}"
+                + "if(window.nrdFromApp98)nrdFromApp98(R);var ch=0;inbox.forEach(function(x){if(R.indexOf(x.id)>=0&&!x.read){x.read=true;ch=1;}});if(ch){saveInbox();updateBell(false);}"
                 + "A.forEach(function(n){if(typeof n==='string'&&n)addItem(n,'');});return 'ok';}catch(e){return 'err';}})(" + r + "," + a + ")";
         try {
             web.evaluateJavascript(js, res -> {

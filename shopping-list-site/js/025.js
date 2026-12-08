@@ -9,7 +9,7 @@ const $17=s=>document.querySelector(s);
 const _v17NotifySugg=notifySugg;
 notifySugg=function(id){if(id&&seen16.has(id))return;const r=_v17NotifySugg.apply(this,arguments);if(id){seen16.add(id);saveSeen16();}return r;};
 /* "ניקוי" — כל מה שהיה בפעמון נשאר בגדר "נראה" */
-$17('#notifBody').addEventListener('click',e=>{if(e.target.closest('#nClear')){(inbox||[]).forEach(x=>seen16.add(x.id));saveSeen16();}},true);
+$17('#notifBody').addEventListener('click',e=>{if(e.target.closest('#nClear')){(inbox||[]).forEach(x=>seen16.add(x.id));saveSeen16();nrdDel98((inbox||[]).map(x=>x.id));}},true);
 
 /* ---------- ⚡ יאמי מהירה: מעירים את השרת כשפותחים את יאמי, עוד לפני השאלה ---------- */
 let warm17=0;

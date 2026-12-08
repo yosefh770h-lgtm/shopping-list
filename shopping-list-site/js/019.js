@@ -2,7 +2,7 @@
 /* ================= גרסה 16: הרשמה/כניסה/איפוס מוגנים בשרת (בלי שום שלב נוסף), מונה מחוברים,
    מכונות אוטומטיות לעסקים, יומן פעילות, תיקון עדכונים בפעמון, גרסה וסיפור באודות ================= */
 const $16=s=>document.querySelector(s);
-const APP_VERSION='33'; /* גרסת האתר. מה חדש בכל גרסה: CHANGELOG (הגרסה האחרונה ב-js/091-whatsnew.js) */
+const APP_VERSION='34'; /* גרסת האתר. מה חדש בכל גרסה: CHANGELOG (הגרסה האחרונה ב-js/091-whatsnew.js) */
 let CHANGELOG=[
  ['16.5','אוקטובר 2026',
   'מה היה: משתמש חדש היה צריך לגלות לבד מה יש באתר; רשימה לשבת או לחג בנו מאפס; ומוצר שנגמר בבית היה צריך להוסיף לרשימה בעצמכם.',
@@ -164,7 +164,7 @@ notify=function(id){if(id&&seen16.has(id))return false;const r=_v16Notify.apply(
 /* מחיקה של עדכון בודד */
 const _v16RenderNotif=renderNotif;
 renderNotif=function(){_v16RenderNotif.apply(this,arguments);document.querySelectorAll('#notifBody [data-nid]').forEach(el=>{if(el.querySelector('.ndel16'))return;el.insertAdjacentHTML('beforeend','<button class="ndel16" data-ndel="'+esc(el.dataset.nid)+'" aria-label="'+T('מחיקת העדכון','Delete')+'">🗑️</button>');});};
-$16('#notifBody').addEventListener('click',e=>{const d=e.target.closest('[data-ndel]');if(!d)return;e.stopPropagation();seen16.add(d.dataset.ndel);saveSeen16();inbox=inbox.filter(x=>x.id!==d.dataset.ndel);saveInbox();updateBell(false);renderNotif();},true);
+$16('#notifBody').addEventListener('click',e=>{const d=e.target.closest('[data-ndel]');if(!d)return;e.stopPropagation();seen16.add(d.dataset.ndel);saveSeen16();inbox=inbox.filter(x=>x.id!==d.dataset.ndel);nrdDel98([d.dataset.ndel]);saveInbox();updateBell(false);renderNotif();},true);
 
 /* ---------- 🛠️ יומן פעילות (המנהל רואה מה כל אחד עושה) ---------- */
 function logAct(action,detail){if(!sb||!authUser)return;try{sb.rpc('log_activity',{p_action:action,p_detail:String(detail||'').slice(0,300)}).then(()=>{},()=>{});}catch(e){}}
