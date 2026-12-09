@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>התקנה ועדכון של האפליקציה דרך כבל מהמחשב | ים שופינג</title>
+<meta name="description" content="מחברים את הטלפון למחשב בכבל, ומתקינים או מעדכנים את אפליקציית ים שופינג ישר מהאתר, באישור שלכם.">
+<link rel="canonical" href="https://www.yamshopping.com/usb-update.html">
+<meta name="theme-color" content="#1e3a5f">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/app-192.png">
+<link href="/vendor/fonts/fonts-1.css" rel="stylesheet">
+<link href="/vendor/fonts/fonts-2.css" rel="stylesheet">
+<style>
+:root{--hdr:#1e3a5f;--bg:#f6f3ec;--card:#fffdf7;--text:#23231f;--muted:#5f5f55;--accent:#1e3a5f;--line:#e3ddcf;--ok:#2f6b3a;--warn:#9a5b00;--bad:#a12d2d;--tip:#eef3fa}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1118;--card:#161a22;--text:#e6e6da;--muted:#a3abb8;--accent:#9db8e0;--line:#2a303b;--ok:#7fc58b;--warn:#e6b35c;--bad:#f08a8a;--tip:#1b2433}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Rubik,Heebo,Arial,sans-serif;line-height:1.6}
+header{background:var(--hdr);color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header a{color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+header img{border-radius:50%}
+header a.back{font-size:15px;padding:8px 14px;border:1.5px solid rgba(255,255,255,.7);border-radius:999px;white-space:nowrap}
+@media (max-width:420px){header a{font-size:15px}header img{width:28px;height:28px}header a.back{padding:6px 10px;font-size:14px}}
+main{max-width:760px;margin:18px 16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 18px}
+@media (min-width:800px){main{margin-inline:auto}}
+h1{font-size:25px;line-height:1.25;margin:0 0 6px;color:var(--accent)}
+h2{font-size:18px;margin:22px 0 6px;color:var(--accent)}
+.lead{margin:0 0 12px;font-size:16px}
+.muted{color:var(--muted);font-size:14px}
+ol{padding-inline-start:22px;margin:6px 0}
+li{margin:4px 0}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0;background:var(--tip)}
+.box.warn{border-color:var(--warn)}
+.box.bad{border-color:var(--bad)}
+.box.ok{border-color:var(--ok)}
+.box h3{margin:0 0 4px;font-size:16px}
+button,.btn{font:inherit;font-weight:700;font-size:16px;border:0;border-radius:10px;padding:11px 16px;background:var(--hdr);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+@media (prefers-color-scheme:dark){button,.btn{background:#2c4f7c}}
+button[disabled]{opacity:.45;cursor:not-allowed}
+button.light,.btn.light{background:transparent;color:var(--accent);border:1.5px solid var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+label.agree{display:flex;gap:8px;align-items:flex-start;font-size:15px;margin:10px 0}
+label.agree input{width:20px;height:20px;margin-top:3px;flex:none}
+#st{min-height:1.6em;font-weight:700}
+#st.ok{color:var(--ok)}#st.bad{color:var(--bad)}#st.warn{color:var(--warn)}
+progress{width:100%;height:14px;margin:8px 0}
+dl.dev{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:8px 0}
+dl.dev dt{color:var(--muted)}dl.dev dd{margin:0;font-weight:700}
+details{margin:8px 0}
+summary{cursor:pointer;font-weight:700;color:var(--accent)}
+code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/logo.png" alt="" width="36" height="36">ים שופינג · רשימת קניות</a><a href="/" class="back">→ חזרה לאתר</a></header>
+<main>
+<h1>🔌 התקנה ועדכון של האפליקציה דרך כבל מהמחשב</h1>
+<p class="lead">כשאי אפשר להוריד או לעדכן את האפליקציה בטלפון עצמו, מחברים את הטלפון למחשב בכבל, והאתר מתקין או מעדכן אותה. שום דבר לא קורה בלי שתאשרו.</p>
+
+<div class="box warn" id="noUsb" hidden>
+  <h3>⚠️ הדפדפן הזה לא יכול לדבר עם הטלפון בכבל</h3>
+  <p id="noUsbWhy">צריך לפתוח את הדף הזה <b>במחשב</b>, בדפדפן <b>Chrome</b> או <b>Edge</b> (לא פיירפוקס ולא ספארי).</p>
+  <p class="muted">אפשר גם להוריד את הקובץ ולהעביר אותו לטלפון בדרך אחרת: <a href="/download/yamshopping.apk" download="yamshopping.apk">⬇️ הורדת האפליקציה (APK)</a></p>
+</div>
+
+<div class="box">
+  <h3>📵 טלפון כשר, טלפון מסונן או נגן</h3>
+  <p>בהרבה מכשירים כאלה ״ניפוי באגים ב-USB״ חסום על ידי הסינון. אם הוא פתוח, אפשר לנסות. ההתקנה עצמה תלויה במה שהסינון מאפשר: הדף משתמש בהתקנה הרגילה של אנדרואיד ולא עוקף שום חסימה.</p>
+</div>
+
+<h2>שלב 1: מכינים את הטלפון (פעם אחת)</h2>
+<ol>
+  <li>בטלפון: <b>הגדרות ← אודות הטלפון</b>, ולוחצים 7 פעמים על <b>״מספר גרסה״</b> (Build number) עד שמופיע ״אתה מפתח״. בשיאומי זה ״גרסת MIUI״ או ״גרסת HyperOS״, בסמסונג זה בתוך ״פרטי תוכנה״.</li>
+  <li>חוזרים להגדרות ← <b>מערכת ← אפשרויות מפתחים</b> ומדליקים <b>״ניפוי באגים ב-USB״</b>. בשיאומי צריך להדליק גם <b>״התקנה דרך USB״</b>.</li>
+  <li>מחברים את הטלפון למחשב בכבל שמעביר נתונים (לא כבל של טעינה בלבד).</li>
+</ol>
+<details><summary>הטלפון לא מופיע ברשימה? (בעיקר בווינדוס)</summary>
+  <ul>
+    <li>סוגרים תוכנות אחרות שמחוברות לטלפון, כמו Smart Switch, תוכנת ADB או Android Studio. רק תוכנה אחת יכולה לדבר עם הטלפון בכל רגע.</li>
+    <li>מנתקים ומחברים שוב את הכבל, ומנסים חיבור USB אחר במחשב.</li>
+    <li>בווינדוס לפעמים צריך דרייבר USB של יצרן הטלפון (למשל Samsung USB Driver) או Google USB Driver. מתקינים פעם אחת ומנסים שוב.</li>
+  </ul>
+</details>
+
+<h2>שלב 2: מחברים ומתקינים</h2>
+<label class="agree"><input type="checkbox" id="agree"> <span>אני מאשר/ת לאתר ים שופינג להתחבר לטלפון שלי דרך הכבל כדי להתקין או לעדכן בו את אפליקציית ״ים שופינג״ בלבד. האתר לא קורא קבצים, אנשי קשר או הודעות, ולא שולח שום מידע מהטלפון.</span></label>
+<div class="row"><button type="button" id="connect" disabled>🔌 חיבור הטלפון</button></div>
+<p class="muted" id="connectTip">אחרי הלחיצה יופיע חלון של הדפדפן. בוחרים בו את הטלפון ולוחצים ״התחברות״. בפעם הראשונה הטלפון ישאל ״לאפשר ניפוי באגים ב-USB?״. מאשרים (אפשר לסמן ״תמיד מהמחשב הזה״).</p>
+
+<div id="st" role="status" aria-live="polite"></div>
+<progress id="prog" max="100" value="0" hidden></progress>
+
+<section id="devBox" class="box" hidden aria-label="פרטי המכשיר">
+  <h3>📱 <span id="devName"></span></h3>
+  <dl class="dev">
+    <dt>אנדרואיד</dt><dd id="devAndroid"></dd>
+    <dt>האפליקציה בטלפון</dt><dd id="devHave"></dd>
+    <dt>הגרסה החדשה באתר</dt><dd id="devNew"></dd>
+  </dl>
+  <p id="devMsg"></p>
+  <div class="row">
+    <button type="button" id="install" hidden>⬇️ להתקין</button>
+    <button type="button" id="openApp" class="light" hidden>▶️ לפתוח את האפליקציה בטלפון</button>
+    <button type="button" id="done" class="light" hidden>✔️ סיימתי, לנתק</button>
+  </div>
+</section>
+
+<div id="errBox" class="box bad" hidden><h3>❌ <span id="errTitle"></span></h3><p id="errText"></p><p class="muted" id="errRaw"></p></div>
+
+<h2>שלב 3: אחרי ההתקנה</h2>
+<p>מנתקים את הכבל. מומלץ לחזור ל״אפשרויות מפתחים״ ולכבות את ״ניפוי באגים ב-USB״. בפעם הבאה שתרצו לעדכן כך, מדליקים אותו שוב.</p>
+<p class="muted">🔒 הקובץ שמותקן הוא האפליקציה החתומה שלנו, ישר מהאתר. החיבור לטלפון קורה רק בתוך הדפדפן במחשב שלכם. רכיב החיבור מבוסס על הספרייה הפתוחה Tango (רישיון MIT).</p>
+</main>
+<script src="/js/pages/usb-update.js?v=948d0475ba" type="module"></script>
+</body>
+</html>
