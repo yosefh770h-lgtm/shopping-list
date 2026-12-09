@@ -650,11 +650,12 @@ export function introRender(token: string, o: IntroOpts = {}, when = new Date())
   for (let k = 0; k < INTRO_FEATS.length; k += 2) grid.push(`<tr>${cell(INTRO_FEATS[k])}${cell(INTRO_FEATS[k + 1])}</tr>`);
   const steps = INTRO_STEPS.map((s, i) => `<tr><td width="38" valign="top" style="width:38px;padding:0 0 10px 10px"><div style="width:28px;height:28px;line-height:28px;border-radius:14px;background:${GREEN};color:#ffffff;font-family:${FONT};font-size:14px;font-weight:700;text-align:center">${i + 1}</div></td><td valign="middle" style="padding:0 0 10px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK};text-align:right">${esc(s)}</td></tr>`).join("");
   const agree = `${SITE}/mail.html?t=${t}&a=agree`;
-  const why = o.biz ? "זו פנייה חד־פעמית לעסק, שמבקשת את הסכמתך לקבל מאיתנו עדכונים (חוק התקשורת, סעיף 30א(ג)). אם לא תלחץ על \"כן\", לא נשלח אליך מיילים נוספים."
+  // לעסק (פנייה חד־פעמית): בלי שורת הסבר — רק כרטיס "כן, אשמח לקבל עדכונים", קישור ההסרה ופרטי השולח
+  const why = o.biz ? ""
     : "קיבלת את המייל הזה מפני שביקשת או הסכמת לקבל מאיתנו מידע על רשימת קניות. זה מייל חד־פעמי: לא צירפנו אותך לשום רשימת תפוצה.";
   const ask = o.biz ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="margin:0 0 20px;background:#eaf5f0;border:1px solid #cfe8dc;border-radius:12px"><tr><td style="padding:18px 20px;text-align:right">
 <div style="font-family:${FONT};font-size:16px;line-height:1.45;font-weight:700;color:#101828;padding:0 0 4px">רוצים לשמוע מאיתנו מדי פעם?</div>
-<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054;padding:0 0 12px">זו הפנייה היחידה שנשלח בלי אישור. אם תרצו לקבל עדכונים על חידושים באתר ועל אפשרויות לעסקים, לחצו כאן.</div>
+<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054;padding:0 0 12px">עדכונים קצרים על חידושים באתר ועל אפשרויות לעסקים.</div>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td style="background:${GREEN};border-radius:8px;mso-padding-alt:10px 20px"><a href="${agree}" style="display:inline-block;padding:10px 20px;font-family:${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">כן, אשמח לקבל עדכונים</a></td></tr></table>
 </td></tr></table>` : "";
   const html = `<!doctype html>
@@ -709,8 +710,7 @@ ${ask}<table role="presentation" class="btn" cellpadding="0" cellspacing="0" bor
 ${["prices", "sal", "apk"].map((g) => `<td width="33%" align="center" valign="top" style="width:33%;padding:8px 4px 0"><a href="${go(g)}" style="display:block;background:#ffffff;border:1px solid ${LINE};border-radius:10px;padding:12px 4px;font-family:${FONT};font-size:13px;font-weight:700;color:${NAVY};text-decoration:none"><span style="font-size:20px;line-height:28px">${QUICK[g].icon}</span><br>${QUICK[g].label}</a></td>`).join("")}
 </tr></table></td></tr>
 <tr><td class="px" style="padding:16px 28px 8px;text-align:center;font-family:${FONT};font-size:12px;line-height:1.8;color:#7a8594">
-${why}<br>
-<a href="${unsub}" style="color:#475467;font-weight:700;text-decoration:underline">לא לקבל מאיתנו מיילים בכלל</a> &nbsp;·&nbsp; <a href="${SITE}/privacy.html" style="color:#7a8594;text-decoration:underline">מדיניות פרטיות</a><br>
+${why ? why + "<br>\n" : ""}<a href="${unsub}" style="color:#475467;font-weight:700;text-decoration:underline">לא לקבל מאיתנו מיילים בכלל</a> &nbsp;·&nbsp; <a href="${SITE}/privacy.html" style="color:#7a8594;text-decoration:underline">מדיניות פרטיות</a><br>
 השולח: רשימת קניות${POSTAL ? ` · ${esc(POSTAL)}` : ""} · info@yamshopping.com · www.yamshopping.com<br>
 © ${when.getFullYear()} YAMSHOPPING · כל הזכויות שמורות
 </td></tr>
@@ -722,9 +722,9 @@ ${why}<br>
     note ? `הודעה אישית מ${sender}:\n${note}` : undefined,
     "מה מקבלים:\n" + INTRO_FEATS.map((f) => `${f[0]} ${f[1]}: ${f[2]}`).join("\n"),
     "מתחילים בשלושה צעדים:\n" + INTRO_STEPS.map((s, i) => `${i + 1}. ${s}`).join("\n"),
-    o.biz ? `רוצים לשמוע מאיתנו מדי פעם? זו הפנייה היחידה שנשלח בלי אישור. כן, אשמח לקבל עדכונים: ${agree}` : undefined,
+    o.biz ? `רוצים לשמוע מאיתנו מדי פעם? כן, אשמח לקבל עדכונים: ${agree}` : undefined,
     `לפתיחת רשימה ראשונה: ${SITE}/?src=mail`, "יש לכם שאלה? פשוט משיבים למייל הזה.", `בברכה,\n${sender}\nרשימת קניות · www.yamshopping.com`,
-    why, `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`, `לא לקבל מאיתנו מיילים בכלל: ${unsub}`,
+    why || undefined, `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`, `לא לקבל מאיתנו מיילים בכלל: ${unsub}`,
   ].filter((x) => x !== undefined).join("\n\n");
   return { html, text };
 }
