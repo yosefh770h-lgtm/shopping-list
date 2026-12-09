@@ -1,6 +1,7 @@
 /* 🔌 usb-update.html — התקנה/עדכון של האפליקציה דרך כבל מהמחשב (WebUSB + ADB, ספריית Tango ב-vendor/tango-adb-2.6.4).
    עובד בכרום/אדג' (גם בטלפון עם OTG). צריך "ניפוי באגים ב-USB" בטלפון, ואישור של המשתמש בדף ובטלפון.
-   לא עוקפים סינון: מכשיר שיש לו Device Owner (חברת סינון / MDM) — עוצרים ומסבירים לפנות לסינון. */
+   מכשיר מנוהל (Device Owner, למשל סינון): מציינים את זה ומשאירים את ההחלטה למשתמש. ההתקנה היא pm install רגיל,
+   כך שמה שהסינון חוסם נשאר חסום — לא עוקפים שום חסימה. */
 const PKG = 'com.yamshopping.app';
 const APK = '/download/yamshopping.apk';
 const TMP = '/data/local/tmp/yamshopping-update.apk';
@@ -30,11 +31,11 @@ function fail(title, text, raw) {
 function explainInstall(out) {
   const o = String(out);
   if (/UPDATE_INCOMPATIBLE|INCONSISTENT_CERTIFICATES|NO_MATCHING_ABIS/.test(o)) return ['לאפליקציה שבטלפון יש חתימה אחרת', 'האפליקציה שמותקנת עכשיו בטלפון לא הגיעה מהאתר שלנו, ולכן אי אפשר לעדכן אותה. אפשר להסיר אותה בטלפון ולהתקין מכאן מחדש. לפני כן כדאי לוודא שהרשימה שמורה בחשבון, כי הסרה מוחקת את מה שנשמר רק בטלפון.'];
-  if (/USER_RESTRICTED/.test(o)) return ['הטלפון חוסם התקנה דרך הכבל', 'בשיאומי: הגדרות ← אפשרויות מפתחים ← מדליקים ״התקנה דרך USB״ ומנסים שוב. אם יש בטלפון סינון, ההתקנה חסומה על ידו, וצריך לבקש מחברת הסינון לאשר את האפליקציה.'];
+  if (/USER_RESTRICTED/.test(o)) return ['הטלפון חוסם התקנה דרך הכבל', 'בשיאומי: הגדרות ← אפשרויות מפתחים ← מדליקים ״התקנה דרך USB״ ומנסים שוב. אם יש בטלפון סינון, ייתכן שהוא זה שחוסם.'];
   if (/VERSION_DOWNGRADE/.test(o)) return ['בטלפון כבר יש גרסה חדשה יותר', 'אין צורך לעדכן.'];
   if (/INSUFFICIENT_STORAGE/.test(o)) return ['אין מספיק מקום בטלפון', 'מפנים קצת מקום (תמונות, סרטונים או אפליקציות שלא צריך) ומנסים שוב.'];
   if (/VERIFICATION|ABORTED|REJECTED/.test(o)) return ['הטלפון לא אישר את ההתקנה', 'בדקו אם קפצה בטלפון שאלה (למשל של Play Protect) ואשרו אותה, ונסו שוב.'];
-  if (/DISALLOW|POLICY|restrict/i.test(o)) return ['המכשיר חוסם התקנת אפליקציות', 'נראה שהמכשיר מנוהל (למשל על ידי סינון). צריך לבקש מהגורם שמנהל אותו לאשר את האפליקציה.'];
+  if (/DISALLOW|POLICY|restrict/i.test(o)) return ['המכשיר חוסם התקנת אפליקציות', 'נראה שהמכשיר מנוהל (למשל על ידי סינון), והניהול לא מאפשר את ההתקנה.'];
   return ['ההתקנה לא הצליחה', 'נסו שוב. אם זה חוזר, שלחו לנו את הפרטים הטכניים שלמטה בצ׳אט התמיכה באתר.'];
 }
 
@@ -89,14 +90,7 @@ async function connect() {
     $('#devAndroid').textContent = release || '?';
     show('#devBox', true);
     if (+sdk && +sdk < 24) { fail('גרסת האנדרואיד ישנה מדי', 'האפליקציה צריכה אנדרואיד 7 ומעלה.'); return disconnect(); }
-    const owner = await managedBy();
-    if (owner) {
-      $('#devHave').textContent = await installedVersion() || 'לא מותקנת';
-      $('#devNew').textContent = await latest() || '?';
-      fail('המכשיר מנוהל על ידי סינון', 'במכשיר הזה יש תוכנה שמנהלת אותו (' + owner + '). אנחנו לא מתקינים אפליקציות בעקיפת הסינון. פנו לחברת הסינון ובקשו שיאשרו את האפליקציה ״ים שופינג״ (com.yamshopping.app), ואז היא תותקן ותתעדכן כרגיל.');
-      return disconnect();
-    }
-    const [have, now] = await Promise.all([installedVersion(), latest()]);
+    const [owner, have, now] = await Promise.all([managedBy(), installedVersion(), latest()]);
     $('#devHave').textContent = have || 'לא מותקנת';
     $('#devNew').textContent = now || '?';
     const btn = $('#install');
@@ -107,6 +101,7 @@ async function connect() {
       $('#devMsg').textContent = have ? 'יש גרסה חדשה. הרשימה והחשבון נשארים כמו שהם.' : 'האפליקציה עוד לא מותקנת בטלפון הזה.';
       btn.textContent = have ? '⬆️ לעדכן לגרסה ' + now : '⬇️ להתקין את האפליקציה';
     }
+    if (owner) $('#devMsg').textContent += ' 🛡️ המכשיר מנוהל על ידי תוכנה (' + owner + '), ולכן ההתקנה תצליח רק אם היא מאפשרת אותה.';
     show('#install', true);
     show('#openApp', !!have);
     show('#done', true);
