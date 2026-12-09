@@ -36,7 +36,7 @@ try{const nav=$m('#boNav');if(nav&&!nav.querySelector('[data-s="mail"]')){const 
 });
 
 let edM=null;      // המייל שבעריכה (או null = רשימת המיילים)
-let subM='list';   // list | edit | rcpt | unsubs
+let subM='list';   // list | edit | rcpt | unsubs | day | intro
 let campsM=[],statsM={}; // המיילים והסטטיסטיקה — בשביל "להמשיך מאיפה שנעצר" בעריכה
 let rcptM=null,rcptFilter='all',dayM=null;
 // יום בשעון ישראל (00:00–00:00) כ-YYYY-MM-DD
@@ -59,6 +59,7 @@ async function viewMail(){
   if(subM==='rcpt'&&rcptM)return drawRecipients(m);
   if(subM==='unsubs')return drawUnsubs(m);
   if(subM==='day'&&dayM)return drawDay(m);
+  if(subM==='intro')return drawIntro(m);
   const [st,camps,stats,aud,state,cfgRow,daily]=await Promise.all([fnM({status:true}),sb.from('email_campaigns').select('*').order('created_at',{ascending:false}).limit(60),
     sb.rpc('email_campaign_stats'),sb.rpc('email_audience'),sb.from('email_state').select('*').eq('id',1).maybeSingle(),sb.from('site_config').select('value').eq('key','email').maybeSingle(),sb.rpc('email_daily',{p_days:14})]);
   const s=st.data||{};const cfg=Object.assign({auto:false,day_cap:70,month_cap:2200,hour:10,minute:0,end_hour:23,draft_day:4,send_day:0,skip_empty:true,order:'fair'},(cfgRow.data&&cfgRow.data.value)||{});
@@ -73,7 +74,7 @@ async function viewMail(){
     '<li>Supabase ← Edge Functions ← Secrets ← מוסיפים <code>RESEND_API_KEY</code> עם המפתח.</li>'+
     '<li>(מומלץ) Resend ← Webhooks ← Add Endpoint: <code dir="ltr">https://ygyfodxfbebnkwdcbjrp.supabase.co/functions/v1/email?hook=resend</code> · אירועים: delivered, bounced, complained · מעתיקים את ה-Signing secret ל-Supabase בשם <code>RESEND_WEBHOOK_SECRET</code>.</li>'+
     '<li>חוזרים לכאן ושולחים מייל ניסיון 🧪.</li></ol>'+(st.error?'<p class="err">⚠️ פונקציית השרת email לא עונה ('+escM(st.error)+') — צריך להעלות אותה ולהריץ את קוד ה-SQL.</p>':'')+'</div>':'';
-  const camp=(camps.data||[]);campsM=camp;statsM=S;
+  const camp=(camps.data||[]).filter(c=>c.note!=='intro'); // מייל ההיכרות — במסך משלוcampsM=camp;statsM=S;
   const curC=camp.find(c=>c.status==='sending');
   const [lft,cron]=await Promise.all([curC?sb.rpc('email_left',{p_campaign:curC.id}):Promise.resolve({data:null}),sb.rpc('email_cron_info')]);
   m.innerHTML=setup+
@@ -83,7 +84,7 @@ async function viewMail(){
    dayCardM(daily,camp,S,cnt,per,reach,s,es,cfg,lft.data,cron)+'<div class="card" style="margin-top:14px"><h2>📧 מייל שבועי</h2><p class="muted">כל משתמש מקבל לכל היותר מייל אחד בשבוע. עד '+per+' מיילים ביום (המכסה החינמית של Resend היא 100 ביום ו-3,000 בחודש, והיא משותפת עם מיילי ההרשמה, האימות ושחזור הקוד — לכן משאירים להם מקום), ולכן מייל אחד מגיע לכולם בערך תוך '+daysToAll+' ימי שליחה. מי מקבל קודם — לפי מה שבוחרים למטה. לא שולחים בשבת וביום טוב (במוצאי שבת וחג — מ-72 דקות אחרי השקיעה), רק בין השעות שקובעים למטה (עד 23:00 לכל המאוחר), ובשישי ובערב חג רק עד שעה וחצי לפני השקיעה.</p>'+
      '<p class="muted">Resend: '+(s.key?'✅ מחובר':'❌ לא מחובר')+' · דיווחי "חזר" ו"ספאם": '+(s.webhook?'✅':'➖ לא מוגדר')+(s.window?' · עכשיו לא שולחים ('+(WIN_M[s.window]||s.window)+')':' · עכשיו זמן שליחה')+
      (es.last_run?' · ריצה אחרונה: '+fmtM(es.last_run)+(es.last_note?' ('+escM(String(es.last_note).split(' · ').map(noteM).join(' · '))+')':''):'')+'</p>'+(es.last_error?'<p class="err">⚠️ שגיאה אחרונה: '+escM(es.last_error)+'</p>':'')+
-     '<div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-new="blank">✏️ מייל חדש</button><button class="btn sec" data-new="news">📝 מייל חדש מ"מה חדש" של השבוע</button><button class="btn sec" data-unsubs="1">🙋 מי הסיר את עצמו</button><button class="btn sec" data-run="1">🔄 להריץ עכשיו</button></div></div>'+
+     '<div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-new="blank">✏️ מייל חדש</button><button class="btn sec" data-new="news">📝 מייל חדש מ"מה חדש" של השבוע</button><button class="btn sec" data-intro="1">✉️ מייל היכרות לכתובת אחת</button><button class="btn sec" data-unsubs="1">🙋 מי הסיר את עצמו</button><button class="btn sec" data-run="1">🔄 להריץ עכשיו</button></div></div>'+
    '<div class="card"><h2>🤖 שליחה אוטומטית</h2>'+
      '<label class="check"><input type="checkbox" id="mAuto"'+(cfg.auto?' checked':'')+'> כל שבוע: טיוטה אוטומטית מ"מה חדש", ואם לא שיניתי — היא נשלחת לבד</label>'+
      '<div class="row"><div><label for="mDraftDay">הטיוטה מוכנה ביום</label><select id="mDraftDay">'+DAYS_M.slice(0,5).map((d,i)=>'<option value="'+i+'"'+(+cfg.draft_day===i?' selected':'')+'>'+d+'</option>').join('')+'</select></div>'+
@@ -118,6 +119,7 @@ async function viewMail(){
   m.onclick=async e=>{const g=e.target.closest('[data-gocfg]');if(g){e.preventDefault();const x=$m('#mHour');if(x){x.scrollIntoView({block:'center'});x.focus();}return;}
     const b=e.target.closest('button,[data-unsubs],[data-day]');if(!b)return;
     if(b.dataset.unsubs){subM='unsubs';viewMail();return;}
+    if(b.dataset.intro){subM='intro';viewMail();return;}
     if(b.dataset.reload){viewMail();return;}
     if(b.dataset.day){dayM=b.dataset.day;rcptFilter='all';subM='day';viewMail();return;}
     if(b.dataset.run){b.disabled=true;const r=await fnM({run:true});b.disabled=false;flash(r.error?'⚠️ '+r.error:'🔄 נשלחו '+(r.data.sent||0)+(r.data.notes&&r.data.notes.length?' · '+r.data.notes.map(noteM).join(' · '):''));viewMail();return;}
@@ -324,6 +326,57 @@ async function drawDay(m){
   $m('#dQ').oninput=e=>{const q=e.target.value.trim().toLowerCase();m.querySelectorAll('tr[data-q]').forEach(tr=>tr.hidden=!!q&&!tr.dataset.q.includes(q));};
   m.onchange=null;
   m.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='dBack'){subM='list';viewMail();return;}if(b.dataset.rf){rcptFilter=b.dataset.rf;drawDay(m);}};
+}
+/* ---------- ✉️ מייל היכרות לכתובת אחת (חוק התקשורת, סעיף 30א: רק למי שביקש או הסכים) ---------- */
+const CONSENT_M={asked:'ביקש/ה ממני לקבל מידע',agreed:'הסכים/ה (בעל פה או בכתב) לקבל מייל'};
+const INTRO_ERR={no_key:'Resend עוד לא מחובר (RESEND_API_KEY)',bad_email:'כתובת המייל לא תקינה',consent:'צריך לבחור איך הנמען ביקש או הסכים',rate:'אפשר עד 20 מיילי היכרות בשעה',
+  cap:'הגעת כמעט למכסה היומית של Resend. נסו שוב מחר',blocked:'הכתובת הזאת ביקשה לא לקבל מאיתנו מיילים, ולכן לא שולחים אליה',already:'הכתובת הזאת כבר קיבלה מייל היכרות',
+  sql:'צריך להריץ קודם את קוד ה-SQL של מייל ההיכרות (email_block) ב-Supabase'};
+function introForm(){const v=id=>($m('#'+id)||{}).value||'';const pick=v('inFrom');
+  return {to:v('inTo').trim(),name:v('inName').trim(),note:v('inNote').trim(),consent:v('inConsent'),from_name:v('inFromName').trim(),reply_to:v('inReply').trim(),
+    from_email:pick==='other'?v('inLocal').trim().toLowerCase().replace(/@.*$/,'')+'@yamshopping.com':pick};}
+async function drawIntro(m){
+  let saved={};try{saved=JSON.parse(localStorage.getItem('introSender')||'{}');}catch(e){}
+  const fe=saved.from_email||'info@yamshopping.com';const preset=['info@yamshopping.com','news@yamshopping.com'].includes(fe)?fe:'other';
+  const {data:c}=await sb.from('email_campaigns').select('id').eq('note','intro').limit(1);
+  const id=c&&c[0]&&c[0].id;
+  const {data:rows}=id?await sb.from('email_sends').select('email,sent_at,status,opened_at,clicked_at,unsub_at,consent,test').eq('campaign_id',id).order('sent_at',{ascending:false}).limit(40):{data:[]};
+  m.innerHTML='<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">✉️ מייל היכרות לכתובת אחת</h2><button class="btn sec" id="inBack" style="flex:0">→ חזרה</button></div>'+
+    '<p class="muted">מייל מעוצב שמציג את רשימת קניות למי שעוד לא מכיר. נשלח לכתובת אחת בכל פעם, וכל כתובת מקבלת אותו פעם אחת בלבד.</p>'+
+    '<div style="background:#fff8e6;border:1px solid #f5e1a8;border-radius:10px;padding:10px 12px;margin:8px 0;color:#5c4400;font-size:14px;line-height:1.6">⚖️ <b>לפי החוק (חוק התקשורת, סעיף 30א)</b> מותר לשלוח את המייל הזה רק למי שביקש או הסכים לקבל אותו. לא לשלוח לכתובות מרשימות, מאתרים או מקבוצות. בנושא נוסף לבד "פרסומת:", ובמייל יש קישור להסרה ופרטי השולח. מי שביקש הסרה, לא יקבל.</div>'+
+    '<label for="inTo">למי (כתובת מייל)</label><input id="inTo" type="email" dir="ltr" maxlength="254" placeholder="name@example.com">'+
+    '<label for="inName">שם הנמען (לא חובה, ל"שלום ...")</label><input id="inName" maxlength="40">'+
+    '<label for="inConsent">איך הנמען ביקש או הסכים (חובה)</label><select id="inConsent"><option value="">בחרו...</option>'+Object.entries(CONSENT_M).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>'+
+    '<label for="inNote">הודעה אישית בראש המייל (לא חובה)</label><textarea id="inNote" maxlength="600" style="min-height:60px" placeholder="למשל: כמו שדיברנו היום, הנה הפרטים על האתר."></textarea></div>'+
+    '<div class="card"><h2>📤 ממי זה ייראה שנשלח</h2>'+
+    '<label for="inFrom">כתובת השולח</label><select id="inFrom"><option value="info@yamshopping.com">info@yamshopping.com (המייל העסקי)</option><option value="news@yamshopping.com">news@yamshopping.com (המייל השבועי)</option><option value="other">כתובת אחרת @yamshopping.com</option></select>'+
+    '<div id="inOther" class="row" style="align-items:center;gap:6px;direction:ltr'+(preset==='other'?'':';display:none')+'"><input id="inLocal" dir="ltr" maxlength="40" placeholder="yosef" style="flex:1" value="'+escM(preset==='other'?fe.replace(/@.*$/,''):'')+'"><span>@yamshopping.com</span></div>'+
+    '<label for="inFromName">שם השולח (מה שרואים בתיבת הדואר)</label><input id="inFromName" maxlength="60" value="'+escM(saved.from_name||'רשימת קניות')+'">'+
+    '<label for="inReply">תשובות יגיעו אל (לא חובה, כל כתובת. ריק = כתובת השולח)</label><input id="inReply" type="email" dir="ltr" maxlength="254" value="'+escM(saved.reply_to||'')+'">'+
+    '<p class="muted">אפשר לשלוח רק מכתובת בדומיין yamshopping.com, כי רק הוא מאומת ב-Resend. מייל שנראה כאילו נשלח מג\'ימייל או מדומיין אחר ייחסם או ייפול לספאם. כדי שתשובות יגיעו לכתובת הפרטית, כותבים אותה ב"תשובות יגיעו אל".</p>'+
+    '<div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="inSend">📤 שליחה</button><button class="btn sec" id="inPrev">👀 תצוגה מקדימה</button><button class="btn sec" id="inTest">🧪 ניסיון אליי</button></div></div>'+
+    '<div id="mPrev"></div>'+
+    '<div class="card"><h2>📬 נשלחו לאחרונה</h2>'+((rows||[]).length?'<div class="tw"><table><tr><th>מייל</th><th>מתי</th><th>הסכמה</th><th>מצב</th></tr>'+
+      rows.map(r=>'<tr><td dir="ltr" style="text-align:right">'+escM(r.email)+(r.test?' 🧪':'')+'</td><td>'+fmtM(r.sent_at)+'</td><td>'+escM(r.test?'ניסיון':(CONSENT_M[r.consent]||'—'))+'</td><td>'+
+        (r.status==='failed'?'⚠️ נכשל':r.status==='bounced'?'↩️ חזר':r.status==='complained'?'🚫 ספאם':[r.opened_at?'👀 נפתח':'📤 נשלח',r.clicked_at?'🖱️ לחץ':'',r.unsub_at?'🙋 הסיר':''].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</table></div>':'<p class="muted">עוד לא נשלחו מיילי היכרות.</p>')+'</div>';
+  $m('#inFrom').value=preset;
+  m.onchange=e=>{if(e.target.id==='inFrom')$m('#inOther').style.display=e.target.value==='other'?'':'none';};
+  m.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='inBack'){subM='list';viewMail();return;}
+    const f=introForm();
+    if(b.id==='inPrev'){const r=await fnM({intro_preview:f});if(r.error){flash('⚠️ '+r.error);return;}
+      $m('#mPrev').innerHTML='<div class="card"><h2>👀 '+escM(r.data.subject||'')+'</h2><iframe id="mFrame" title="תצוגה מקדימה" style="width:100%;height:900px;border:1px solid var(--line,#ddd);border-radius:10px;background:#fff"></iframe></div>';
+      $m('#mFrame').srcdoc=r.data.html||'';$m('#mPrev').scrollIntoView({behavior:'smooth'});return;}
+    if(!/^[a-z0-9._-]{1,40}@yamshopping\.com$/.test(f.from_email)){flash('⚠️ כתובת השולח: רק אותיות באנגלית, ספרות, נקודה, מקף');return;}
+    const test=b.id==='inTest';if(!test&&b.id!=='inSend')return;
+    if(!test){if(!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(f.to)){flash('⚠️ '+INTRO_ERR.bad_email);return;}
+      if(!f.consent){flash('⚠️ '+INTRO_ERR.consent);return;}
+      if(!(await uiConfirm('לשלוח את מייל ההיכרות אל '+f.to+'?\nמאת: '+(f.from_name||'רשימת קניות')+' <'+f.from_email+'>\n\nאני מאשר/ת שהנמען '+CONSENT_M[f.consent]+'.')))return;}
+    else if(!(await uiConfirm('לשלוח מייל ניסיון אל '+((authUser&&authUser.email)||'')+'?')))return;
+    try{localStorage.setItem('introSender',JSON.stringify({from_email:f.from_email,from_name:f.from_name,reply_to:f.reply_to}));}catch(er){}
+    b.disabled=true;const r=await fnM({intro:Object.assign({},f,{test})});b.disabled=false;
+    if(r.error){flash('⚠️ '+(INTRO_ERR[r.error]||r.error)+(r.data&&r.data.at?' ('+fmtM(r.data.at)+')':''));return;}
+    flash('✅ נשלח אל '+r.data.to+' מ-'+r.data.from);drawIntro(m);};
 }
 async function drawUnsubs(m){
   const {data,error}=await sb.rpc('email_unsubs');

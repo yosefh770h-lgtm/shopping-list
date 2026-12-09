@@ -3751,6 +3751,29 @@ await test('💡 הצעות "כנראה נגמר": שקיות/פיקדון לא 
   await ctx.close();
 });
 
+await test('✉️ מייל היכרות: כתובת אחת, בחירת שולח, חובה לסמן הסכמה', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1280, height: 900 } });
+  await page.evaluate(() => { sb = __stub({ email_sends: [{ email: 'a@b.co', sent_at: '2026-12-08T09:00:00Z', status: 'sent', opened_at: '2026-12-08T10:00:00Z', consent: 'asked', test: false }], email_campaigns: [{ id: 'c1', note: 'intro' }] });
+    window.__calls = []; sb.functions.invoke = (n, o) => { __calls.push(o.body); return Promise.resolve({ data: o.body.intro ? { ok: true, to: o.body.intro.to, from: o.body.intro.from_email } : { ok: true }, error: null }); };
+    authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openBO('mail'); });
+  await page.waitForTimeout(900);
+  assert(!(await page.$eval('#boMain', (e) => e.textContent)).includes('intro'), 'מייל ההיכרות מופיע ברשימת המיילים השבועיים');
+  await page.click('#boMain [data-intro]'); await page.waitForTimeout(500);
+  const txt = await page.$eval('#boMain', (e) => e.textContent);
+  assert(txt.includes('סעיף 30א') && txt.includes('a@b.co') && txt.includes('👀 נפתח'), 'המסך של מייל ההיכרות חסר: ' + txt.slice(0, 200));
+  await page.fill('#inTo', 'friend@example.com');
+  await page.click('#inSend'); await page.waitForTimeout(300);
+  assert(!(await page.evaluate(() => __calls.some((b) => b.intro))), 'נשלח בלי לסמן הסכמה');
+  await page.selectOption('#inConsent', 'asked');
+  await page.selectOption('#inFrom', 'other'); await page.fill('#inLocal', 'yosef'); await page.fill('#inFromName', 'יוסף מרשימת קניות');
+  await page.click('#inSend'); await page.waitForTimeout(300);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  const sent = await page.evaluate(() => __calls.find((b) => b.intro));
+  assert(sent && sent.intro.to === 'friend@example.com' && sent.intro.from_email === 'yosef@yamshopping.com' && sent.intro.consent === 'asked' && !sent.intro.test, 'השליחה: ' + JSON.stringify(sent));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();

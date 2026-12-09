@@ -15,7 +15,10 @@
   var testNote=function(r){return r&&r.test?'<p class="muted">(זה מייל ניסיון — שום דבר לא השתנה באמת)</p>':'';};
   if(t==='preview'){say('<p>👀 זו רק תצוגה מקדימה של המייל.</p>'+site);return;}
   if(!/^[0-9a-f]{20,64}$/.test(t)){fail();return;}
+  // מייל ההיכרות (r.intro): אין "מייל שבועי" — ההסרה היא מכל המיילים שלנו
+  var W=function(r,a,b){return r&&r.intro?b:a;};
   function unsubDone(r){
+    if(r.intro){say('<p>✔️ הוסרת'+(r.email?' (<bdi>'+esc(r.email)+'</bdi>)':'')+'. לא נשלח אליך מיילים נוספים.</p>'+testNote(r)+site);return;}
     say('<p>✔️ הוסרת מהמייל השבועי'+(r.email?' (<bdi>'+esc(r.email)+'</bdi>)':'')+'.</p><p class="muted">לא נשלח לך יותר. התחרטת? אפשר לחזור בלחיצה.</p>'+testNote(r)+
       '<button class="btn sec" id="re">📧 להחזיר את המייל השבועי</button>'+site);
     document.getElementById('re').onclick=function(){this.disabled=true;call('resub').then(function(x){if(!x||!x.ok)return fail();
@@ -30,13 +33,13 @@
     call('info').then(function(r){
       if(!r||!r.ok)return fail();
       if(!r.weekly){unsubDone(r);return;}
-      say('<p>להפסיק לקבל את המייל השבועי'+(r.email?' ל-<bdi>'+esc(r.email)+'</bdi>':'')+'?</p>'+
+      say('<p>'+W(r,'להפסיק לקבל את המייל השבועי','לא לקבל מאיתנו מיילים בכלל')+(r.email?' ל-<bdi>'+esc(r.email)+'</bdi>':'')+'?</p>'+
         '<div class="reasons" role="radiogroup" aria-label="למה? (לא חובה)"><p class="muted" style="margin:0 0 4px">למה? (לא חובה — עוזר לנו להשתפר)</p>'+
         '<label><input type="radio" name="r" value="too_many"> יותר מדי מיילים</label>'+
         '<label><input type="radio" name="r" value="not_relevant"> התוכן לא רלוונטי לי</label>'+
         '<label><input type="radio" name="r" value="not_using"> אני לא משתמש/ת באתר</label>'+
         '<label><input type="radio" name="r" value="other"> אחר:</label><textarea id="why" maxlength="250" aria-label="סיבה אחרת"></textarea></div>'+
-        testNote(r)+'<button class="btn" id="go">להסרה מהמייל השבועי</button>'+site);
+        testNote(r)+'<button class="btn" id="go">'+W(r,'להסרה מהמייל השבועי','להסרה')+'</button>'+site);
       document.getElementById('go').onclick=function(){this.disabled=true;
         var c=document.querySelector('input[name=r]:checked'),why=(c?c.value:'')+(document.getElementById('why').value.trim()?': '+document.getElementById('why').value.trim():'');
         call('unsub',{reason:why.slice(0,290)}).then(function(x){if(!x||!x.ok)return fail();unsubDone(x);},fail);};
