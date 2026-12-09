@@ -4,6 +4,9 @@
    ומוצרים / סניפים / מתכונים נשמרים בטלפון ב-IndexedDB (ראו cachedLoad ב-index.html). */
 /* v15 (נובמבר 2026): מוחק את כל מה שנשמר עד עכשיו, כולל עותקים ישנים של האתר, וטוען מחדש פעם אחת חלונות פתוחים */
 const CACHE = 'yam-shopping-v15';
+/* 🔌 usb-update.html שומר את עצמו כאן (הדף, הקוד, רכיב החיבור והאפליקציה העדכנית), כדי שאפשר להתקין בכבל גם כשהמחשב בלי אינטרנט.
+   נפרד מ-CACHE: לא נמחק כשמחליפים גרסה של האתר */
+const USB_CACHE = 'yam-usb-offline';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/app-192.png', './icons/app-512.png', './privacy.html', './terms.html', './accessibility.html', './logo.png', './logo-2.svg', './vendor/fonts/fonts-2.css', './favicon.png', './cities-il.json'];
 /* כמה זמן מחכים לשרת כשפותחים את האתר. בחנות עם קליטה חלשה מאוד — אחרי הזמן הזה נפתח העותק השמור,
    כדי שהרשימה לא "תיתקע" על מסך לבן. כשיש קליטה רגילה השרת עונה מהר, ותמיד נטענת הגרסה העדכנית */
@@ -115,7 +118,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => {
-        const old = keys.filter((k) => k !== CACHE);
+        const old = keys.filter((k) => k !== CACHE && k !== USB_CACHE);
         return Promise.all(old.map((k) => caches.delete(k))).then(() => old.some((k) => k.startsWith('yam-shopping-')));
       })
       .then((hadOld) => self.clients.claim().then(() => {
@@ -134,6 +137,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
 
   // הורדת האפליקציה לאנדרואיד (/download/…) — ישר מהשרת, בלי לשמור ובלי "עותק שמור" במקום הקובץ
+  // חוץ מהעותק של דף ההתקנה בכבל: קודם מהשרת, ובלי אינטרנט — מהעותק שהדף שמר במחשב
+  if (url.origin === self.location.origin && /^\/download\/(yamshopping\.apk|app-version\.json)$/.test(url.pathname)) {
+    event.respondWith(fetch(req).catch(() => caches.open(USB_CACHE).then((c) => c.match(url.pathname)).then((r) => r || Response.error())));
+    return;
+  }
   if (url.origin === self.location.origin && url.pathname.startsWith('/download/')) return;
 
   // דפים אחרים: קודם מהאינטרנט (כדי לקבל תמיד את הגרסה העדכנית), ובלי אינטרנט — מהשמור

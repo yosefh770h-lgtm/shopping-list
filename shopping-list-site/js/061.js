@@ -239,6 +239,32 @@
           '<td data-l="גרסה" dir="ltr">'+esc(r.app_ver||'?')+' → '+esc(r.target_ver||'?')+'</td><td data-l="חיבור">'+({wifi:'📶 Wi-Fi',cellular:'📱 סלולרי',ethernet:'🔌 כבל',none:'אין'}[r.net]||'<span class="muted">לא ידוע</span>')+'</td>'+
           '<td data-l="מכשיר">'+(PH61(r.device)?'<b>'+esc(PH61(r.device))+'</b><br>':'')+'<small>'+esc(r.device||'')+'</small></td><td data-l="מה קרה"><b>'+esc(WHY61(r.err)[0])+'</b><br><small>'+esc(WHY61(r.err)[1])+'</small><br><small class="muted" dir="ltr">'+esc(r.err)+'</small></td></tr>').join('')+'</tbody></table></div>';};
     card.querySelector('#upf61d').onchange=load;await load();});
+  /* 🔌 בבק אופיס ← 👀 מבקרים: כל ניסיון להתקין או לעדכן בכבל מהמחשב (usb-update.html) — מי, איזה טלפון, האם מסונן, ומה יצא */
+  const USB61={ok:['✅','הצליח'],fail:['❌','ההתקנה נכשלה'],stopped:['⛔','נעצר באמצע (כבל / חיבור)'],cancel:['↩️','לא בחר טלפון בחלון'],busy:['🔒','תוכנה אחרת במחשב תפסה את הטלפון'],
+    denied:['🚫','הדפדפן לא קיבל גישה לטלפון'],conn_fail:['🔌','החיבור נכשל (לא אישר בטלפון / ניפוי באגים כבוי)'],old_android:['📟','אנדרואיד ישן מדי'],no_webusb:['🌐','דפדפן שלא תומך (לא כרום/אדג׳ במחשב)'],in_app:['📱','פתח את הדף בתוך האפליקציה']};
+  const usbWhat61=r=>(r.step==='connect'&&r.result==='ok')?['🔗','התחבר לטלפון']:(USB61[r.result]||['❓',r.result]);
+  window.boAfter&&window.boAfter('guests',async main=>{if(!main||main.querySelector('#usb61'))return;
+    const card=document.createElement('div');card.className='card';card.id='usb61';
+    card.innerHTML='<h2>🔌 התקנות ועדכונים בכבל מהמחשב</h2><p class="muted">כל ניסיון בדף usb-update.html: מי, הטלפון וגרסת האנדרואיד, אם הטלפון מסונן (ובידי איזו תוכנה), מאיזו גרסה לאיזו, הדפדפן, ומה יצא — עם השגיאה המדויקת.</p>'+
+      '<div class="row" style="gap:6px;margin-bottom:6px"><select id="usb61d" style="max-width:150px"><option value="1">היום</option><option value="7">7 ימים</option><option value="30" selected>30 יום</option><option value="90">90 יום</option><option value="365">שנה</option></select></div><div id="usb61b" class="muted">טוען...</div>';
+    const upf=main.querySelector('#upf61');if(upf)upf.after(card);else main.prepend(card);
+    const load=async()=>{const b=card.querySelector('#usb61b');const {data,error}=await sb.rpc('staff_usb_installs',{p_days:+card.querySelector('#usb61d').value||30});
+      if(error){b.textContent='⚠️ '+(/forbidden|42501/.test(error.message)?'אין לך הרשאה':'צריך להריץ את קוד ה-SQL המעודכן (⚙️ הגדרה ראשונית)');return;}
+      const L=data||[];if(!L.length){b.textContent='עוד אין ניסיונות בטווח הזה';return;}
+      const who=r=>r.user_id||r.guest||r.ip||'',ppl=f=>new Set(L.filter(f).map(who)).size;
+      const sum=[[ppl(r=>r.step!=='visit'||r.result!=='in_app'),'👥 ניסו'],[ppl(r=>r.step==='connect'&&r.result==='ok'),'🔗 התחברו לטלפון'],[ppl(r=>r.step==='install'&&r.result==='ok'),'✅ הותקן בהצלחה'],
+        [ppl(r=>r.step==='install'&&r.result!=='ok'),'❌ נכשל בהתקנה'],[ppl(r=>r.managed),'🛡️ טלפון מסונן']];
+      b.className='';b.innerHTML='<div class="row" style="gap:14px;flex-wrap:wrap;margin-bottom:8px">'+sum.map(x=>'<div><b style="font-size:1.3em">'+x[0]+'</b> <small>'+x[1]+'</small></div>').join('')+'</div>'+
+        '<div class="tw" tabindex="0" role="region" aria-label="התקנות בכבל"><table><thead><tr><th>מתי</th><th>מי</th><th>מה יצא</th><th>טלפון</th><th>גרסה</th><th>דפדפן</th></tr></thead><tbody>'+
+        L.map(r=>{const w=usbWhat61(r);return '<tr><td style="white-space:nowrap">'+when55(r.at)+'</td>'+
+          '<td data-l="מי">'+(r.user_id?'<b>'+esc(r.name||'משתמש/ת')+'</b>'+(r.email?'<br><small class="muted" dir="ltr">'+esc(r.email)+'</small>':''):'<span class="muted">אורח/ת</span>')+(r.ip?'<br><small dir="ltr">'+esc(r.ip)+'</small>':'')+'</td>'+
+          '<td data-l="מה יצא"><b>'+w[0]+' '+esc(w[1])+'</b>'+(/^now /.test(r.err)?'<br><small class="muted">עכשיו בטלפון: <span dir="ltr">'+esc(r.err.slice(4))+'</span></small>':r.err?'<br><small class="muted" dir="ltr" style="overflow-wrap:anywhere">'+esc(r.err)+'</small>':'')+'</td>'+
+          '<td data-l="טלפון">'+(r.device?'<b>'+esc(PH61(r.device)||r.device)+'</b>'+(PH61(r.device)?'<br><small dir="ltr">'+esc(r.device)+'</small>':''):'<span class="muted">—</span>')+(r.android?'<br><small>Android '+esc(r.android)+'</small>':'')+
+            (r.managed?'<br><span class="kd55 o" title="'+esc(r.managed)+'">🛡️ מסונן</span><br><small class="muted" dir="ltr">'+esc(r.managed)+'</small>':'')+'</td>'+
+          '<td data-l="גרסה" dir="ltr" style="white-space:nowrap">'+(r.had_ver||r.new_ver?esc(r.had_ver||'—')+' → '+esc(r.new_ver||'?'):'<span class="muted">—</span>')+'</td>'+
+          '<td data-l="דפדפן"><small>'+esc(r.browser||'')+'</small></td>'+
+          '</tr>';}).join('')+'</tbody></table></div>';};
+    card.querySelector('#usb61d').onchange=load;await load();});
 })();
 
 /* 🟢 למנהל: לחיצה על מספר המחוברים (ליד הפעמון) פותחת ישר את "מי מחובר עכשיו",

@@ -48,6 +48,9 @@ dl.dev{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:8p
 dl.dev dt{color:var(--muted)}dl.dev dd{margin:0;font-weight:700}
 details{margin:8px 0}
 summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.brands details{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0}
+.brands details[open]{background:var(--tip)}
+.brands ol{margin:8px 0 2px}
 code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:14px}
 [hidden]{display:none!important}
 </style>
@@ -70,11 +73,42 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
 </div>
 
 <h2>שלב 1: מכינים את הטלפון (פעם אחת)</h2>
-<ol>
-  <li>בטלפון: <b>הגדרות ← אודות הטלפון</b>, ולוחצים 7 פעמים על <b>״מספר גרסה״</b> (Build number) עד שמופיע ״אתה מפתח״. בשיאומי זה ״גרסת MIUI״ או ״גרסת HyperOS״, בסמסונג זה בתוך ״פרטי תוכנה״.</li>
-  <li>חוזרים להגדרות ← <b>מערכת ← אפשרויות מפתחים</b> ומדליקים <b>״ניפוי באגים ב-USB״</b>. בשיאומי צריך להדליק גם <b>״התקנה דרך USB״</b>.</li>
-  <li>מחברים את הטלפון למחשב בכבל שמעביר נתונים (לא כבל של טעינה בלבד).</li>
-</ol>
+<p>צריך להדליק בטלפון <b>״ניפוי באגים ב-USB״</b>. זה נמצא בתפריט נסתר בשם <b>״אפשרויות מפתחים״</b>, שנפתח אחרי 7 לחיצות על מספר הגרסה. בוחרים את היצרן של הטלפון:</p>
+<div class="brands">
+<details><summary>📱 סמסונג (Samsung)</summary><ol>
+  <li><b>הגדרות ← אודות הטלפון ← פרטי תוכנה</b>, ולוחצים 7 פעמים על <b>״מספר Build״</b> (מספר גרסה). אם יש קוד נעילה, מקלידים אותו.</li>
+  <li>חוזרים להגדרות. בסוף הרשימה הופיע <b>״אפשרויות מפתחים״</b>. נכנסים ומדליקים <b>״ניפוי באגים ב-USB״</b>.</li>
+  <li>בטלפונים חדשים (One UI 6 ומעלה): <b>הגדרות ← אבטחה ופרטיות ← חוסם אוטומטי</b> (Auto Blocker). כשהוא דולק הוא חוסם פקודות בכבל, אז מכבים אותו לזמן ההתקנה, ואפשר להדליק שוב אחרי.</li>
+</ol></details>
+<details><summary>📱 שיאומי, רדמי, פוקו (Xiaomi, Redmi, POCO)</summary><ol>
+  <li><b>הגדרות ← אודות הטלפון</b>, ולוחצים 7 פעמים על <b>״גרסת MIUI״</b> או <b>״גרסת מערכת ההפעלה״</b> (HyperOS).</li>
+  <li><b>הגדרות ← הגדרות נוספות ← אפשרויות מפתחים</b>, ומדליקים <b>״ניפוי באגים ב-USB״</b>.</li>
+  <li>באותו מסך מדליקים גם <b>״התקנה דרך USB״</b>. בלי זה ההתקנה תיחסם. (לפעמים שיאומי מבקשת להיכנס לחשבון Mi ולהכניס סים כדי להדליק אותו.)</li>
+</ol></details>
+<details><summary>📱 גוגל פיקסל, מוטורולה, נוקיה (Google Pixel, Motorola, Nokia)</summary><ol>
+  <li><b>הגדרות ← מידע על הטלפון</b>, ולוחצים 7 פעמים על <b>״מספר Build״</b>.</li>
+  <li><b>הגדרות ← מערכת ← אפשרויות למפתחים</b>, ומדליקים <b>״ניפוי באגים ב-USB״</b>.</li>
+</ol></details>
+<details><summary>📱 יוניהרץ: ג׳לי סטאר, ג׳לי, אטום, טיטאן (Unihertz Jelly Star, Jelly, Atom, Titan)</summary><ol>
+  <li><b>הגדרות ← מידע על הטלפון</b>, ולוחצים 7 פעמים על <b>״מספר Build״</b> (בגלל שהמסך קטן, צריך לגלול עד הסוף).</li>
+  <li><b>הגדרות ← מערכת ← אפשרויות למפתחים</b>, ומדליקים <b>״ניפוי באגים ב-USB״</b>.</li>
+  <li>מחברים בכבל USB-C שמעביר נתונים. אם הטלפון שואל מה לעשות עם החיבור, בוחרים ״העברת קבצים״.</li>
+</ol></details>
+<details><summary>📱 אופו, ריאלמי, וואן פלוס (OPPO, realme, OnePlus)</summary><ol>
+  <li><b>הגדרות ← אודות המכשיר ← גרסה</b>, ולוחצים 7 פעמים על <b>״מספר Build״</b>.</li>
+  <li><b>הגדרות ← הגדרות נוספות</b> (או <b>הגדרות מערכת</b>) <b>← אפשרויות מפתחים</b>, ומדליקים <b>״ניפוי באגים ב-USB״</b>.</li>
+</ol></details>
+<details><summary>📱 וואווי, הונור (Huawei, Honor)</summary><ol>
+  <li><b>הגדרות ← אודות הטלפון</b>, ולוחצים 7 פעמים על <b>״מספר Build״</b>.</li>
+  <li><b>הגדרות ← מערכת ועדכונים ← אפשרויות מפתחים</b>, ומדליקים <b>״ניפוי באגים ב-USB״</b>, וגם <b>״אפשר ניפוי באגים ADB במצב טעינה בלבד״</b> אם יש.</li>
+</ol></details>
+<details><summary>📱 יצרן אחר / נגן</summary><ol>
+  <li>מחפשים בהגדרות (בזכוכית המגדלת) <b>״מספר Build״</b> ולוחצים עליו 7 פעמים.</li>
+  <li>מחפשים בהגדרות <b>״ניפוי באגים״</b> (או USB debugging) ומדליקים.</li>
+</ol></details>
+</div>
+<p class="muted">השמות יכולים להשתנות קצת לפי הדגם וגרסת האנדרואיד. אם לא מוצאים, מחפשים בהגדרות את המילים ״מספר Build״ ו״ניפוי באגים״.</p>
+<p>ואז מחברים את הטלפון למחשב <b>בכבל שמעביר נתונים</b> (לא כבל של טעינה בלבד). אם הטלפון שואל מה לעשות עם החיבור, אפשר לבחור ״העברת קבצים״.</p>
 <details><summary>הטלפון לא מופיע ברשימה? (בעיקר בווינדוס)</summary>
   <ul>
     <li>סוגרים תוכנות אחרות שמחוברות לטלפון, כמו Smart Switch, תוכנת ADB או Android Studio. רק תוכנה אחת יכולה לדבר עם הטלפון בכל רגע.</li>
@@ -84,8 +118,10 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
 </details>
 
 <h2>שלב 2: מחברים ומתקינים</h2>
-<label class="agree"><input type="checkbox" id="agree"> <span>אני מאשר/ת לאתר ים שופינג להתחבר לטלפון שלי דרך הכבל כדי להתקין או לעדכן בו את אפליקציית ״ים שופינג״ בלבד. האתר לא קורא קבצים, אנשי קשר או הודעות, ולא שולח שום מידע מהטלפון.</span></label>
+<label class="agree"><input type="checkbox" id="agree"> <span>אני מאשר/ת לאתר ים שופינג להתחבר לטלפון שלי דרך הכבל כדי להתקין או לעדכן בו את אפליקציית ״ים שופינג״ בלבד. האתר לא קורא קבצים, אנשי קשר או הודעות.</span></label>
+<p class="muted" id="logNote">📊 כדי לדעת שזה עובד ולתקן תקלות, נשמרים אצלנו: דגם הטלפון, גרסת האנדרואיד, אם יש בו תוכנת ניהול או סינון, גרסת האפליקציה לפני ואחרי, הדפדפן, ואם ההתקנה הצליחה או מה השגיאה. אם נכנסתם לחשבון באתר, זה נשמר עם החשבון.</p>
 <div class="row"><button type="button" id="connect" disabled>🔌 חיבור הטלפון</button></div>
+<p class="muted" id="offNote" hidden></p>
 <p class="muted" id="connectTip">אחרי הלחיצה יופיע חלון של הדפדפן. בוחרים בו את הטלפון ולוחצים ״התחברות״. בפעם הראשונה הטלפון ישאל ״לאפשר ניפוי באגים ב-USB?״. מאשרים (אפשר לסמן ״תמיד מהמחשב הזה״).</p>
 
 <div id="st" role="status" aria-live="polite"></div>
@@ -112,6 +148,6 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
 <p>מנתקים את הכבל. מומלץ לחזור ל״אפשרויות מפתחים״ ולכבות את ״ניפוי באגים ב-USB״. בפעם הבאה שתרצו לעדכן כך, מדליקים אותו שוב.</p>
 <p class="muted">🔒 הקובץ שמותקן הוא האפליקציה החתומה שלנו, ישר מהאתר. החיבור לטלפון קורה רק בתוך הדפדפן במחשב שלכם. רכיב החיבור מבוסס על הספרייה הפתוחה Tango (רישיון MIT).</p>
 </main>
-<script src="/js/pages/usb-update.js?v=948d0475ba" type="module"></script>
+<script src="/js/pages/usb-update.js?v=a5c1f4acef" type="module"></script>
 </body>
 </html>

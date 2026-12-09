@@ -8320,6 +8320,98 @@ end $$;
 revoke all on function public.staff_app_update_errors(int) from public, anon;
 grant execute on function public.staff_app_update_errors(int) to authenticated;
 
+-- ---------- 🔌 התקנה / עדכון של האפליקציה בכבל מהמחשב (usb-update.html, דצמבר 2026) ----------
+-- כל ניסיון נרשם כדי לדעת בדיוק אם זה עובד: מי (משתמש לפי החשבון, אורח לפי המזהה האקראי של המכשיר), הטלפון וגרסת האנדרואיד,
+-- אם הטלפון מנוהל (סינון) ובידי איזו תוכנה, מאיזו גרסה לאיזו, הדפדפן, ומה יצא (חובר / בוטל / נכשל / הותקן ...) עם השגיאה המדויקת.
+-- בבק אופיס ← 👀 מבקרים. נשמר שנה. הדף מודיע למשתמש שזה נרשם.
+create table if not exists public.usb_installs (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  user_id uuid references auth.users(id) on delete set null,
+  guest uuid,
+  ip text not null default '',
+  step text not null check (step in ('visit', 'connect', 'install')),
+  result text not null check (result in ('ok', 'fail', 'stopped', 'cancel', 'busy', 'denied', 'conn_fail', 'old_android', 'no_webusb', 'in_app')),
+  device text not null default '',
+  android text not null default '',
+  managed text not null default '',
+  had_ver text not null default '',
+  new_ver text not null default '',
+  err text not null default '',
+  browser text not null default ''
+);
+create index if not exists usb_installs_at on public.usb_installs (at desc);
+alter table public.usb_installs enable row level security;
+revoke all on public.usb_installs from public, anon, authenticated;
+
+create or replace function public.usb_log(p_guest uuid, p_step text, p_result text, p_device text default '', p_android text default '', p_managed text default '',
+  p_had text default '', p_new text default '', p_err text default '', p_browser text default '', p_at timestamptz default null) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+-- p_at: ניסיון שקרה כשהמחשב היה בלי אינטרנט נשלח אחר כך עם השעה האמיתית (עד 30 יום אחורה, לא בעתיד)
+declare me uuid := auth.uid(); v_ip text := public.req_ip(); v_at timestamptz := least(now(), greatest(coalesce(p_at, now()), now() - interval '30 days'));
+begin
+  if p_step not in ('visit', 'connect', 'install')
+     or p_result not in ('ok', 'fail', 'stopped', 'cancel', 'busy', 'denied', 'conn_fail', 'old_android', 'no_webusb', 'in_app') then return false; end if;
+  if me is null and p_guest is null then return false; end if;
+  -- הגבלה: עד 30 בשעה מאותה כתובת או מאותו אדם, ועד 500 בשעה בסך הכל
+  if (v_ip <> '' and (select count(*) from public.usb_installs a where a.ip = v_ip and a.at > now() - interval '1 hour') >= 30)
+     or (select count(*) from public.usb_installs a where a.at > now() - interval '1 hour'
+           and (case when me is not null then a.user_id = me else a.user_id is null and a.guest = p_guest end)) >= 30
+     or (select count(*) from public.usb_installs where at > now() - interval '1 hour') >= 500 then return false; end if;
+  insert into public.usb_installs(at, user_id, guest, ip, step, result, device, android, managed, had_ver, new_ver, err, browser)
+  values (v_at, me, case when me is null then p_guest end, v_ip, p_step, p_result,
+          left(regexp_replace(coalesce(p_device, ''), '[^[:alnum:][:space:]._()+-]', '', 'g'), 60),
+          left(regexp_replace(coalesce(p_android, ''), '[^0-9.]', '', 'g'), 12),
+          left(regexp_replace(coalesce(p_managed, ''), '[^A-Za-z0-9._]', '', 'g'), 80),
+          left(regexp_replace(coalesce(p_had, ''), '[^0-9.]', '', 'g'), 12),
+          left(regexp_replace(coalesce(p_new, ''), '[^0-9.]', '', 'g'), 12),
+          left(regexp_replace(coalesce(p_err, ''), '[[:cntrl:]<>]', ' ', 'g'), 200),
+          left(regexp_replace(coalesce(p_browser, ''), '[^[:alnum:][:space:]·./()_-]', '', 'g'), 40));
+  -- 🔔 התראה חיה למנהלים: מישהו התחבר לטלפון, והתוצאה של ההתקנה. אותו tag לאותו אדם, כך שהתוצאה מחליפה את "התחבר"
+  if ((p_step = 'connect' and p_result = 'ok') or p_step = 'install') and v_at > now() - interval '10 minutes' then
+    declare who text := case when me is not null then coalesce(nullif((select p.name from public.profiles p where p.id = me), ''), 'משתמש/ת רשום/ה') else 'אורח/ת' end;
+            ph text := coalesce(nullif(left(regexp_replace(coalesce(p_device, ''), '[^[:alnum:][:space:]._()+-]', '', 'g'), 60), ''), 'טלפון')
+                       || case when coalesce(p_android, '') <> '' then ' · Android ' || left(regexp_replace(p_android, '[^0-9.]', '', 'g'), 12) else '' end
+                       || case when coalesce(p_managed, '') <> '' then ' · 🛡️ מסונן' else '' end;
+            ver text := case when coalesce(p_had, '') <> '' then 'מ-' || left(regexp_replace(p_had, '[^0-9.]', '', 'g'), 12) || ' ל-' else 'התקנה ראשונה של ' end
+                       || coalesce(nullif(left(regexp_replace(coalesce(p_new, ''), '[^0-9.]', '', 'g'), 12), ''), 'הגרסה החדשה');
+            t text; a uuid;
+    begin
+      t := case when p_step = 'connect' then '🔌 ' || who || ' התחבר/ה בכבל ומתקין/ה עכשיו'
+                when p_result = 'ok' then '✅ ' || who || ': ההתקנה בכבל הצליחה'
+                else '❌ ' || who || ': ההתקנה בכבל נכשלה' end;
+      for a in select distinct id from public.admin_ids() id loop
+        perform public.push_enqueue(a, 'staff', t, ph || ' · ' || ver || case when p_step = 'install' and p_result <> 'ok' and coalesce(p_err, '') <> '' then ' · ' || left(regexp_replace(p_err, '[[:cntrl:]<>]', ' ', 'g'), 90) else '' end,
+          '/#admin-guests', 'usb:' || coalesce(me::text, p_guest::text));
+      end loop;
+    end;
+  end if;
+  if random() < 0.01 then delete from public.usb_installs where at < now() - interval '1 year'; end if;
+  return true;
+end $$;
+revoke all on function public.usb_log(uuid, text, text, text, text, text, text, text, text, text, timestamptz) from public;
+grant execute on function public.usb_log(uuid, text, text, text, text, text, text, text, text, text, timestamptz) to anon, authenticated;
+
+-- לבק אופיס: כל הניסיונות. IP רק למנהלים, מייל רק למי שמותר לו
+create or replace function public.staff_usb_installs(p_days int default 30)
+returns table(id bigint, at timestamptz, user_id uuid, guest uuid, name text, email text, ip text, step text, result text, device text, android text,
+              managed text, had_ver text, new_ver text, err text, browser text)
+language plpgsql stable security definer set search_path = public, auth as $$
+declare em boolean := public.staff_can('emails'); adm boolean := public.is_admin();
+begin
+  if not public.is_staff() or not public.staff_can('visitors') then raise exception 'forbidden' using errcode = '42501'; end if;
+  return query
+  select a.id, a.at, a.user_id, a.guest, coalesce(p.name, '')::text, (case when em then coalesce(u.email, '') else '' end)::text,
+         (case when adm then a.ip else '' end)::text, a.step, a.result, a.device, a.android, a.managed, a.had_ver, a.new_ver, a.err, a.browser
+    from public.usb_installs a
+    left join public.profiles p on p.id = a.user_id
+    left join auth.users u on u.id = a.user_id
+   where a.at > now() - make_interval(days => least(greatest(coalesce(p_days, 30), 1), 366))
+   order by a.at desc limit 2000;
+end $$;
+revoke all on function public.staff_usb_installs(int) from public, anon;
+grant execute on function public.staff_usb_installs(int) to authenticated;
+
 -- ---------- 📧 מייל שבועי למשתמשים (דרך Resend) ----------
 -- הפונקציה email שולחת לכל היותר X מיילים ביום (ברירת מחדל 95 — המכסה החינמית של Resend היא 100 ביום ו-3,000 בחודש),
 -- כך שכל משתמש מקבל מייל בתורו, לכל היותר פעם בשבוע. לא בשבת ולא ביום טוב.

@@ -1750,6 +1750,9 @@ body.dark #apk55 .vb55 span{background:#2a2f33;color:#ddd}body.dark #apk55 .vb55
 #apk55 tr{border-bottom:1px solid var(--line,#e3e6e8);padding:8px 0}#apk55 td{border:0!important;padding:2px 0!important}#apk55 td:first-child{float:left;font-size:13px;color:var(--muted)}
 #apk55 td[data-l]::before{content:attr(data-l) ': ';color:var(--muted);font-size:12px}}
 body.dark #apk55 .k55 div{background:transparent}
+@media (max-width:640px){#usb61 table thead{display:none}#usb61 table,#usb61 tbody,#usb61 tr,#usb61 td{display:block;width:auto;min-width:0}#usb61 .tw{overflow:visible}
+#usb61 tr{border-bottom:1px solid var(--line,#e3e6e8);padding:8px 0}#usb61 td{border:0!important;padding:2px 0!important}#usb61 td:first-child{float:left;font-size:13px;color:var(--muted)}
+#usb61 td[data-l]::before{content:attr(data-l) ': ';color:var(--muted);font-size:12px}}
 body.dark #apk55 .k55 b{color:#7fd8c6}
 body.dark #apk55 .kd55{background:#26364d;color:#9db8e0}body.dark #apk55 .kd55.o{background:#3b3017;color:#f2d38a}body.dark #apk55 .kd55.x{background:#2b2350;color:#c9bcf5}
 

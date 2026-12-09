@@ -11,6 +11,85 @@ const show = (s, on) => { $(s).hidden = !on; };
 let adb = null;
 let M = null;
 let owner = '';
+let info = { device: '', android: '', had: '', now: '' };
+
+/* 📊 כל ניסיון נרשם (usb_log) כדי לראות בבק אופיס ← 👀 מבקרים אם זה עובד: מי (לפי החשבון, ואורח לפי המזהה האקראי של המכשיר),
+   הטלפון, גרסת האנדרואיד, אם מנוהל, מאיזו גרסה לאיזו, ומה יצא. בלי קבצים, אנשי קשר או מספרים מזהים של הטלפון */
+const SB_URL = 'https://ygyfodxfbebnkwdcbjrp.supabase.co', SB_KEY = 'sb_publishable_ePRvA2OrDbBN3tbjbD3p-w_8maEwTCK';
+function session() { try { const s = JSON.parse(localStorage.getItem('sb-ygyfodxfbebnkwdcbjrp-auth-token') || 'null'); return s && s.access_token && s.expires_at * 1000 > Date.now() + 30000 ? s : null; } catch (e) { return null; } }
+function guestId() {
+  try {
+    let id = localStorage.getItem('yam_guest_id');
+    if (!/^[0-9a-f-]{36}$/.test(id || '')) { id = crypto.randomUUID(); localStorage.setItem('yam_guest_id', id); }
+    return id;
+  } catch (e) { return null; }
+}
+function browser() {
+  const u = navigator.userAgent, v = (re) => (u.match(re) || [])[1];
+  const b = (v(/Edg\/(\d+)/) && 'Edge ' + v(/Edg\/(\d+)/)) || (v(/Chrome\/(\d+)/) && 'Chrome ' + v(/Chrome\/(\d+)/)) || (v(/Firefox\/(\d+)/) && 'Firefox ' + v(/Firefox\/(\d+)/)) || (/Safari\//.test(u) && 'Safari') || 'אחר';
+  const os = /Windows/.test(u) ? 'Windows' : /Android/.test(u) ? 'Android' : /CrOS/.test(u) ? 'ChromeOS' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '';
+  return b + (os ? ' · ' + os : '');
+}
+/* בלי אינטרנט הרישום נשמר במחשב (עם השעה האמיתית) ונשלח בפעם הבאה שהדף נפתח עם אינטרנט */
+const QK = 'yam_usb_q';
+const queue = () => { try { return JSON.parse(localStorage.getItem(QK) || '[]'); } catch (e) { return []; } };
+const setQueue = (q) => { try { if (q.length) localStorage.setItem(QK, JSON.stringify(q.slice(-50))); else localStorage.removeItem(QK); } catch (e) {} };
+function send(body) {
+  const s = session();
+  if (s) body.p_guest = null; else body.p_guest = body.p_guest || guestId();
+  return fetch(SB_URL + '/rest/v1/rpc/usb_log', { method: 'POST', keepalive: true,
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + (s ? s.access_token : SB_KEY), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body) }).then((r) => r.ok, () => false);
+}
+function log(step, result, err) {
+  try {
+    const body = { p_step: step, p_result: result, p_device: info.device, p_android: info.android, p_managed: owner,
+      p_had: info.had, p_new: info.now, p_err: String(err || '').slice(0, 200), p_browser: browser(), p_at: new Date().toISOString() };
+    send(body).then((ok) => { if (!ok) setQueue(queue().concat(body)); });
+  } catch (e) {}
+}
+async function flushQueue() {
+  const q = queue(); if (!q.length || !navigator.onLine) return;
+  setQueue([]);
+  const left = [];
+  for (const b of q) if (!(await send(b))) left.push(b);
+  if (left.length) setQueue(queue().concat(left));
+}
+
+/* 💾 שמירה במחשב לשימוש בלי אינטרנט: בכל פתיחה עם אינטרנט נשמרים הדף, הקוד, רכיב החיבור והאפליקציה (רק כשיש גרסה חדשה).
+   ה-Service Worker של האתר (sw.js) מגיש אותם כשאין אינטרנט */
+const OFF = 'yam-usb-offline';
+async function keepOffline() {
+  const note = $('#offNote');
+  if (!('caches' in window)) return;
+  const c = await caches.open(OFF);
+  const savedVer = async () => { const r = await c.match('/__usb-ver'); return r ? r.text() : ''; };
+  if (!navigator.onLine) {
+    const v = await savedVer();
+    note.textContent = v ? '📴 אין אינטרנט: עובדים מהעותק ששמור במחשב (האפליקציה בגרסה ' + v + ').' : '📴 אין אינטרנט, ובמחשב הזה עוד לא נשמר עותק. צריך לפתוח את הדף פעם אחת עם אינטרנט.';
+    note.hidden = false;
+    return;
+  }
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r; });
+    const me = document.querySelector('script[src*="/js/pages/usb-update.js"]').getAttribute('src');
+    const files = ['/usb-update.html', me, '/vendor/tango-adb-2.6.4/tango-adb.min.js', '/vendor/fonts/fonts-1.css', '/vendor/fonts/fonts-2.css', '/favicon.ico', '/icons/app-192.png'];
+    const page = await get('/usb-update.html');
+    if (location.pathname !== '/usb-update.html') await c.put(location.pathname, page.clone());
+    await c.put('/usb-update.html', page);
+    await Promise.all(files.slice(1).map((u) => get(u).then((r) => c.put(u, r)).catch(() => null)));
+    for (const k of await c.keys()) { const u = new URL(k.url); if (u.pathname === '/js/pages/usb-update.js' && u.pathname + u.search !== me) await c.delete(k); }
+    const vr = await get('/download/app-version.json'), ver = String((await vr.clone().json()).version || '');
+    if (ver && (ver !== await savedVer() || !(await c.match('/download/yamshopping.apk')))) {
+      await c.put('/download/yamshopping.apk', await get(APK));
+      await c.put('/__usb-ver', new Response(ver));
+    }
+    await c.put('/download/app-version.json', vr);
+    note.textContent = '💾 הדף והאפליקציה (גרסה ' + ver + ') שמורים במחשב הזה. בפעם הבאה אפשר לפתוח את הדף ולהתקין גם בלי אינטרנט.';
+    note.hidden = false;
+  } catch (e) {}
+}
 
 /* השוואת גרסאות "2.10" > "2.9" */
 const cmpVer = (a, b) => {
@@ -67,17 +146,18 @@ async function connect() {
   show('#errBox', false);
   show('#devBox', false);
   $('#connect').disabled = true;
+  info = { device: '', android: '', had: '', now: '' }; owner = '';
   try {
     st('טוענים את רכיב החיבור…');
     M = M || await import('/vendor/tango-adb-2.6.4/tango-adb.min.js');
     const mgr = M.AdbDaemonWebUsbDeviceManager.BROWSER;
-    if (!mgr) { fail('הדפדפן לא תומך בחיבור בכבל', 'פתחו את הדף במחשב, בכרום או באדג׳.'); return; }
+    if (!mgr) { log('connect', 'no_webusb'); fail('הדפדפן לא תומך בחיבור בכבל', 'פתחו את הדף במחשב, בכרום או באדג׳.'); return; }
     st('בוחרים את הטלפון בחלון של הדפדפן…');
     const dev = await mgr.requestDevice();
-    if (!dev) { st('לא נבחר טלפון. אם הוא לא מופיע ברשימה, בדקו ש״ניפוי באגים ב-USB״ דולק ושהכבל מעביר נתונים.', 'warn'); return; }
+    if (!dev) { log('connect', 'cancel'); st('לא נבחר טלפון. אם הוא לא מופיע ברשימה, בדקו ש״ניפוי באגים ב-USB״ דולק ושהכבל מעביר נתונים.', 'warn'); return; }
     let conn;
     try { conn = await dev.connect(); } catch (e) {
-      if (e instanceof M.AdbDaemonWebUsbDevice.DeviceBusyError) { fail('תוכנה אחרת במחשב כבר מחוברת לטלפון', 'סגרו תוכנות כמו Smart Switch, ADB או Android Studio (ואם צריך גם את תהליך adb.exe), נתקו וחברו את הכבל, ונסו שוב.', e.message); return; }
+      if (e instanceof M.AdbDaemonWebUsbDevice.DeviceBusyError) { log('connect', 'busy', e.message); fail('תוכנה אחרת במחשב כבר מחוברת לטלפון', 'סגרו תוכנות כמו Smart Switch, ADB או Android Studio (ואם צריך גם את תהליך adb.exe), נתקו וחברו את הכבל, ונסו שוב.', e.message); return; }
       throw e;
     }
     st('📱 בטלפון: אשרו ״לאפשר ניפוי באגים ב-USB?״ (אפשר לסמן ״תמיד מהמחשב הזה״)…', 'warn');
@@ -89,10 +169,13 @@ async function connect() {
     const [brand, model, release, sdk] = await Promise.all(['ro.product.manufacturer', 'ro.product.model', 'ro.build.version.release', 'ro.build.version.sdk'].map((k) => adb.getProp(k).catch(() => '')));
     $('#devName').textContent = [brand, model].filter(Boolean).join(' ') || 'מכשיר אנדרואיד';
     $('#devAndroid').textContent = release || '?';
+    info.device = [brand, model].filter(Boolean).join(' '); info.android = release || '';
     show('#devBox', true);
-    if (+sdk && +sdk < 24) { fail('גרסת האנדרואיד ישנה מדי', 'האפליקציה צריכה אנדרואיד 7 ומעלה.'); return disconnect(); }
+    if (+sdk && +sdk < 24) { log('connect', 'old_android'); fail('גרסת האנדרואיד ישנה מדי', 'האפליקציה צריכה אנדרואיד 7 ומעלה.'); return disconnect(); }
     let have, now;
     [owner, have, now] = await Promise.all([managedBy(), installedVersion(), latest()]);
+    info.had = have || ''; info.now = now || '';
+    log('connect', 'ok');
     $('#devHave').textContent = have || 'לא מותקנת';
     $('#devNew').textContent = now || '?';
     const btn = $('#install');
@@ -110,6 +193,7 @@ async function connect() {
     st('');
   } catch (e) {
     const msg = String(e && (e.message || e));
+    log('connect', /No device selected|NotFoundError/i.test(msg) ? 'cancel' : /Access denied|SecurityError|NotAllowed/i.test(msg) ? 'denied' : 'conn_fail', msg);
     if (/No device selected|NotFoundError/i.test(msg)) st('לא נבחר טלפון.', 'warn');
     else if (/Access denied|SecurityError|NotAllowed/i.test(msg)) fail('הדפדפן לא קיבל גישה לטלפון', 'נתקו וחברו את הכבל ונסו שוב. בווינדוס ייתכן שצריך להתקין דרייבר USB של יצרן הטלפון.', msg);
     else fail('החיבור לטלפון נכשל', 'נתקו וחברו את הכבל, ודאו שאישרתם בטלפון את ״ניפוי באגים ב-USB״, ונסו שוב.', msg);
@@ -149,16 +233,19 @@ async function install() {
     prog.value = 100;
     if (/Success/.test(out)) {
       const v = await installedVersion();
+      log('install', 'ok', v ? 'now ' + v : '');
       $('#devHave').textContent = v || '✓';
       $('#devMsg').textContent = '';
       st('✅ האפליקציה הותקנה' + (v ? ' (גרסה ' + v + ')' : '') + '. אפשר לנתק את הכבל.', 'ok');
       show('#install', false);
       show('#openApp', true);
     } else {
+      log('install', 'fail', out.trim());
       if (owner && !/VERSION_DOWNGRADE|INSUFFICIENT_STORAGE/.test(out)) fail('העדכון לא הותקן בגלל הסינון', 'במכשיר הזה יש סינון (' + owner + '), והוא זה שלא אישר את ההתקנה. הבעיה היא לא באפליקציה ולא בכבל.', out.trim());
       else { const [t, x] = explainInstall(out); fail(t, x, out.trim()); }
     }
   } catch (e) {
+    log('install', 'stopped', e && (e.message || e));
     fail('ההתקנה נעצרה באמצע', 'בדקו שהכבל מחובר ונסו שוב.', e && (e.message || e));
   } finally {
     btn.disabled = false;
@@ -183,10 +270,14 @@ async function disconnect(quiet) {
   const inApp = /YamShoppingApp\//.test(navigator.userAgent);
   if (!('usb' in navigator) || inApp) {
     show('#noUsb', true);
+    log('visit', inApp ? 'in_app' : 'no_webusb');
     if (inApp) $('#noUsbWhy').textContent = 'פתחו את הדף הזה במחשב (www.yamshopping.com/usb-update.html), בכרום או באדג׳, וחברו אליו את הטלפון בכבל.';
     $('#agree').disabled = true;
     return;
   }
+  keepOffline();
+  flushQueue();
+  window.addEventListener('online', flushQueue);
   $('#agree').addEventListener('change', () => { $('#connect').disabled = !$('#agree').checked; });
   $('#connect').addEventListener('click', connect);
   $('#install').addEventListener('click', install);
