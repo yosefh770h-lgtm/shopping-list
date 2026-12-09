@@ -72,8 +72,11 @@ class Speech implements RecognitionListener {
     }
 
     // האתר ביטל — הוא כבר יודע שההקלטה נגמרה, לא שולחים לו כלום
+    // 2.3: גם destroy, כדי שהמיקרופון ישתחרר מיד — אחרת ההקלטה דרך האתר (הגיבוי) מקבלת "Could not start audio source"
     void abort(int forId) {
-        if (forId == id) cancelQuietly();
+        if (forId != id) return;
+        cancelQuietly();
+        if (sr != null) { try { sr.destroy(); } catch (RuntimeException ignored) { } sr = null; }
     }
 
     // ---------- מהאפליקציה ----------
@@ -125,6 +128,8 @@ class Speech implements RecognitionListener {
         return i;
     }
 
+    boolean ready; // 2.3: כבר שלחנו "start" להקלטה הנוכחית
+
     void begin() {
         if (!resumed) { fail("aborted"); return; }
         active = true;
@@ -135,8 +140,10 @@ class Speech implements RecognitionListener {
                 sr.setRecognitionListener(this);
                 Intent i = intent();
                 i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, interim);
+                ready = false;
                 sr.startListening(i);
-                js("start", "");
+                // 2.3: "start" נשלח לאתר רק כשהשירות באמת מוכן להקשיב (onReadyForSpeech). בטלפון שהשירות נתקע בו
+                // האתר לא מקבל "start" ועובר מהר להקלטה דרך האתר (js/001.js)
                 return;
             }
         } catch (RuntimeException e) {
@@ -149,7 +156,7 @@ class Speech implements RecognitionListener {
             a.startActivityForResult(i, REQ_INTENT);
             js("start", "");
         } catch (ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(a, "בטלפון הזה אין זיהוי דיבור (צריך את אפליקציית Google)", Toast.LENGTH_LONG).show();
+            // 2.3: בלי הודעה — האתר מקליט בעצמו ומתמלל בשרת (PR #65), אז "צריך את אפליקציית Google" רק מבלבל
             fail("service-not-allowed");
         }
     }
@@ -205,8 +212,12 @@ class Speech implements RecognitionListener {
 
     // ---------- תשובות מזיהוי הדיבור ----------
 
-    @Override public void onReadyForSpeech(Bundle params) { }
-    @Override public void onBeginningOfSpeech() { }
+    @Override public void onReadyForSpeech(Bundle params) {
+        if (!active || ready) return;
+        ready = true;
+        js("start", "");
+    }
+    @Override public void onBeginningOfSpeech() { onReadyForSpeech(null); } // יש שירותים שמדלגים על onReadyForSpeech
     @Override public void onRmsChanged(float rmsdB) { }
     @Override public void onBufferReceived(byte[] buffer) { }
     @Override public void onEndOfSpeech() { }
@@ -230,6 +241,13 @@ class Speech implements RecognitionListener {
     @Override
     public void onError(int e) {
         if (!active) return;
+        // 2.3: לאפליקציה יש מיקרופון, אבל לשירות הדיבור של הטלפון (אפליקציית Google) אין — נמצא ב-Xiaomi F22 Pro.
+        // זו לא בעיה של המשתמש מול האפליקציה: מדווחים "השירות לא זמין", והאתר מקליט בעצמו
+        if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && a.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            js("error", "service-not-allowed");
+            finish();
+            return;
+        }
         js("error", webError(e));
         finish();
     }
