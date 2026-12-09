@@ -10,6 +10,7 @@ const st = (txt, cls) => { const e = $('#st'); e.textContent = txt || ''; e.clas
 const show = (s, on) => { $(s).hidden = !on; };
 let adb = null;
 let M = null;
+let owner = '';
 
 /* השוואת גרסאות "2.10" > "2.9" */
 const cmpVer = (a, b) => {
@@ -90,7 +91,8 @@ async function connect() {
     $('#devAndroid').textContent = release || '?';
     show('#devBox', true);
     if (+sdk && +sdk < 24) { fail('גרסת האנדרואיד ישנה מדי', 'האפליקציה צריכה אנדרואיד 7 ומעלה.'); return disconnect(); }
-    const [owner, have, now] = await Promise.all([managedBy(), installedVersion(), latest()]);
+    let have, now;
+    [owner, have, now] = await Promise.all([managedBy(), installedVersion(), latest()]);
     $('#devHave').textContent = have || 'לא מותקנת';
     $('#devNew').textContent = now || '?';
     const btn = $('#install');
@@ -153,8 +155,8 @@ async function install() {
       show('#install', false);
       show('#openApp', true);
     } else {
-      const [t, x] = explainInstall(out);
-      fail(t, x, out.trim());
+      if (owner && !/VERSION_DOWNGRADE|INSUFFICIENT_STORAGE/.test(out)) fail('העדכון לא הותקן בגלל הסינון', 'במכשיר הזה יש סינון (' + owner + '), והוא זה שלא אישר את ההתקנה. הבעיה היא לא באפליקציה ולא בכבל.', out.trim());
+      else { const [t, x] = explainInstall(out); fail(t, x, out.trim()); }
     }
   } catch (e) {
     fail('ההתקנה נעצרה באמצע', 'בדקו שהכבל מחובר ונסו שוב.', e && (e.message || e));
@@ -170,7 +172,7 @@ async function openApp() {
 }
 
 async function disconnect(quiet) {
-  const a = adb; adb = null;
+  const a = adb; adb = null; owner = '';
   if (a) { try { await a.close(); } catch (e) {} }
   show('#install', false); show('#openApp', false); show('#done', false);
   if (!quiet && $('#errBox').hidden) st('נותק. אפשר להוציא את הכבל. מומלץ לכבות את ״ניפוי באגים ב-USB״ בטלפון.', 'ok');
