@@ -127,10 +127,10 @@ public class CheckJob extends JobService {
             p.edit().putLong("ver_at", t).apply();
             checkVersion(c, p);
         }
-        if (!enabled(c)) return;
-        // 📲 הודעות שצוות האתר שולח מהבק אופיס (לכל מי שהתקין, גם בלי חשבון). 2.3: רק כש"התראות ברקע" פועלות —
-        // מי שכיבה לא מקבל הודעות כלליות/פרסומיות ברקע (קודם הן הגיעו גם אליו)
-        Notices.check(c);
+        // 📲 הודעות שצוות האתר שולח מהבק אופיס (לכל מי שהתקין, גם בלי חשבון). 2.3: מי שכיבה "התראות ברקע"
+        // מקבל ברקע רק הודעות שסומנו "⚠️ חשובה" (הודעות שירות). כל השאר — רק כשההתראות ברקע פועלות
+        if (!enabled(c)) { Notices.check(c, true); return; }
+        Notices.check(c, false);
         // "מה חדש באתר" — פעם בשלוש שעות בערך
         long last = p.getLong("slow_at", 0);
         if (t - last > 170 * 60 * 1000L || t < last) {
