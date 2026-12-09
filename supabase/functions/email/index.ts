@@ -619,8 +619,9 @@ async function sendReply(admin: Admin, cfg: Cfg, key: string, me: { id: string }
 // חוק התקשורת (סעיף 30א): רק למי שביקש או הסכים לקבל (המנהל מסמן איך), "פרסומת" בתחילת הנושא, הסרה בלחיצה,
 // ופרטי השולח. כתובת שביקשה הסרה (email_block) או משתמש שכיבה את המייל השבועי — לא מקבלים. כל כתובת מקבלת את המייל הזה פעם אחת.
 export const INTRO_SUBJECT = "הכירו את רשימת קניות: הקניות של הבית, פשוט וחסכוני";
-export const INTRO_CONSENT: Record<string, string> = { asked: "ביקש/ה לקבל מידע", agreed: "הסכים/ה לקבל מייל" };
-export type IntroOpts = { name?: string; note?: string; from_name?: string };
+// biz = פנייה חד־פעמית לעסק שמבקשת את הסכמתו (סעיף 30א(ג)) — לא לאדם פרטי. בלחיצה על "כן" הסכמתו נרשמת (consent = biz_yes)
+export const INTRO_CONSENT: Record<string, string> = { asked: "ביקש/ה לקבל מידע", agreed: "הסכים/ה לקבל מייל", biz: "עסק: פנייה חד־פעמית לבקשת הסכמה" };
+export type IntroOpts = { name?: string; note?: string; from_name?: string; biz?: boolean };
 const INTRO_FEATS: [string, string, string][] = [
   ["🛒", "רשימה אחת לכל הבית", "כל בני המשפחה מוסיפים ומסמנים מהטלפון או מהמחשב, והרשימה מתעדכנת אצל כולם מיד."],
   ["🔎", "השוואת מחירים אמיתית", "מחירים מעודכנים מרשתות השיווק לפי חוק שקיפות המחירים, כולל המבצעים בסניפים שבחרתם."],
@@ -648,7 +649,14 @@ export function introRender(token: string, o: IntroOpts = {}, when = new Date())
   const grid: string[] = [];
   for (let k = 0; k < INTRO_FEATS.length; k += 2) grid.push(`<tr>${cell(INTRO_FEATS[k])}${cell(INTRO_FEATS[k + 1])}</tr>`);
   const steps = INTRO_STEPS.map((s, i) => `<tr><td width="38" valign="top" style="width:38px;padding:0 0 10px 10px"><div style="width:28px;height:28px;line-height:28px;border-radius:14px;background:${GREEN};color:#ffffff;font-family:${FONT};font-size:14px;font-weight:700;text-align:center">${i + 1}</div></td><td valign="middle" style="padding:0 0 10px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK};text-align:right">${esc(s)}</td></tr>`).join("");
-  const why = "קיבלת את המייל הזה מפני שביקשת או הסכמת לקבל מאיתנו מידע על רשימת קניות. זה מייל חד־פעמי: לא צירפנו אותך לשום רשימת תפוצה.";
+  const agree = `${SITE}/mail.html?t=${t}&a=agree`;
+  const why = o.biz ? "זו פנייה חד־פעמית לעסק, שמבקשת את הסכמתך לקבל מאיתנו עדכונים (חוק התקשורת, סעיף 30א(ג)). אם לא תלחץ על \"כן\", לא נשלח אליך מיילים נוספים."
+    : "קיבלת את המייל הזה מפני שביקשת או הסכמת לקבל מאיתנו מידע על רשימת קניות. זה מייל חד־פעמי: לא צירפנו אותך לשום רשימת תפוצה.";
+  const ask = o.biz ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="margin:0 0 20px;background:#eaf5f0;border:1px solid #cfe8dc;border-radius:12px"><tr><td style="padding:18px 20px;text-align:right">
+<div style="font-family:${FONT};font-size:16px;line-height:1.45;font-weight:700;color:#101828;padding:0 0 4px">רוצים לשמוע מאיתנו מדי פעם?</div>
+<div style="font-family:${FONT};font-size:14px;line-height:1.65;color:#344054;padding:0 0 12px">זו הפנייה היחידה שנשלח בלי אישור. אם תרצו לקבל עדכונים על חידושים באתר ועל אפשרויות לעסקים, לחצו כאן.</div>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td style="background:${GREEN};border-radius:8px;mso-padding-alt:10px 20px"><a href="${agree}" style="display:inline-block;padding:10px 20px;font-family:${FONT};font-size:14px;font-weight:700;color:#ffffff;text-decoration:none">כן, אשמח לקבל עדכונים</a></td></tr></table>
+</td></tr></table>` : "";
   const html = `<!doctype html>
 <html lang="he" dir="rtl" xmlns="http://www.w3.org/1999/xhtml">
 <head>
@@ -691,7 +699,7 @@ ${note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${steps}</table>
 </td></tr>
 <tr><td class="px" style="background:#ffffff;padding:6px 28px 26px;text-align:right">
-<table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td align="center" style="background:${NAVY};border-radius:10px;mso-padding-alt:14px 32px"><a href="${main}" style="display:inline-block;padding:14px 32px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;text-align:center">לפתיחת רשימה ראשונה</a></td></tr></table>
+${ask}<table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td align="center" style="background:${NAVY};border-radius:10px;mso-padding-alt:14px 32px"><a href="${main}" style="display:inline-block;padding:14px 32px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;text-align:center">לפתיחת רשימה ראשונה</a></td></tr></table>
 <div style="font-family:${FONT};font-size:14px;line-height:1.7;color:#344054;padding:16px 0 0">יש לכם שאלה? פשוט משיבים למייל הזה, ונשמח לעזור.</div>
 <div style="${txt};padding:18px 0 0">בברכה,<br><strong style="color:#101828">${esc(sender)}</strong><br><span style="font-size:13px;color:${MUTED}">רשימת קניות · www.yamshopping.com</span></div>
 </td></tr>
@@ -714,6 +722,7 @@ ${why}<br>
     note ? `הודעה אישית מ${sender}:\n${note}` : undefined,
     "מה מקבלים:\n" + INTRO_FEATS.map((f) => `${f[0]} ${f[1]}: ${f[2]}`).join("\n"),
     "מתחילים בשלושה צעדים:\n" + INTRO_STEPS.map((s, i) => `${i + 1}. ${s}`).join("\n"),
+    o.biz ? `רוצים לשמוע מאיתנו מדי פעם? זו הפנייה היחידה שנשלח בלי אישור. כן, אשמח לקבל עדכונים: ${agree}` : undefined,
     `לפתיחת רשימה ראשונה: ${SITE}/?src=mail`, "יש לכם שאלה? פשוט משיבים למייל הזה.", `בברכה,\n${sender}\nרשימת קניות · www.yamshopping.com`,
     why, `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`, `לא לקבל מאיתנו מיילים בכלל: ${unsub}`,
   ].filter((x) => x !== undefined).join("\n\n");
@@ -764,7 +773,7 @@ async function sendIntro(admin: Admin, cfg: Cfg, key: string, me: { id: string; 
   const { data: row, error } = await admin.from("email_sends").insert({ campaign_id: camp, user_id: test ? me.id : uid, email: to, test, status: "queued", sent_by: me.id, consent: test ? "" : consent }).select("id,token").single();
   if (error) return [{ error: /column|relation/.test(error.message) ? "sql" : error.message }, 500];
   const { data: pr } = test ? await admin.from("profiles").select("name").eq("id", me.id).maybeSingle() : { data: null };
-  const { html, text } = introRender(row.token, { name: test ? String(pr?.name || "") : String(r.name || ""), note: String(r.note || ""), from_name: s.from_name });
+  const { html, text } = introRender(row.token, { name: test ? String(pr?.name || "") : String(r.name || ""), note: String(r.note || ""), from_name: s.from_name, biz: consent === "biz" });
   try {
     const [res] = await resendBatch(key, [{
       from: `${s.from_name} <${s.from_email}>`, to: [to], reply_to: s.reply_to, subject: (test ? "[ניסיון] " : "") + adSubject(INTRO_SUBJECT), html, text,
@@ -927,6 +936,12 @@ Deno.serve(async (req) => {
         }
         return json({ ok: true, email: masked, weekly: true, test: s.test });
       }
+      // עסק שקיבל פנייה חד־פעמית ולחץ "כן, אשמח לקבל עדכונים"
+      if (b.act === "agree") {
+        if (!intro) return json({ error: "act" }, 400);
+        if (!s.test) await admin.from("email_sends").update({ consent: "biz_yes", clicked_at: s.clicked_at || new Date().toISOString(), opened_at: s.opened_at || new Date().toISOString() }).eq("id", s.id).eq("consent", "biz");
+        return json({ ok: true, agreed: true, test: s.test });
+      }
       if (b.act === "like") {
         if (!s.test && !s.liked_at) await admin.from("email_sends").update({ liked_at: new Date().toISOString(), opened_at: s.opened_at || new Date().toISOString() }).eq("id", s.id);
         return json({ ok: true, liked: true, test: s.test });
@@ -989,7 +1004,7 @@ Deno.serve(async (req) => {
     if (me && b.intro) { const [body, st] = await sendIntro(admin, cfg, KEY, me, b.intro as Record<string, unknown>); return json(body, st); }
     if (me && b.intro_preview) {
       const o = b.intro_preview as Record<string, unknown>;
-      const r = introRender("preview", { name: String(o.name || ""), note: String(o.note || ""), from_name: introSender(cfg, o).from_name });
+      const r = introRender("preview", { name: String(o.name || ""), note: String(o.note || ""), from_name: introSender(cfg, o).from_name, biz: o.consent === "biz" });
       return json({ ok: true, subject: adSubject(INTRO_SUBJECT), html: r.html.replaceAll(`${FN_URL}?o=preview`, "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7") });
     }
     if (me && b.reply) { const [body, st] = await sendReply(admin, cfg, KEY, me, b.reply); return json(body, st); }
