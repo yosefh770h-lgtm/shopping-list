@@ -255,14 +255,15 @@
       const sum=[[ppl(r=>r.step!=='visit'||r.result!=='in_app'),'👥 ניסו'],[ppl(r=>r.step==='connect'&&r.result==='ok'),'🔗 התחברו לטלפון'],[ppl(r=>r.step==='install'&&r.result==='ok'),'✅ הותקן בהצלחה'],
         [ppl(r=>r.step==='install'&&r.result!=='ok'),'❌ נכשל בהתקנה'],[ppl(r=>r.managed),'🛡️ טלפון מסונן']];
       b.className='';b.innerHTML='<div class="row" style="gap:14px;flex-wrap:wrap;margin-bottom:8px">'+sum.map(x=>'<div><b style="font-size:1.3em">'+x[0]+'</b> <small>'+x[1]+'</small></div>').join('')+'</div>'+
-        '<div class="tw" tabindex="0" role="region" aria-label="התקנות בכבל"><table><thead><tr><th>מתי</th><th>מי</th><th>טלפון</th><th>גרסה</th><th>דפדפן</th><th>מה יצא</th></tr></thead><tbody>'+
+        '<div class="tw" tabindex="0" role="region" aria-label="התקנות בכבל"><table><thead><tr><th>מתי</th><th>מי</th><th>מה יצא</th><th>טלפון</th><th>גרסה</th><th>דפדפן</th></tr></thead><tbody>'+
         L.map(r=>{const w=usbWhat61(r);return '<tr><td style="white-space:nowrap">'+when55(r.at)+'</td>'+
           '<td data-l="מי">'+(r.user_id?'<b>'+esc(r.name||'משתמש/ת')+'</b>'+(r.email?'<br><small class="muted" dir="ltr">'+esc(r.email)+'</small>':''):'<span class="muted">אורח/ת</span>')+(r.ip?'<br><small dir="ltr">'+esc(r.ip)+'</small>':'')+'</td>'+
+          '<td data-l="מה יצא"><b>'+w[0]+' '+esc(w[1])+'</b>'+(/^now /.test(r.err)?'<br><small class="muted">עכשיו בטלפון: <span dir="ltr">'+esc(r.err.slice(4))+'</span></small>':r.err?'<br><small class="muted" dir="ltr" style="overflow-wrap:anywhere">'+esc(r.err)+'</small>':'')+'</td>'+
           '<td data-l="טלפון">'+(r.device?'<b>'+esc(PH61(r.device)||r.device)+'</b>'+(PH61(r.device)?'<br><small dir="ltr">'+esc(r.device)+'</small>':''):'<span class="muted">—</span>')+(r.android?'<br><small>Android '+esc(r.android)+'</small>':'')+
-            (r.managed?'<br><span class="kd55 o" title="תוכנה שמנהלת את הטלפון">🛡️ <span dir="ltr">'+esc(r.managed)+'</span></span>':'')+'</td>'+
-          '<td data-l="גרסה" dir="ltr">'+(r.had_ver||r.new_ver?esc(r.had_ver||'—')+' → '+esc(r.new_ver||'?'):'<span class="muted">—</span>')+'</td>'+
+            (r.managed?'<br><span class="kd55 o" title="'+esc(r.managed)+'">🛡️ מסונן</span><br><small class="muted" dir="ltr">'+esc(r.managed)+'</small>':'')+'</td>'+
+          '<td data-l="גרסה" dir="ltr" style="white-space:nowrap">'+(r.had_ver||r.new_ver?esc(r.had_ver||'—')+' → '+esc(r.new_ver||'?'):'<span class="muted">—</span>')+'</td>'+
           '<td data-l="דפדפן"><small>'+esc(r.browser||'')+'</small></td>'+
-          '<td data-l="מה יצא"><b>'+w[0]+' '+esc(w[1])+'</b>'+(r.err?'<br><small class="muted" dir="ltr">'+esc(r.err)+'</small>':'')+'</td></tr>';}).join('')+'</tbody></table></div>';};
+          '</tr>';}).join('')+'</tbody></table></div>';};
     card.querySelector('#usb61d').onchange=load;await load();});
 })();
 
