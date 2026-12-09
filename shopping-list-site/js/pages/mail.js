@@ -24,6 +24,11 @@
     document.getElementById('re').onclick=function(){this.disabled=true;call('resub').then(function(x){if(!x||!x.ok)return fail();
       say('<p>💚 חזרת לרשימה! המייל הבא יגיע בעוד כמה ימים.</p>'+testNote(x)+site);},fail);};
   }
+  if(a==='agree'){ // עסק שקיבל פנייה חד־פעמית ואישר לקבל עדכונים
+    say('<p class="muted">רגע...</p>');
+    call('agree').then(function(r){if(!r||!r.ok)return fail();say('<p style="font-size:40px;margin:6px 0">🤝</p><p><b>תודה!</b> נשמח לעדכן אותך מדי פעם. אפשר להסיר את עצמך בכל רגע מקישור ההסרה בכל מייל.</p>'+testNote(r)+site);},fail);
+    return;
+  }
   if(a==='like'){
     say('<p class="muted">רגע...</p>');
     call('like').then(function(r){if(!r||!r.ok)return fail();say('<p style="font-size:40px;margin:6px 0">👍</p><p><b>תודה רבה!</b> שמחים שאהבת 💚</p>'+testNote(r)+site);},fail);

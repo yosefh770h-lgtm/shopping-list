@@ -328,7 +328,8 @@ async function drawDay(m){
   m.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='dBack'){subM='list';viewMail();return;}if(b.dataset.rf){rcptFilter=b.dataset.rf;drawDay(m);}};
 }
 /* ---------- ✉️ מייל היכרות לכתובת אחת (חוק התקשורת, סעיף 30א: רק למי שביקש או הסכים) ---------- */
-const CONSENT_M={asked:'ביקש/ה ממני לקבל מידע',agreed:'הסכים/ה (בעל פה או בכתב) לקבל מייל'};
+const CONSENT_M={asked:'ביקש/ה ממני לקבל מידע',agreed:'הסכים/ה (בעל פה או בכתב) לקבל מייל',biz:'עסק (לא אדם פרטי): פנייה חד־פעמית שמבקשת הסכמה'};
+const CONSENT_ROW={biz:'🏢 עסק: נשלחה בקשת הסכמה',biz_yes:'🏢✅ העסק הסכים לקבל עדכונים'};
 const INTRO_ERR={no_key:'Resend עוד לא מחובר (RESEND_API_KEY)',bad_email:'כתובת המייל לא תקינה',consent:'צריך לבחור איך הנמען ביקש או הסכים',rate:'אפשר עד 20 מיילי היכרות בשעה',
   cap:'הגעת כמעט למכסה היומית של Resend. נסו שוב מחר',blocked:'הכתובת הזאת ביקשה לא לקבל מאיתנו מיילים, ולכן לא שולחים אליה',already:'הכתובת הזאת כבר קיבלה מייל היכרות',
   sql:'צריך להריץ קודם את קוד ה-SQL של מייל ההיכרות (email_block) ב-Supabase'};
@@ -343,10 +344,10 @@ async function drawIntro(m){
   const {data:rows}=id?await sb.from('email_sends').select('email,sent_at,status,opened_at,clicked_at,unsub_at,consent,test').eq('campaign_id',id).order('sent_at',{ascending:false}).limit(40):{data:[]};
   m.innerHTML='<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">✉️ מייל היכרות לכתובת אחת</h2><button class="btn sec" id="inBack" style="flex:0">→ חזרה</button></div>'+
     '<p class="muted">מייל מעוצב שמציג את רשימת קניות למי שעוד לא מכיר. נשלח לכתובת אחת בכל פעם, וכל כתובת מקבלת אותו פעם אחת בלבד.</p>'+
-    '<div style="background:#fff8e6;border:1px solid #f5e1a8;border-radius:10px;padding:10px 12px;margin:8px 0;color:#5c4400;font-size:14px;line-height:1.6">⚖️ <b>לפי החוק (חוק התקשורת, סעיף 30א)</b> מותר לשלוח את המייל הזה רק למי שביקש או הסכים לקבל אותו. לא לשלוח לכתובות מרשימות, מאתרים או מקבוצות. בנושא נוסף לבד "פרסומת:", ובמייל יש קישור להסרה ופרטי השולח. מי שביקש הסרה, לא יקבל.</div>'+
+    '<div style="background:#fff8e6;border:1px solid #f5e1a8;border-radius:10px;padding:10px 12px;margin:8px 0;color:#5c4400;font-size:14px;line-height:1.6">⚖️ <b>לפי החוק (חוק התקשורת, סעיף 30א)</b> מותר לשלוח את המייל הזה רק למי שביקש או הסכים לקבל אותו. ל<b>עסק</b> (לא לאדם פרטי) מותר לשלוח פעם אחת פנייה שמבקשת את הסכמתו: בוחרים "עסק", ובמייל יופיע כפתור "כן, אשמח לקבל עדכונים". לא לשלוח לכתובות פרטיות מרשימות, מאתרים או מקבוצות. בנושא נוסף לבד "פרסומת:", ובמייל יש קישור להסרה ופרטי השולח. מי שביקש הסרה, לא יקבל.</div>'+
     '<label for="inTo">למי (כתובת מייל)</label><input id="inTo" type="email" dir="ltr" maxlength="254" placeholder="name@example.com">'+
     '<label for="inName">שם הנמען (לא חובה, ל"שלום ...")</label><input id="inName" maxlength="40">'+
-    '<label for="inConsent">איך הנמען ביקש או הסכים (חובה)</label><select id="inConsent"><option value="">בחרו...</option>'+Object.entries(CONSENT_M).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>'+
+    '<label for="inConsent">מי הנמען ואיך הוא הסכים (חובה)</label><select id="inConsent"><option value="">בחרו...</option>'+Object.entries(CONSENT_M).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>'+
     '<label for="inNote">הודעה אישית בראש המייל (לא חובה)</label><textarea id="inNote" maxlength="600" style="min-height:60px" placeholder="למשל: כמו שדיברנו היום, הנה הפרטים על האתר."></textarea></div>'+
     '<div class="card"><h2>📤 ממי זה ייראה שנשלח</h2>'+
     '<label for="inFrom">כתובת השולח</label><select id="inFrom"><option value="info@yamshopping.com">info@yamshopping.com (המייל העסקי)</option><option value="news@yamshopping.com">news@yamshopping.com (המייל השבועי)</option><option value="other">כתובת אחרת @yamshopping.com</option></select>'+
@@ -357,7 +358,7 @@ async function drawIntro(m){
     '<div class="row" style="gap:8px;margin-top:10px"><button class="btn" id="inSend">📤 שליחה</button><button class="btn sec" id="inPrev">👀 תצוגה מקדימה</button><button class="btn sec" id="inTest">🧪 ניסיון אליי</button></div></div>'+
     '<div id="mPrev"></div>'+
     '<div class="card"><h2>📬 נשלחו לאחרונה</h2>'+((rows||[]).length?'<div class="tw"><table><tr><th>מייל</th><th>מתי</th><th>הסכמה</th><th>מצב</th></tr>'+
-      rows.map(r=>'<tr><td dir="ltr" style="text-align:right">'+escM(r.email)+(r.test?' 🧪':'')+'</td><td>'+fmtM(r.sent_at)+'</td><td>'+escM(r.test?'ניסיון':(CONSENT_M[r.consent]||'—'))+'</td><td>'+
+      rows.map(r=>'<tr><td dir="ltr" style="text-align:right">'+escM(r.email)+(r.test?' 🧪':'')+'</td><td>'+fmtM(r.sent_at)+'</td><td>'+escM(r.test?'ניסיון':(CONSENT_ROW[r.consent]||CONSENT_M[r.consent]||'—'))+'</td><td>'+
         (r.status==='failed'?'⚠️ נכשל':r.status==='bounced'?'↩️ חזר':r.status==='complained'?'🚫 ספאם':[r.opened_at?'👀 נפתח':'📤 נשלח',r.clicked_at?'🖱️ לחץ':'',r.unsub_at?'🙋 הסיר':''].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</table></div>':'<p class="muted">עוד לא נשלחו מיילי היכרות.</p>')+'</div>';
   $m('#inFrom').value=preset;
   m.onchange=e=>{if(e.target.id==='inFrom')$m('#inOther').style.display=e.target.value==='other'?'':'none';};
@@ -371,7 +372,7 @@ async function drawIntro(m){
     const test=b.id==='inTest';if(!test&&b.id!=='inSend')return;
     if(!test){if(!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(f.to)){flash('⚠️ '+INTRO_ERR.bad_email);return;}
       if(!f.consent){flash('⚠️ '+INTRO_ERR.consent);return;}
-      if(!(await uiConfirm('לשלוח את מייל ההיכרות אל '+f.to+'?\nמאת: '+(f.from_name||'רשימת קניות')+' <'+f.from_email+'>\n\nאני מאשר/ת שהנמען '+CONSENT_M[f.consent]+'.')))return;}
+      if(!(await uiConfirm('לשלוח את מייל ההיכרות אל '+f.to+'?\nמאת: '+(f.from_name||'רשימת קניות')+' <'+f.from_email+'>'+(f.consent==='biz'?'\n\nאני מאשר/ת שזו כתובת של עסק ולא של אדם פרטי. העסק יקבל מייל אחד בלבד, עם בקשה להסכמה.':'\n\nאני מאשר/ת שהנמען '+CONSENT_M[f.consent]+'.'))))return;}
     else if(!(await uiConfirm('לשלוח מייל ניסיון אל '+((authUser&&authUser.email)||'')+'?')))return;
     try{localStorage.setItem('introSender',JSON.stringify({from_email:f.from_email,from_name:f.from_name,reply_to:f.reply_to}));}catch(er){}
     b.disabled=true;const r=await fnM({intro:Object.assign({},f,{test})});b.disabled=false;

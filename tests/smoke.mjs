@@ -3764,6 +3764,7 @@ await test('✉️ מייל היכרות: כתובת אחת, בחירת שולח
   await page.fill('#inTo', 'friend@example.com');
   await page.click('#inSend'); await page.waitForTimeout(300);
   assert(!(await page.evaluate(() => __calls.some((b) => b.intro))), 'נשלח בלי לסמן הסכמה');
+  assert(await page.$('#inConsent option[value="biz"]'), 'אין אפשרות פנייה חד־פעמית לעסק');
   await page.selectOption('#inConsent', 'asked');
   await page.selectOption('#inFrom', 'other'); await page.fill('#inLocal', 'office'); await page.fill('#inFromName', 'צוות רשימת קניות');
   await page.click('#inSend'); await page.waitForTimeout(300);
