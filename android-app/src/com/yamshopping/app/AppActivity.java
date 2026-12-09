@@ -116,7 +116,6 @@ public class AppActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         current = this;
-        Crash.install(this); // 🐞 2.2: קריסה של האפליקציה נשמרת ונשלחת ליומן התקלות בפתיחה הבאה
         speech = new Speech(this);
         bt = new Bt(this, json -> runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.offBt&&offBt(" + json + ")", null); }));
         Notifier.channels(this);
@@ -1058,6 +1057,7 @@ public class AppActivity extends Activity {
                 o.put("dealWatch", Deals.on(AppActivity.this)); // 2.2: מעקב מבצעים ברקע פעיל בטלפון
                 o.put("receiptJson", true); // 2.2: קבלת אושר עד נפתחת מהטלפון
                 o.put("receiptShort", true); // 2.3: גם הקישור המקוצר של אושר עד / אייס (Pairzon) מה-SMS
+                o.put("noticesBg", true); // 2.3: הודעות הצוות מהבק אופיס מגיעות רק כש"התראות ברקע" פועלות
                 o.put("splash", true); // 2.1: האתר מנגן את אנימציית הפתיחה (גם אחרי זמן ארוך ברקע)
                 o.put("offline", Offline.has(AppActivity.this)); // 2.1: עותק של האתר בתוך האפליקציה
                 o.put("offlineNow", offline);

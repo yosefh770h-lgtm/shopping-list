@@ -946,13 +946,15 @@ await test('📦 2.3: קובץ העדכון נשמר באפליקציה — לה
   await ctx.close();
 });
 
-await test('💥 קריסה של האפליקציה (YamApp.lastCrash) נשלחת ליומן התקלות בפתיחה הבאה', async () => {
+await test('💥 קריסה ותקיעה של האפליקציה (YamApp.lastCrash) נשלחות ליומן התקלות בפתיחה הבאה', async () => {
   const APP = 'Mozilla/5.0 (Linux; Android 14; SM-S901B Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.2';
-  const { ctx, page } = await newPage({ userAgent: APP, init: () => { window.__crashCalls = []; window.YamApp = { lastCrash: () => JSON.stringify({ msg: '💥 האפליקציה נסגרה בגלל תקלה: IllegalStateException', where: 'Updater.run:42 · thread main', at: 1 }) }; } });
+  const { ctx, page } = await newPage({ userAgent: APP, init: () => { window.__crashCalls = []; const q = [{ msg: '💥 האפליקציה נסגרה בגלל תקלה: IllegalStateException', where: 'Updater.run:42 · thread main', at: 1 }, { msg: '🧊 האפליקציה נתקעה ולא הגיבה (ANR) — ברקע', where: 'anr · CheckJob.run:120', at: 2 }]; window.YamApp = { lastCrash: () => (q.length ? JSON.stringify(q.shift()) : '') }; } });
   await page.evaluate(() => { sb = { rpc: (n, a) => { if (n === 'log_client_error') window.__crashCalls.push(a); return Promise.resolve({}); } }; });
   await page.waitForTimeout(5000);
   const c = await page.evaluate(() => window.__crashCalls.find((a) => /^native · /.test(a.p_src)) || null);
   assert(c && /IllegalStateException/.test(c.p_msg) && c.p_app === '2.2' && /SM-S901B/.test(c.p_device), 'הקריסה לא נשלחה: ' + JSON.stringify(c));
+  // 2.3: כמה תקלות ממתינות — כולן נשלחות (גם "האפליקציה נתקעה")
+  assert(await page.evaluate(() => window.__crashCalls.some((a) => /ANR/.test(a.p_msg) && /CheckJob/.test(a.p_src))), 'התקלה השנייה (ANR) לא נשלחה');
   await ctx.close();
 });
 
