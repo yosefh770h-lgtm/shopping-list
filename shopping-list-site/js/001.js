@@ -24,7 +24,8 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
     /* זיהוי הדיבור של הטלפון לא עובד (אין אפליקציית Google, או שהסינון חוסם אותה) — ממשיכים באותה הקלטה דרך האתר */
     if(t==='error'){var ms=Date.now()-r._t0;diag(x,ms);
       /* גם "לא שמעתי כלום" מיד בהתחלה (הטלפון בכלל לא הקשיב), או ביטול / תקלת מיקרופון של שירות הדיבור */
-      if(!r._heard&&(FALL[x]||(x==='no-speech'&&ms<2500))){cloudRemember(x);r._id=++seq;cloud(r,false);return;}}
+      /* "not-allowed" מיד (פחות משנייה וחצי) כשהשאלה על הרשאה לא הופיעה = לשירות הדיבור של הטלפון אין מיקרופון, לא לאפליקציה (Xiaomi F22 Pro) */
+      if(!r._heard&&(FALL[x]||(x==='no-speech'&&ms<2500)||(x==='not-allowed'&&ms<1500))){cloudRemember(x);r._id=++seq;cloud(r,false);return;}}
     if(t==='error'){fire(r,'error',{error:String(x||'network')});return;}
     if(t==='end'){cur=null;fire(r,'end',{});}};
   /* ☁️ הקלטה דרך האתר: מקליטים כאן (המיקרופון של חלון האפליקציה), נעצרים לבד כשמפסיקים לדבר, ושולחים WAV קצר

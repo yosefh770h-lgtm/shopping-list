@@ -241,6 +241,13 @@ class Speech implements RecognitionListener {
     @Override
     public void onError(int e) {
         if (!active) return;
+        // 2.3: לאפליקציה יש מיקרופון, אבל לשירות הדיבור של הטלפון (אפליקציית Google) אין — נמצא ב-Xiaomi F22 Pro.
+        // זו לא בעיה של המשתמש מול האפליקציה: מדווחים "השירות לא זמין", והאתר מקליט בעצמו
+        if (e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && a.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            js("error", "service-not-allowed");
+            finish();
+            return;
+        }
         js("error", webError(e));
         finish();
     }
