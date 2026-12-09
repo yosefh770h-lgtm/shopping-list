@@ -95,7 +95,6 @@
       '<div id="nus69" style="margin-top:8px"><label for="nq69">הוספת משתמש (שם או מייל)</label><input id="nq69" list="nul69" placeholder="מתחילים להקליד…"><datalist id="nul69">'+
         users.map(u=>'<option value="'+esc((u.name||'')+' <'+(u.email||u.id)+'>')+'">').join('')+'</datalist><div id="nch69" style="margin-top:6px"></div></div>'+
       '<label for="nim69" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:400"><input type="checkbox" id="nim69" style="width:20px;height:20px;flex:none;margin:0"><span>⚠️ <b>הודעה חשובה</b> — מגיעה גם למי שכיבה "התראות ברקע" (אפליקציה 2.3 ומעלה)</span></label>'+
-      '<p class="muted" style="margin:2px 0 0">רק להודעות שירות: תקלה, שינוי חשוב בשירות, אבטחה. <b>לא למבצעים או פרסום</b> — פרסום למי שביקש לא לקבל אסור לפי החוק ומרגיז משתמשים.</p>'+
       '<div class="card" style="background:var(--bg);margin-top:8px"><b>👀 כך זה ייראה בטלפון:</b><div class="v26card" id="npv69" style="margin-top:6px"></div></div>'+
       '<button class="btn" id="ngo69" style="margin-top:10px">📲 לשלוח</button></div>'+
       '<div class="card"><h2>📋 התראות שנשלחו</h2><div id="nl69"></div></div>';
@@ -109,7 +108,6 @@
       if(d.nx69){pick=pick.filter(x=>x!==d.nx69);chips();pv();return;}
       if(b.id==='ngo69'){const title=m.querySelector('#nt169').value.trim(),body=m.querySelector('#nb69').value.trim(),url=m.querySelector('#nu69').value,important=!!m.querySelector('#nim69').checked;
         if(!title){flash('כתבו כותרת');return;}if(aud!=='all'&&!pick.length){flash('בחרו לפחות משתמש אחד');return;}
-        if(important&&/מבצע|הנחה|קופון|מתנה|הגרלה|במחיר|₪|%/.test(title+' '+body)&&!(await uiConfirm('⚠️ זה נראה כמו מבצע או פרסום.\n"הודעה חשובה" מגיעה גם למי שביקש לא לקבל התראות, ולכן מותרת רק להודעות שירות.\n\nלשלוח בכל זאת כהודעה חשובה?')))return;
         if(!(await uiConfirm((important?'⚠️ הודעה חשובה — ':'')+'לשלוח התראה לטלפון\n'+AUD[aud]+(aud!=='all'?':\n'+pick.map(who).join(', '):'')+'?\n\n'+title+(body?'\n'+body:''))))return;
         b.disabled=true;const {error}=await sb.from('app_notices').insert({title,body,url,audience:aud,users:aud==='all'?[]:pick,...(important?{important:true}:{})});b.disabled=false;
         if(error){flash('⚠️ '+(/app_notices/.test(error.message)?'צריך להריץ שוב את קוד ה-SQL ב-Supabase':error.message));return;}

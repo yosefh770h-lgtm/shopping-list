@@ -9074,7 +9074,7 @@ drop policy if exists "notices admin" on public.app_notices;
 create policy "notices admin" on public.app_notices for all using (public.is_admin()) with check (public.is_admin());
 revoke all on public.app_notices from public, anon;
 grant select, insert, update, delete on public.app_notices to authenticated;
--- ⚠️ APK 2.3: "הודעה חשובה" — מגיעה גם לטלפון שכיבה "התראות ברקע". רק להודעות שירות (תקלה, שינוי חשוב, אבטחה), לא לפרסום
+-- ⚠️ APK 2.3: "הודעה חשובה" — מגיעה גם לטלפון שכיבה "התראות ברקע"
 alter table public.app_notices add column if not exists important boolean not null default false;
 
 create or replace function public.app_notice_text(t text, nm text) returns text
