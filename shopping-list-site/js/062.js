@@ -350,7 +350,7 @@ async function drawIntro(m){
     '<label for="inNote">הודעה אישית בראש המייל (לא חובה)</label><textarea id="inNote" maxlength="600" style="min-height:60px" placeholder="למשל: כמו שדיברנו היום, הנה הפרטים על האתר."></textarea></div>'+
     '<div class="card"><h2>📤 ממי זה ייראה שנשלח</h2>'+
     '<label for="inFrom">כתובת השולח</label><select id="inFrom"><option value="info@yamshopping.com">info@yamshopping.com (המייל העסקי)</option><option value="news@yamshopping.com">news@yamshopping.com (המייל השבועי)</option><option value="other">כתובת אחרת @yamshopping.com</option></select>'+
-    '<div id="inOther" class="row" style="align-items:center;gap:6px;direction:ltr'+(preset==='other'?'':';display:none')+'"><input id="inLocal" dir="ltr" maxlength="40" placeholder="yosef" style="flex:1" value="'+escM(preset==='other'?fe.replace(/@.*$/,''):'')+'"><span>@yamshopping.com</span></div>'+
+    '<div id="inOther" class="row" style="align-items:center;gap:6px;direction:ltr'+(preset==='other'?'':';display:none')+'"><input id="inLocal" dir="ltr" maxlength="40" placeholder="office" style="flex:1" value="'+escM(preset==='other'?fe.replace(/@.*$/,''):'')+'"><span>@yamshopping.com</span></div>'+
     '<label for="inFromName">שם השולח (מה שרואים בתיבת הדואר)</label><input id="inFromName" maxlength="60" value="'+escM(saved.from_name||'רשימת קניות')+'">'+
     '<label for="inReply">תשובות יגיעו אל (לא חובה, כל כתובת. ריק = כתובת השולח)</label><input id="inReply" type="email" dir="ltr" maxlength="254" value="'+escM(saved.reply_to||'')+'">'+
     '<p class="muted">אפשר לשלוח רק מכתובת בדומיין yamshopping.com, כי רק הוא מאומת ב-Resend. מייל שנראה כאילו נשלח מג\'ימייל או מדומיין אחר ייחסם או ייפול לספאם. כדי שתשובות יגיעו לכתובת הפרטית, כותבים אותה ב"תשובות יגיעו אל".</p>'+

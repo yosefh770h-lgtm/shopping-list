@@ -2644,7 +2644,7 @@ await test('⚙️ הגדרות עוברות עם החשבון בין מכשיר
   let srv = null;
   const mock = (srvIn, rooms) => {
     window.__srv = srvIn; window.__rooms = rooms || [];
-    const base = __stub({ 'rpc:room_access': rooms && rooms.length ? { role: 'secondary', perms: {}, owner_name: 'יוסף' } : null, 'rpc:room_get': {} });
+    const base = __stub({ 'rpc:room_access': rooms && rooms.length ? { role: 'secondary', perms: {}, owner_name: 'דוד' } : null, 'rpc:room_get': {} });
     const from = base.from;
     base.from = (n) => {
       if (n !== 'profiles') return from(n);
@@ -2694,7 +2694,7 @@ await test('⚙️ הגדרות עוברות עם החשבון בין מכשיר
     const f = await page.evaluate(() => ({ follow: state.follow, badge: (document.querySelector('#secBadge15') || {}).hidden }));
     assert(f.follow === 'ALIAS1234' && f.badge === false, 'לא התחבר לחשבון המשותף מהשרת: ' + JSON.stringify(f));
     // קישור הזמנה שנפתח כשהדף כבר פתוח (באפליקציה 2.0 רק ה-# משתנה)
-    await page.evaluate(() => { window.__inv = null; const r = sb.rpc; sb.rpc = (n, a) => { if (n === 'room_invite_info') window.__inv = a.p_token; return n === 'room_invite_info' ? Promise.resolve({ data: { valid: true, owner: 'יוסף' }, error: null }) : r(n, a); }; closeSheet(); location.hash = '#join-' + 'a'.repeat(32); });
+    await page.evaluate(() => { window.__inv = null; const r = sb.rpc; sb.rpc = (n, a) => { if (n === 'room_invite_info') window.__inv = a.p_token; return n === 'room_invite_info' ? Promise.resolve({ data: { valid: true, owner: 'דוד' }, error: null }) : r(n, a); }; closeSheet(); location.hash = '#join-' + 'a'.repeat(32); });
     await page.waitForTimeout(500);
     const j = await page.evaluate(() => ({ tok: window.__inv, hash: location.hash, sheet: !!document.querySelector('#jnGo') }));
     assert(j.tok === 'a'.repeat(32) && !j.hash && j.sheet, 'קישור ההזמנה לא נקלט בלי טעינה מחדש: ' + JSON.stringify(j));
@@ -2730,8 +2730,8 @@ await test('👁️ חשבון משותף: בעל החשבון בוחר מה ה�
   // שותף מוגבל: תזכורות וסידורים לא שותפו — לא רואים אותם, והשמירה עוברת דרך השרת
   {
     const { ctx, page, errors } = await newPage();
-    await page.evaluate(mock, { guest: { code: 'SABC', host_name: 'יוסף', since: new Date().toISOString(), share: { lists: ['L1'], view: { errands: false } } }, partners: [], pending: null });
-    await page.evaluate(() => { roomAcc15 = { role: 'partner', share: { lists: ['L1'], view: { errands: false } }, perms: { view: { errands: false, lists: true } }, owner_name: 'יוסף' }; state.follow = 'SABC'; state.merge = { code: 'SABC', host: 'יוסף' }; applyPermsUi15(); });
+    await page.evaluate(mock, { guest: { code: 'SABC', host_name: 'דוד', since: new Date().toISOString(), share: { lists: ['L1'], view: { errands: false } } }, partners: [], pending: null });
+    await page.evaluate(() => { roomAcc15 = { role: 'partner', share: { lists: ['L1'], view: { errands: false } }, perms: { view: { errands: false, lists: true } }, owner_name: 'דוד' }; state.follow = 'SABC'; state.merge = { code: 'SABC', host: 'דוד' }; applyPermsUi15(); });
     assert(await page.evaluate(() => document.body.classList.contains('noerr21') && !canSee15('errands') && canSee15('history')), 'החלקים שלא שותפו לא הוסתרו');
     await page.evaluate(() => { closeSheet(); openErrands(); }); await page.waitForTimeout(200);
     assert(!(await page.evaluate(() => document.querySelector('#v8Sheet').classList.contains('open'))), 'תזכורות נפתחו למרות שלא שותפו');
@@ -3765,11 +3765,11 @@ await test('✉️ מייל היכרות: כתובת אחת, בחירת שולח
   await page.click('#inSend'); await page.waitForTimeout(300);
   assert(!(await page.evaluate(() => __calls.some((b) => b.intro))), 'נשלח בלי לסמן הסכמה');
   await page.selectOption('#inConsent', 'asked');
-  await page.selectOption('#inFrom', 'other'); await page.fill('#inLocal', 'yosef'); await page.fill('#inFromName', 'יוסף מרשימת קניות');
+  await page.selectOption('#inFrom', 'other'); await page.fill('#inLocal', 'office'); await page.fill('#inFromName', 'צוות רשימת קניות');
   await page.click('#inSend'); await page.waitForTimeout(300);
   await page.keyboard.press('Enter'); await page.waitForTimeout(600);
   const sent = await page.evaluate(() => __calls.find((b) => b.intro));
-  assert(sent && sent.intro.to === 'friend@example.com' && sent.intro.from_email === 'yosef@yamshopping.com' && sent.intro.consent === 'asked' && !sent.intro.test, 'השליחה: ' + JSON.stringify(sent));
+  assert(sent && sent.intro.to === 'friend@example.com' && sent.intro.from_email === 'office@yamshopping.com' && sent.intro.consent === 'asked' && !sent.intro.test, 'השליחה: ' + JSON.stringify(sent));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
