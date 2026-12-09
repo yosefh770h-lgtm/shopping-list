@@ -1660,6 +1660,18 @@ set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000b
 select tst.err($$select * from public.staff_app_update_errors(30)$$, '⚠️ a regular user cannot see failed updates');
 select tst.as_user('00000000-0000-0000-0000-000000000001');
 select tst.ok((select count(*) = 1 and bool_and(err = 'http_418script' and net = 'wifi' and target_ver = '2.1') from public.staff_app_update_errors(30)), '⚠️ the owner sees the failed update, cleaned of odd characters');
+-- 🔌 install by cable from a computer: every attempt is logged, only staff can read it
+set role anon; select tst.as_user('');
+select tst.ok(public.usb_log('44444444-4444-4444-8444-444444444444', 'install', 'fail', 'Samsung SM-S901B<b>', '14', 'com.hadran.mdm', '2.1', '2.2', 'Failure [X] <script>', 'Chrome 131'), '🔌 a guest cable install attempt is logged');
+select tst.ok(not public.usb_log(null, 'install', 'fail'), '🔌 a log with no user and no guest id is refused');
+select tst.ok(not public.usb_log('44444444-4444-4444-8444-444444444444', 'drop', 'ok'), '🔌 an unknown step is refused');
+select tst.err($$select count(*) from public.usb_installs$$, '🔌 anon cannot read the cable installs table');
+select tst.err($$select * from public.staff_usb_installs(30)$$, '🔌 a guest cannot see cable installs');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000b');
+select tst.ok(public.usb_log(null, 'connect', 'ok', 'Xiaomi 23', '13'), '🔌 a signed-in user attempt is logged under the account');
+select tst.err($$select * from public.staff_usb_installs(30)$$, '🔌 a regular user cannot see cable installs');
+select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.ok((select count(*) = 2 and bool_or(user_id = '00000000-0000-0000-0000-00000000000b' and email = 'b@x.com') and bool_or(guest is not null and device = 'Samsung SM-S901Bb' and managed = 'com.hadran.mdm' and position('<' in err) = 0) from public.staff_usb_installs(30)), '🔌 the owner sees who tried, the phone, the filter and the cleaned error');
 select tst.as_user('00000000-0000-0000-0000-000000000001');
 select tst.ok((select via = 'other' from public.staff_apk_downloads(30) where kind = 'open'), '🔗 an install with no download click on our site before it is marked "from elsewhere"');
 -- 📱 app usage from anywhere: one row per phone per day
