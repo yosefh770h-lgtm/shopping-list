@@ -171,7 +171,8 @@ function ways66(n){const w=Array.isArray(n.installWays)?n.installWays:[];
     (n.savedUpd?row('keep','📥','רק להוריד את הקובץ (בלי להתקין)','Only download the file (no install)','הקובץ נשמר באפליקציה, ואחר כך בוחרים: להתקין, לשתף לטלפון או למחשב אחר, לשמור בהורדות או למחוק.','The file is saved in the app; then install, share, save to Downloads or delete.'):'')+
     (w.includes('root')?row('root','#️⃣','התקנה דרך רוט','Install with root','רק לטלפון עם רוט: אפליקציית הרוט תשאל אם לאשר. מתאים למשל לשיאומי שבו רק זה עובד. האפליקציה תיסגר ותתעדכן.','Rooted phones only: your root app will ask to allow it. The app closes and updates.'):'')+
     '<a class="apkdl53" href="'+APK66+'" download="yamshopping.apk">🌐 '+T('להוריד בדפדפן ולהתקין','Download in the browser and install')+'</a>'+
-    '<p class="muted-note">'+T('הקובץ יורד בדפדפן של הטלפון. פותחים אותו מההורדות ולוחצים "עדכון". עובד גם כשכל השאר לא.','The file downloads in the phone browser. Open it from downloads and tap "Update".')+'</p></details>';}
+    '<p class="muted-note">'+T('הקובץ יורד בדפדפן של הטלפון. פותחים אותו מההורדות ולוחצים "עדכון". עובד גם כשכל השאר לא.','The file downloads in the phone browser. Open it from downloads and tap "Update".')+'</p>'+
+    '<p class="muted-note">🔌 '+T('או מהמחשב בכבל: פותחים במחשב את yamshopping.com/usb-update.html ומחברים את הטלפון (צריך "ניפוי באגים ב-USB"; בטלפון מסונן זה חסום, ושם פונים לסינון).','Or from a computer by cable: open yamshopping.com/usb-update.html on the computer and connect the phone (needs USB debugging; blocked on filtered phones).')+'</p></details>';}
 window.openNatUpd66=openNatUpd66;
 /* ---------- 📦 2.3: קובץ העדכון שנשמר באפליקציה ----------
    טלפון שיכול להתקין — מתעדכן ישר כמו תמיד. טלפון שלא (סינון שמנהל את הטלפון, לא אישרו "ממקור זה", ההתקנה נכשלה) —
