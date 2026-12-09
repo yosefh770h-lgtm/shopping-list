@@ -1695,6 +1695,8 @@ html.inapp #login .lsec52{font-size:12px;color:var(--muted);text-align:center;ma
 body.dark .lcard button.apk53,body.dark .apk53{color:#7fd8c6;border-color:#7fd8c6}
 .apks53 ol{margin:8px 0;padding-inline-start:22px;line-height:1.9}
 .apks53 .apkdl53{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 6px;padding:13px;border-radius:12px;background:#1e3a5f;color:#fff;font-weight:700;font-size:16px;text-decoration:none}
+.apks53 .apkdl53.usb53{background:transparent;color:#1e3a5f;border:2px solid #1e3a5f}
+body.dark .apks53 .apkdl53.usb53{color:#9cc3ef;border-color:#9cc3ef}
 .apks53 .muted-note{margin:6px 0;line-height:1.7}
 #onlineList .plk,#vis41 .plk{white-space:nowrap;border-radius:999px;padding:2px 8px;font-size:13px;background:var(--chip)}
 #onlineList .pl-app,#vis41 .pl-app{background:#e3e9f2;color:#1e3a5f}body.dark #onlineList .pl-app,body.dark #vis41 .pl-app{background:#26364d;color:#9db8e0}

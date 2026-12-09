@@ -14,7 +14,8 @@
       '<li>'+T('אם הטלפון שואל: "הגדרות" ← מאשרים "התקנה ממקור זה".','If asked: Settings → allow "Install from this source".')+'</li>'+
       '<li>'+T('לוחצים "התקנה", ואז "פתיחה". נכנסים עם המייל והקוד.','Tap Install, then Open. Sign in with your email and code.')+'</li></ol>'+
       (isAndroid?'':'<p class="muted-note">💻 '+T('מהמחשב: מורידים ושולחים את הקובץ לטלפון, או פותחים את האתר בטלפון ומורידים משם.','On a computer: download and send the file to your phone, or open the site on the phone.')+'</p>'+
-        '<p class="muted-note">🔌 <a href="/usb-update.html" target="_blank" rel="noopener">'+T('או מחברים את הטלפון למחשב בכבל, והאתר מתקין או מעדכן את האפליקציה','Or connect the phone to this computer by cable and let the site install or update the app')+'</a></p>')+
+        '<a class="apkdl53 usb53" href="/usb-update.html" target="_blank" rel="noopener">🔌 '+T('להתקין או לעדכן דרך כבל מהמחשב','Install or update by cable from this computer')+'</a>'+
+        '<p class="muted-note">'+T('מחברים את הטלפון או הנגן בכבל, והאתר מתקין בעצמו. עובד גם לטלפון בלי אינטרנט.','Connect the phone or player by cable and the site installs it. Works even for a phone with no internet.')+'</p>')+
       '<p class="muted-note">🔒 '+T('הקובץ חתום ומגיע ישר מהאתר שלנו. כל עדכון באתר מגיע לאפליקציה מעצמו.','The file is signed and comes straight from our site. Site updates reach the app automatically.')+'</p></div>');
     const a=b.querySelector('#apkDl53');if(a)a.addEventListener('click',()=>{setTimeout(()=>flash('⬇️ '+T('ההורדה התחילה','Download started')),300);if(window.apkLog55)apkLog55('download',typeof src==='string'?src:'');});
     if(window.apkInfo57)apkInfo57(b.querySelector('#apkInfo57'));
