@@ -9074,6 +9074,8 @@ drop policy if exists "notices admin" on public.app_notices;
 create policy "notices admin" on public.app_notices for all using (public.is_admin()) with check (public.is_admin());
 revoke all on public.app_notices from public, anon;
 grant select, insert, update, delete on public.app_notices to authenticated;
+-- ⚠️ APK 2.3: "הודעה חשובה" — מגיעה גם לטלפון שכיבה "התראות ברקע"
+alter table public.app_notices add column if not exists important boolean not null default false;
 
 create or replace function public.app_notice_text(t text, nm text) returns text
 language sql immutable set search_path = public as $$
@@ -9105,9 +9107,12 @@ create table if not exists public.app_push_hits (
 alter table public.app_push_hits enable row level security;
 revoke all on public.app_push_hits from public, anon, authenticated;
 
+-- 2.3: p_important_only — טלפון שכיבה "התראות ברקע" מבקש רק הודעות שסומנו "חשובה" (ולא את התור push_queue).
+--      השאר לא מסומנות כ"הגיע", כך שהן עדיין מגיעות כשפותחים את האפליקציה
 drop function if exists public.app_notices_for(text, timestamptz);
-create function public.app_notices_for(p_token text, p_since timestamptz)
-returns table(id uuid, title text, body text, url text, created_at timestamptz)
+drop function if exists public.app_notices_for(text, timestamptz, boolean);
+create function public.app_notices_for(p_token text, p_since timestamptz, p_important_only boolean default false)
+returns table(id uuid, title text, body text, url text, created_at timestamptz, important boolean)
 language plpgsql volatile security definer set search_path = public as $$
 declare uid uuid; nm text := ''; ok_tok boolean := coalesce(p_token ~ '^[0-9a-f]{48}$', false);
 begin
@@ -9120,8 +9125,9 @@ begin
   end if;
   return query
   with picked as (
-    select n.id, n.title, n.body, n.url, n.created_at from public.app_notices n
+    select n.id, n.title, n.body, n.url, n.created_at, n.important from public.app_notices n
      where n.created_at > now() - interval '1 day'
+       and (not coalesce(p_important_only, false) or n.important)
        and (case when ok_tok then not exists (select 1 from public.app_notice_hits h where h.notice_id = n.id and h.token = p_token)
                  else n.created_at > coalesce(p_since, now()) end)
        and (n.audience = 'all' or (n.audience = 'only' and uid is not null and uid = any(n.users))
@@ -9134,19 +9140,19 @@ begin
       join public.app_devices d on d.token = p_token and d.user_id = q.user_id
      -- "sent" מפונקציית push המעודכנת; וגם "skipped/no device" — מה שגרסה ישנה של push (שעוד לא הועלתה מחדש) סימנה
      -- לחשבון שיש לו רק טלפון עם האפליקציה. כך ההתראות מגיעות לטלפון גם בלי להעלות מחדש את push
-     where ok_tok and uid is not null and q.kind not in ('chat', 'test')
+     where ok_tok and uid is not null and not coalesce(p_important_only, false) and q.kind not in ('chat', 'test')
        and (q.status = 'sent' or (q.status = 'skipped' and q.note = 'no device'))
        and coalesce(q.sent_at, q.created_at) > greatest(now() - interval '1 day', d.created_at)
        and not exists (select 1 from public.app_push_hits h where h.queue_id = q.id and h.token = p_token)
      order by coalesce(q.sent_at, q.created_at) limit 5),
   pq_hit as (insert into public.app_push_hits(queue_id, token) select x.id, p_token from pq x on conflict do nothing)
-  select p.id, public.app_notice_text(p.title, nm), public.app_notice_text(p.body, nm), p.url, p.created_at from picked p
+  select p.id, public.app_notice_text(p.title, nm), public.app_notice_text(p.body, nm), p.url, p.created_at, p.important from picked p
   union all
-  select md5('pq:' || x.id)::uuid, x.title, x.body, x.url, x.sent_at from pq x
+  select md5('pq:' || x.id)::uuid, x.title, x.body, x.url, x.sent_at, false from pq x
   order by 5;
 end $$;
-revoke all on function public.app_notices_for(text, timestamptz) from public;
-grant execute on function public.app_notices_for(text, timestamptz) to anon, authenticated;
+revoke all on function public.app_notices_for(text, timestamptz, boolean) from public;
+grant execute on function public.app_notices_for(text, timestamptz, boolean) to anon, authenticated;
 
 -- 📡 כרטיס ההתראות באפליקציה: מתי הבדיקה ברקע רצה לאחרונה בטלפונים שלי (null — אף פעם מאז שזה נרשם)
 create or replace function public.my_app_bg() returns jsonb

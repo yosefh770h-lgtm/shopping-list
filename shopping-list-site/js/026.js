@@ -18,9 +18,13 @@ function errExplain(r){const msg=String(r.msg||''),src=String(r.src||''),ua=Stri
   if(r.ver==='collector'||/^server\./.test(ua)||/^collector /.test(src)){const cm=src.match(/^collector (\w+) · (.+)$/);
     return {what:msg.replace(/^אוסף המחירים · /,'')||'תקלה באוסף המחירים',where:'🏷️ אוסף המחירים בשרת'+(cm&&cm[2]!=='_summary'?' (רשת '+cm[2]+')':''),tip:/(Attribute|Type|Key|Index|Name)Error|object has no attribute|תקלת קוד/.test(msg)?'זו לא תקלה באתר, וגם לא תעבור לבד: זו תקלה בקוד של אוסף המחירים (בדרך כלל הרשת שינתה את הפורמט של האתר שלה). צריך תיקון בקוד האוסף.':'זו לא תקלה באתר. הפירוט בבק אופיס ← איסוף מחירים. בדרך כלל זמני (הרשת לא פרסמה קובץ באותו יום).',who:'השרת (אוסף המחירים)'};}
   /* 💥 קריסה של האפליקציה לאנדרואיד עצמה (לא של האתר) — נשלחת בפתיחה שאחריה, ההודעה כבר בעברית */
-  if(/^native · /.test(src))return {what:msg.replace(/^💥 /,''),where:'📱 הקוד של האפליקציה לאנדרואיד ('+src.replace(/^native · /,'').split(' · ')[0].slice(0,80)+')',
-    tip:/חלון האתר|חסר זיכרון/.test(msg)?'בדרך כלל טלפון חלש שנגמר לו הזיכרון. האפליקציה כבר טענה את האתר מחדש. אם זה חוזר הרבה באותו דגם — לבדוק מה היה פתוח (למשל סריקה במצלמה).':'תיקון כזה נכנס רק בגרסת APK הבאה. לבדוק באיזה דגם ובאיזו גרסה זה קורה.',
-    who:'אפליקציה לאנדרואיד'+(r.device?' · '+r.device:'')};
+  /* 2.3: גם "האפליקציה נתקעה" (anr · ...) וקריסה בקוד המערכת (native-crash · ...), ו"נשלח ברקע" כשהאפליקציה לא הצליחה להיפתח */
+  if(/^native · /.test(src)){const sp=src.replace(/^native · /,'').split(' · '),kind=sp[0]==='anr'||sp[0]==='native-crash'?sp.shift():'',bg=/ · נשלח ברקע$/.test(src);
+    return {what:msg.replace(/^(💥|🧊) /,'')+(bg?' (נשלח מהבדיקה ברקע — כנראה האפליקציה לא הצליחה להיפתח)':''),where:(kind==='native-crash'?'📱 קוד המערכת בטלפון, לא הקוד שלנו (':'📱 הקוד של האפליקציה לאנדרואיד (')+String(sp[0]||'').slice(0,80)+')',
+    tip:kind==='anr'?'האפליקציה לא הגיבה כמה שניות ואנדרואיד הציע לסגור אותה. לרוב פעולה כבדה שרצה במסך הראשי (קובץ, רשת). המקום בקוד מופיע למעלה; "לא בקוד שלנו" = נתקע בתוך אנדרואיד או בחלון האתר.'
+      :kind==='native-crash'?'קריסה בתוך קוד המערכת (לרוב רכיב חלון האתר של הטלפון, WebView), לא בקוד שלנו. אם חוזר הרבה באותו דגם — לבקש מהמשתמש לעדכן את "Android System WebView" בחנות.'
+      :/חלון האתר|חסר זיכרון/.test(msg)?'בדרך כלל טלפון חלש שנגמר לו הזיכרון. האפליקציה כבר טענה את האתר מחדש. אם זה חוזר הרבה באותו דגם — לבדוק מה היה פתוח (למשל סריקה במצלמה).':'תיקון כזה נכנס רק בגרסת APK הבאה. לבדוק באיזה דגם ובאיזו גרסה זה קורה.',
+    who:'אפליקציה לאנדרואיד'+(r.device?' · '+r.device:'')};}
   const bot=(window.YAM_BOT_RX||/Googlebot|bingbot|crawler|spider/i).test(ua);
   if(/^קובץ קוד לא נטען/.test(msg)){what='קובץ מהקוד של האתר לא נטען אצל המשתמש ('+msg.replace(/^קובץ קוד לא נטען: /,'')+'). לרוב קליטה חלשה או סינון. האתר הראה למשתמש כפתור "לטעון מחדש".';tip='אם זה קורה אצל משתמש אחד — חיבור / סינון אצלו. אם אצל רבים — לבדוק שהקובץ קיים בשרת.';}
   else if(/before initialization/.test(msg)){what='חלק מהקוד רץ לפני שחלק אחר הספיק להיטען. לרוב תוצאה של קובץ קוד שלא נטען (חיבור חלש / סינון), ולא תקלה בפני עצמה.';tip='לבדוק אם באותה דקה יש תקלות "חסר רכיב בקוד" — זה אותו מקרה.';}
@@ -76,9 +80,11 @@ window.errCtx=errCtx;
   const injected=e=>FILTER_INJ.test(e.blockedURI||'')||FILTER_INJ.test(e.sourceFile||'')||(e.blockedURI==='inline'&&!/\.m?js([?#]|$)/i.test(e.sourceFile||''));
   document.addEventListener('securitypolicyviolation',e=>{const d=e.effectiveDirective||e.violatedDirective||'';if(!/^script-src/.test(d)||injected(e))return;
     post('🛡️ CSP: '+d+' '+(e.blockedURI||''),(e.sourceFile||'').replace(location.origin,'')+':'+(e.lineNumber||0)+' '+String(e.sample||'').slice(0,80));});
-  /* 💥 אפליקציה מגרסה 2.2: אם האפליקציה עצמה קרסה (או שחלון האתר קרס) — בפתיחה הבאה זה נשלח ליומן התקלות, פעם אחת */
-  setTimeout(()=>{try{const y=window.YamApp,c=y&&typeof y.lastCrash==='function'?y.lastCrash():'';if(!c)return;const o=JSON.parse(c);
-    post(String(o.msg||'💥 האפליקציה נסגרה בגלל תקלה'),'native · '+String(o.where||'')+(o.at?' · '+new Date(+o.at).toISOString().slice(0,16).replace('T',' '):''));}catch(e){}},6000);
+  /* 💥 אפליקציה מגרסה 2.2: אם האפליקציה עצמה קרסה (או שחלון האתר קרס) — בפתיחה הבאה זה נשלח ליומן התקלות, פעם אחת.
+     2.3: עד 5 שממתינות (גם "האפליקציה נתקעה" ו-native), לכן שואלים שוב עד שאין. גרסאות קודמות מחזירות אחת ואז "" */
+  setTimeout(()=>{try{const y=window.YamApp;if(!y||typeof y.lastCrash!=='function')return;
+    for(let i=0;i<5;i++){const c=y.lastCrash();if(!c)break;const o=JSON.parse(c);
+      post(String(o.msg||'💥 האפליקציה נסגרה בגלל תקלה'),'native · '+String(o.where||'')+(o.at?' · '+new Date(+o.at).toISOString().slice(0,16).replace('T',' '):''));}}catch(e){}},6000);
   /* קובץ שלא נטען בלי תקלה אחריו — נרשם בסוף הטעינה. והמשתמש מקבל כפתור לטעון מחדש (אחרת חלק מהכפתורים פשוט לא עובדים) */
   const jsFailBar=()=>{const f=window.__jsFail;if(!f||!f.length||isBot||document.getElementById('jsFailBar'))return;jsFail();
     const tt=(he,en)=>typeof T==='function'?T(he,en):he;

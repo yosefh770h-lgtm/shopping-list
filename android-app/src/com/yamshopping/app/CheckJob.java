@@ -26,8 +26,8 @@ import java.util.TimeZone;
 
 /**
  * בדיקה ברקע, כל רבע שעה (גם כשהאפליקציה סגורה), ומה שחדש מגיע כהתראה בטלפון:
- * 0. הודעות מצוות האתר בצ'אט (Inbox) — כהתראת שיחה, עם "השב" ו"סימון כנקרא".
- *    והודעות שנשלחות מהבק אופיס ← 📲 התראה לטלפון (Notices).
+ * 0. תשובות מצוות האתר בצ'אט (Inbox) — כהתראת שיחה, עם "השב" ו"סימון כנקרא". מגיע גם כש"התראות ברקע" כבויות.
+ *    הודעות שנשלחות מהבק אופיס ← 📲 התראה לטלפון (Notices) — מ-2.3 רק כש"התראות ברקע" פועלות.
  * 1. גרסה חדשה לאפליקציה — לחיצה פותחת את העדכון בתוך האפליקציה. מגיע תמיד, גם כש"התראות ברקע" כבויות,
  *    ורק גרסה ששוחררה לחשבון הזה (בבק אופיס ← 🚀 שחרור גרסה).
  * 2. "מה חדש באתר" — מה שמפרסמים בבק אופיס ← 📢 פרסום עדכון. מגיע לכל מי שהתקין, גם בלי חשבון.
@@ -110,24 +110,27 @@ public class CheckJob extends JobService {
     }
 
     static void run(Context c) throws Exception {
-        if (!Notifier.allowed(c)) return;
         Calendar now = il();
         if (quiet(now)) return;
+        // 🐞 2.3: תקלה שהאתר לא לקח תוך 10 דקות (למשל האפליקציה קורסת כבר בפתיחה) — נשלחת מכאן. גם בלי הרשאת התראות
+        sendCrashes(c);
+        if (!Notifier.allowed(c)) return;
         SharedPreferences p = prefs(c);
-        // הודעות מהצוות — בכל בדיקה (כל רבע שעה). רק בטלפון שמחובר לחשבון (האתר הצמיד אותו)
+        // תשובות מהצוות בצ'אט — בכל בדיקה (כל רבע שעה). רק בטלפון שמחובר לחשבון (האתר הצמיד אותו). זו תשובה לפנייה של המשתמש
         if (p.getBoolean("inbox", false)) Inbox.check(c);
-        // הודעות שצוות האתר שולח מהבק אופיס — בכל בדיקה, לכל מי שהתקין (גם בלי חשבון)
-        Notices.check(c);
         // 🔴 המספר על אייקון האפליקציה
         Badge.refresh(c);
         long t = System.currentTimeMillis();
-        // גרסה חדשה לאפליקציה — תמיד, גם למי שכיבה "התראות ברקע" (מ-1.9). פעם בשלוש שעות בערך
+        // גרסה חדשה לאפליקציה — תמיד, גם למי שכיבה "התראות ברקע" (מ-1.9). פעם בשלוש שעות בערך, והתראה אחת לכל גרסה
         long lastVer = p.getLong("ver_at", 0);
         if (t - lastVer > 170 * 60 * 1000L || t < lastVer) {
             p.edit().putLong("ver_at", t).apply();
             checkVersion(c, p);
         }
-        if (!enabled(c)) return;
+        // 📲 הודעות שצוות האתר שולח מהבק אופיס (לכל מי שהתקין, גם בלי חשבון). 2.3: מי שכיבה "התראות ברקע"
+        // מקבל ברקע רק הודעות שסומנו "⚠️ חשובה" (הודעות שירות). כל השאר — רק כשההתראות ברקע פועלות
+        if (!enabled(c)) { Notices.check(c, true); return; }
+        Notices.check(c, false);
         // "מה חדש באתר" — פעם בשלוש שעות בערך
         long last = p.getLong("slow_at", 0);
         if (t - last > 170 * 60 * 1000L || t < last) {
@@ -147,6 +150,30 @@ public class CheckJob extends JobService {
             Notifier.showUrl(c, Notifier.CH_UPDATES, 6601, "🔄 גרסה חדשה לאפליקציה (" + r.version + ")",
                     (r.notes.isEmpty() ? "" : r.notes + "\n") + "לוחצים כאן לעדכון בתוך האפליקציה", SITE + "/?appupdate=1&nid=" + Uri.encode("apk-" + r.version));
             p.edit().putString("ver_told", r.version).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 🐞 2.3: שולח ליומן התקלות (log_client_error) עד 3 תקלות שממתינות בטלפון יותר מ-10 דקות. בלי חשבון, בלי תוכן של המשתמש */
+    static void sendCrashes(Context c) {
+        try {
+            for (int i = 0; i < 3; i++) {
+                JSONObject o = Crash.peek(c);
+                if (o == null || System.currentTimeMillis() - o.optLong("at", 0) < 10 * 60 * 1000L) return;
+                String ver = "";
+                try { ver = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { }
+                String when = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date(o.optLong("at", 0)));
+                JSONObject body = new JSONObject()
+                        .put("p_msg", o.optString("msg", "💥 האפליקציה נסגרה בגלל תקלה"))
+                        .put("p_src", "native · " + o.optString("where", "") + " · " + when + " · נשלח ברקע")
+                        .put("p_ua", "YamShoppingApp/" + ver + " (Android " + android.os.Build.VERSION.RELEASE + ")")
+                        .put("p_ver", "")
+                        .put("p_app", ver == null ? "" : ver)
+                        .put("p_device", o.optString("device", ""))
+                        .put("p_dev", Crash.dev(c));
+                post(SB_URL + "/rest/v1/rpc/log_client_error", body.toString());
+                Crash.take(c); // נמחק מהטלפון רק אחרי שהשרת קיבל
+            }
         } catch (Exception ignored) {
         }
     }
@@ -227,7 +254,9 @@ public class CheckJob extends JobService {
 
     static String read(HttpURLConnection con) throws Exception {
         try {
-            if (con.getResponseCode() != 200) throw new Exception("http_" + con.getResponseCode());
+            int code = con.getResponseCode();
+            if (code == 204) return ""; // פעולה בלי תשובה (למשל log_client_error)
+            if (code != 200) throw new Exception("http_" + code);
             try (InputStream in = con.getInputStream()) {
                 ByteArrayOutputStream b = new ByteArrayOutputStream();
                 byte[] buf = new byte[8192];

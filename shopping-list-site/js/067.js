@@ -76,7 +76,7 @@
       if(error){box.innerHTML='<p class="muted">⚠️ '+(/app_notices/.test(error.message)?'צריך להריץ שוב את קוד ה-SQL ב-Supabase':esc(error.message))+'</p>';return;}
       if(!data.length){box.innerHTML='<p class="muted">עוד לא נשלחו התראות מכאן.</p>';return;}
       box.innerHTML='<div class="tw" tabindex="0" role="region" aria-label="התראות שנשלחו"><table><thead><tr><th>מתי</th><th>ההודעה</th><th>למי</th><th>הגיע ל</th></tr></thead><tbody>'+
-        data.map(r=>'<tr><td style="white-space:nowrap">'+esc(new Date(r.created_at).toLocaleString('he-IL'))+'</td><td><b>'+esc(r.title)+'</b>'+(r.body?'<br><small>'+esc(r.body)+'</small>':'')+'</td>'+
+        data.map(r=>'<tr><td style="white-space:nowrap">'+esc(new Date(r.created_at).toLocaleString('he-IL'))+'</td><td>'+(r.important?'<span class="plk" title="מגיעה גם למי שכיבה התראות ברקע">⚠️ חשובה</span> ':'')+'<b>'+esc(r.title)+'</b>'+(r.body?'<br><small>'+esc(r.body)+'</small>':'')+'</td>'+
           '<td>'+AUD[r.audience]+(r.audience!=='all'?'<br><small>'+(r.users||[]).map(u=>esc(who(u))).join(', ')+'</small>':'')+'</td><td style="white-space:nowrap">📱 '+(cnt[r.id]||0)+' טלפונים</td></tr>').join('')+'</tbody></table></div>'+
         '<p class="muted" style="margin-top:6px">"הגיע ל" — כמה טלפונים כבר קיבלו את ההתראה. טלפון בודק כשהאפליקציה פתוחה, וברקע כל רבע שעה עד כמה שעות (תלוי בחיסכון הסוללה בטלפון).</p>';}
     function chips(){const c=m.querySelector('#nch69');if(!c)return;
@@ -94,6 +94,7 @@
       '<div class="row" role="radiogroup" aria-label="למי" style="gap:8px;flex-wrap:wrap;margin-top:8px">'+Object.keys(AUD).map(k=>'<button type="button" class="btn'+(k===aud?'':' sec')+'" data-nau69="'+k+'" role="radio" aria-checked="'+(k===aud)+'">'+AUD[k]+'</button>').join('')+'</div>'+
       '<div id="nus69" style="margin-top:8px"><label for="nq69">הוספת משתמש (שם או מייל)</label><input id="nq69" list="nul69" placeholder="מתחילים להקליד…"><datalist id="nul69">'+
         users.map(u=>'<option value="'+esc((u.name||'')+' <'+(u.email||u.id)+'>')+'">').join('')+'</datalist><div id="nch69" style="margin-top:6px"></div></div>'+
+      '<label for="nim69" style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:400"><input type="checkbox" id="nim69" style="width:20px;height:20px;flex:none;margin:0"><span>⚠️ <b>הודעה חשובה</b> — מגיעה גם למי שכיבה "התראות ברקע" (אפליקציה 2.3 ומעלה)</span></label>'+
       '<div class="card" style="background:var(--bg);margin-top:8px"><b>👀 כך זה ייראה בטלפון:</b><div class="v26card" id="npv69" style="margin-top:6px"></div></div>'+
       '<button class="btn" id="ngo69" style="margin-top:10px">📲 לשלוח</button></div>'+
       '<div class="card"><h2>📋 התראות שנשלחו</h2><div id="nl69"></div></div>';
@@ -105,11 +106,11 @@
     m.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
       if(d.nau69){aud=d.nau69;m.querySelectorAll('[data-nau69]').forEach(x=>{const on=x.dataset.nau69===aud;x.classList.toggle('sec',!on);x.setAttribute('aria-checked',on);});chips();pv();return;}
       if(d.nx69){pick=pick.filter(x=>x!==d.nx69);chips();pv();return;}
-      if(b.id==='ngo69'){const title=m.querySelector('#nt169').value.trim(),body=m.querySelector('#nb69').value.trim(),url=m.querySelector('#nu69').value;
+      if(b.id==='ngo69'){const title=m.querySelector('#nt169').value.trim(),body=m.querySelector('#nb69').value.trim(),url=m.querySelector('#nu69').value,important=!!m.querySelector('#nim69').checked;
         if(!title){flash('כתבו כותרת');return;}if(aud!=='all'&&!pick.length){flash('בחרו לפחות משתמש אחד');return;}
-        if(!(await uiConfirm('לשלוח התראה לטלפון\n'+AUD[aud]+(aud!=='all'?':\n'+pick.map(who).join(', '):'')+'?\n\n'+title+(body?'\n'+body:''))))return;
-        b.disabled=true;const {error}=await sb.from('app_notices').insert({title,body,url,audience:aud,users:aud==='all'?[]:pick});b.disabled=false;
+        if(!(await uiConfirm((important?'⚠️ הודעה חשובה — ':'')+'לשלוח התראה לטלפון\n'+AUD[aud]+(aud!=='all'?':\n'+pick.map(who).join(', '):'')+'?\n\n'+title+(body?'\n'+body:''))))return;
+        b.disabled=true;const {error}=await sb.from('app_notices').insert({title,body,url,audience:aud,users:aud==='all'?[]:pick,...(important?{important:true}:{})});b.disabled=false;
         if(error){flash('⚠️ '+(/app_notices/.test(error.message)?'צריך להריץ שוב את קוד ה-SQL ב-Supabase':error.message));return;}
-        flash('📲 נשלח! מגיע לטלפונים תוך רבע שעה בערך');pick=[];m.querySelector('#nt169').value='';m.querySelector('#nb69').value='';chips();pv();list();}};
+        flash('📲 נשלח! מגיע לטלפונים תוך רבע שעה בערך');pick=[];m.querySelector('#nt169').value='';m.querySelector('#nb69').value='';m.querySelector('#nim69').checked=false;chips();pv();list();}};
   });
 })();
