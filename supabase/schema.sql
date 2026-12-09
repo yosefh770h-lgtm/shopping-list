@@ -8398,6 +8398,31 @@ alter table public.email_sends enable row level security;
 drop policy if exists "email sends admin read" on public.email_sends;
 create policy "email sends admin read" on public.email_sends for select using (public.is_admin() and public.staff_can('emails'));
 
+-- ✉️ מייל היכרות לכתובת אחת (בק אופיס ← 📧 מייל שבועי): מי שלח, ואיך הנמען הסכים (חוק התקשורת, סעיף 30א)
+alter table public.email_sends add column if not exists sent_by uuid references auth.users(id) on delete set null;
+alter table public.email_sends add column if not exists consent text not null default '';
+do $$ begin
+  alter table public.email_sends add constraint email_sends_consent_len check (char_length(consent) <= 20);
+exception when duplicate_object then null; end $$;
+create index if not exists email_sends_email on public.email_sends (campaign_id, lower(email));
+-- כתובות שביקשו לא לקבל מאיתנו מיילים (גם בלי חשבון באתר): לא שולחים אליהן מייל היכרות
+create table if not exists public.email_block (
+  email text primary key check (email = lower(email) and char_length(email) <= 254),
+  at timestamptz not null default now(),
+  how text not null default '' check (char_length(how) <= 20)
+);
+alter table public.email_block enable row level security;
+drop policy if exists "email block admin read" on public.email_block;
+create policy "email block admin read" on public.email_block for select using (public.is_admin() and public.staff_can('emails'));
+-- למייל ההיכרות: האם לכתובת יש חשבון, והאם הוא כיבה את המייל השבועי (רק השרת)
+create or replace function public.email_intro_who(p_email text) returns jsonb
+language sql stable security definer set search_path = public, auth as $$
+  select jsonb_build_object('uid', u.id,
+    'off', coalesce((select not (s.weekly and s.status = 'ok') from public.email_subs s where s.user_id = u.id), false))
+    from auth.users u where lower(u.email) = lower(trim(p_email)) limit 1;
+$$;
+revoke all on function public.email_intro_who(text) from public, anon, authenticated;
+
 -- מצב הריצה האחרונה (לבק אופיס)
 create table if not exists public.email_state (
   id int primary key default 1 check (id = 1),

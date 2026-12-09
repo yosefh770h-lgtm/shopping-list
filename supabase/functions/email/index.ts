@@ -615,6 +615,169 @@ async function sendReply(admin: Admin, cfg: Cfg, key: string, me: { id: string }
   }
 }
 
+// ---------- ✉️ מייל היכרות — לכתובת אחת, מהבק אופיס ----------
+// חוק התקשורת (סעיף 30א): רק למי שביקש או הסכים לקבל (המנהל מסמן איך), "פרסומת" בתחילת הנושא, הסרה בלחיצה,
+// ופרטי השולח. כתובת שביקשה הסרה (email_block) או משתמש שכיבה את המייל השבועי — לא מקבלים. כל כתובת מקבלת את המייל הזה פעם אחת.
+export const INTRO_SUBJECT = "הכירו את רשימת קניות: הקניות של הבית, פשוט וחסכוני";
+export const INTRO_CONSENT: Record<string, string> = { asked: "ביקש/ה לקבל מידע", agreed: "הסכים/ה לקבל מייל" };
+export type IntroOpts = { name?: string; note?: string; from_name?: string };
+const INTRO_FEATS: [string, string, string][] = [
+  ["🛒", "רשימה אחת לכל הבית", "כל בני המשפחה מוסיפים ומסמנים מהטלפון או מהמחשב, והרשימה מתעדכנת אצל כולם מיד."],
+  ["🔎", "השוואת מחירים אמיתית", "מחירים מעודכנים מרשתות השיווק לפי חוק שקיפות המחירים, כולל המבצעים בסניפים שבחרתם."],
+  ["🧺", "איפה כל הרשימה הכי זולה", "בלחיצה אחת רואים באיזו חנות הסל שלכם יוצא הכי זול, וכל שבוע גם הסל הזול בעיר."],
+  ["💬", "ימי, העוזר האישי", "כותבים או אומרים \"חלב, ביצים ולחם\" וימי מוסיף לרשימה, מציע ועונה על שאלות."],
+  ["🧾", "קבלות ותקציב הבית", "מצלמים קבלה או מעלים קישור, ורואים כמה הוצאתם החודש ועל מה."],
+  ["📱", "אפליקציה לאנדרואיד", "וידג'ט במסך הבית והתראות על מבצעים, וגם גרסה בלי אינטרנט בכלל לטלפון כשר."],
+];
+const INTRO_STEPS = ["נכנסים ל-yamshopping.com (בלי התקנה)", "בוחרים את הסניפים הקרובים אליכם", "כותבים רשימה ורואים איפה הכי משתלם"];
+export function introRender(token: string, o: IntroOpts = {}, when = new Date()) {
+  const t = encodeURIComponent(token);
+  const go = (g: string) => `${FN_URL}?c=${t}&g=${g}`;
+  const main = `${FN_URL}?c=${t}&n=0`;
+  const unsub = `${SITE}/mail.html?t=${t}&a=unsub`;
+  const sender = (o.from_name || "").trim() || "צוות רשימת קניות";
+  const name = (o.name || "").trim().slice(0, 40), note = (o.note || "").trim().slice(0, 600);
+  const NAVY = "#1e3a5f", INK = "#1d2939", MUTED = "#667085", LINE = "#e4e7ec", GREEN = "#1b7d65";
+  const txt = `font-family:${FONT};font-size:15px;line-height:1.75;color:${INK}`;
+  const cell = (f: [string, string, string]) => `<td width="50%" valign="top" class="col" style="width:50%;padding:0 6px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="background:#ffffff;border:1px solid ${LINE};border-radius:12px"><tr><td style="padding:16px 16px 14px;text-align:right">
+<div style="font-size:26px;line-height:32px;padding:0 0 6px">${f[0]}</div>
+<div style="font-family:${FONT};font-size:15.5px;line-height:1.4;font-weight:700;color:#101828;padding:0 0 4px">${f[1]}</div>
+<div style="font-family:${FONT};font-size:13.5px;line-height:1.6;color:#475467">${esc(f[2])}</div>
+</td></tr></table></td>`;
+  const grid: string[] = [];
+  for (let k = 0; k < INTRO_FEATS.length; k += 2) grid.push(`<tr>${cell(INTRO_FEATS[k])}${cell(INTRO_FEATS[k + 1])}</tr>`);
+  const steps = INTRO_STEPS.map((s, i) => `<tr><td width="38" valign="top" style="width:38px;padding:0 0 10px 10px"><div style="width:28px;height:28px;line-height:28px;border-radius:14px;background:${GREEN};color:#ffffff;font-family:${FONT};font-size:14px;font-weight:700;text-align:center">${i + 1}</div></td><td valign="middle" style="padding:0 0 10px;font-family:${FONT};font-size:15px;line-height:1.5;color:${INK};text-align:right">${esc(s)}</td></tr>`).join("");
+  const why = "קיבלת את המייל הזה מפני שביקשת או הסכמת לקבל מאיתנו מידע על רשימת קניות. זה מייל חד־פעמי: לא צירפנו אותך לשום רשימת תפוצה.";
+  const html = `<!doctype html>
+<html lang="he" dir="rtl" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>${esc(INTRO_SUBJECT)}</title>
+<style>
+body{margin:0!important;padding:0!important;width:100%!important;background:#eef2f6}
+a{color:${NAVY}}
+@media only screen and (max-width:620px){.wrap{width:100%!important}.px{padding-left:16px!important;padding-right:16px!important}.h1{font-size:23px!important}.col{display:block!important;width:100%!important;padding:0 0 12px!important}.btn a{display:block!important}}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#eef2f6;direction:rtl">
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">רשימה משותפת לכל הבית, מחירים מכל הרשתות, והסל הכי זול לרשימה שלכם. חינם.${"&#847;&zwnj;&nbsp;".repeat(60)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef2f6" dir="rtl"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="width:600px;max-width:600px">
+<tr><td class="px" style="background:${NAVY};border-radius:14px 14px 0 0;padding:20px 28px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
+<td style="text-align:right;vertical-align:middle"><a href="${main}" style="text-decoration:none"><img src="${LOGO}" width="40" height="40" alt="רשימת קניות" style="display:inline-block;vertical-align:middle;border:2px solid #ffffff;border-radius:50%;background:#ffffff"><span style="font-family:${FONT};font-size:19px;font-weight:700;color:#ffffff;vertical-align:middle;padding-right:10px">רשימת קניות</span></a></td>
+<td style="text-align:left;vertical-align:middle;font-family:${FONT};font-size:12px;font-weight:700;color:#c7d4e4;white-space:nowrap">נעים להכיר</td>
+</tr></table></td></tr>
+<tr><td class="px" style="background:#ffffff;padding:30px 28px 24px;text-align:right">
+<div style="font-family:${FONT};font-size:12.5px;color:${MUTED};padding:0 0 10px">${esc(dateLine(when))}</div>
+<div class="h1" style="font-family:${FONT};font-size:27px;line-height:1.3;font-weight:800;color:#101828;padding:0 0 14px">הקניות של הבית,<br><span style="color:${GREEN}">פשוט וחסכוני יותר.</span></div>
+<div style="${txt};padding:0 0 4px">${name ? `שלום ${esc(name)},` : "שלום רב,"}</div>
+<div style="${txt}"><strong>רשימת קניות</strong> היא אתר ואפליקציה לניהול הקניות של הבית: רשימה אחת שכל המשפחה רואה, ומחירים אמיתיים מכל רשתות השיווק, כדי לדעת לפני היציאה מהבית איפה הכי משתלם לקנות. השימוש חינם.</div>
+${note ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl" style="margin:18px 0 0"><tr><td style="background:#f6f8fb;border-right:4px solid ${NAVY};border-radius:8px;padding:14px 16px;text-align:right">
+<div style="font-family:${FONT};font-size:12px;font-weight:700;color:${MUTED};padding:0 0 4px">הודעה אישית מ${esc(sender)}</div>
+<div style="font-family:${FONT};font-size:14.5px;line-height:1.7;color:${INK}">${esc(note).replace(/\r?\n/g, "<br>")}</div></td></tr></table>` : ""}
+</td></tr>
+<tr><td class="px" style="background:#f6f8fb;border-top:1px solid ${LINE};padding:22px 22px 8px">
+<div style="font-family:${FONT};font-size:12px;font-weight:700;letter-spacing:.3px;color:${MUTED};padding:0 6px 12px;text-align:right">מה מקבלים</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${grid.join("")}</table>
+</td></tr>
+<tr><td class="px" style="background:#ffffff;border-top:1px solid ${LINE};padding:24px 28px 8px;text-align:right">
+<div style="font-family:${FONT};font-size:17px;line-height:1.45;font-weight:700;color:#101828;padding:0 0 14px">מתחילים בשלושה צעדים</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl">${steps}</table>
+</td></tr>
+<tr><td class="px" style="background:#ffffff;padding:6px 28px 26px;text-align:right">
+<table role="presentation" class="btn" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr><td align="center" style="background:${NAVY};border-radius:10px;mso-padding-alt:14px 32px"><a href="${main}" style="display:inline-block;padding:14px 32px;font-family:${FONT};font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;text-align:center">לפתיחת רשימה ראשונה</a></td></tr></table>
+<div style="font-family:${FONT};font-size:14px;line-height:1.7;color:#344054;padding:16px 0 0">יש לכם שאלה? פשוט משיבים למייל הזה, ונשמח לעזור.</div>
+<div style="${txt};padding:18px 0 0">בברכה,<br><strong style="color:#101828">${esc(sender)}</strong><br><span style="font-size:13px;color:${MUTED}">רשימת קניות · www.yamshopping.com</span></div>
+</td></tr>
+<tr><td style="background:#ffffff;border-radius:0 0 14px 14px;font-size:0;line-height:0;height:6px">&nbsp;</td></tr>
+<tr><td class="px" style="padding:6px 28px 4px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="rtl"><tr>
+${["prices", "sal", "apk"].map((g) => `<td width="33%" align="center" valign="top" style="width:33%;padding:8px 4px 0"><a href="${go(g)}" style="display:block;background:#ffffff;border:1px solid ${LINE};border-radius:10px;padding:12px 4px;font-family:${FONT};font-size:13px;font-weight:700;color:${NAVY};text-decoration:none"><span style="font-size:20px;line-height:28px">${QUICK[g].icon}</span><br>${QUICK[g].label}</a></td>`).join("")}
+</tr></table></td></tr>
+<tr><td class="px" style="padding:16px 28px 8px;text-align:center;font-family:${FONT};font-size:12px;line-height:1.8;color:#7a8594">
+${why}<br>
+<a href="${unsub}" style="color:#475467;font-weight:700;text-decoration:underline">לא לקבל מאיתנו מיילים בכלל</a> &nbsp;·&nbsp; <a href="${SITE}/privacy.html" style="color:#7a8594;text-decoration:underline">מדיניות פרטיות</a><br>
+השולח: רשימת קניות${POSTAL ? ` · ${esc(POSTAL)}` : ""} · info@yamshopping.com · www.yamshopping.com<br>
+© ${when.getFullYear()} YAMSHOPPING · כל הזכויות שמורות
+</td></tr>
+</table></td></tr></table>
+<img src="${FN_URL}?o=${t}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;opacity:0">
+</body></html>`;
+  const text = [dateLine(when), "", name ? `שלום ${name},` : "שלום רב,",
+    "רשימת קניות היא אתר ואפליקציה לניהול הקניות של הבית: רשימה אחת שכל המשפחה רואה, ומחירים אמיתיים מכל רשתות השיווק, כדי לדעת לפני היציאה מהבית איפה הכי משתלם לקנות. השימוש חינם.",
+    note ? `הודעה אישית מ${sender}:\n${note}` : undefined,
+    "מה מקבלים:\n" + INTRO_FEATS.map((f) => `${f[0]} ${f[1]}: ${f[2]}`).join("\n"),
+    "מתחילים בשלושה צעדים:\n" + INTRO_STEPS.map((s, i) => `${i + 1}. ${s}`).join("\n"),
+    `לפתיחת רשימה ראשונה: ${SITE}/?src=mail`, "יש לכם שאלה? פשוט משיבים למייל הזה.", `בברכה,\n${sender}\nרשימת קניות · www.yamshopping.com`,
+    why, `השולח: רשימת קניות${POSTAL ? ` · ${POSTAL}` : ""} · info@yamshopping.com`, `לא לקבל מאיתנו מיילים בכלל: ${unsub}`,
+  ].filter((x) => x !== undefined).join("\n\n");
+  return { html, text };
+}
+// השולח: רק כתובת בדומיין שלנו (רק הוא מאומת ב-Resend — כתובת מדומיין אחר, כמו ג'ימייל, תיחסם או תגיע לספאם)
+export function introSender(cfg: Cfg, r: { from_email?: unknown; from_name?: unknown; reply_to?: unknown }) {
+  const from = String(r.from_email || "").trim().toLowerCase();
+  const from_email = /^[a-z0-9._-]{1,40}@yamshopping\.com$/.test(from) ? from : cfg.reply_to;
+  const from_name = String(r.from_name || "").replace(/[<>"\r\n]/g, "").trim().slice(0, 60) || cfg.from_name;
+  const rt = String(r.reply_to || "").trim().toLowerCase();
+  const reply_to = /^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(rt) ? rt : from_email;
+  return { from_email, from_name, reply_to };
+}
+async function introCampaign(admin: Admin) {
+  const { data } = await admin.from("email_campaigns").select("id").eq("note", "intro").order("created_at").limit(1);
+  if (data?.length) return data[0].id as string;
+  const now = new Date().toISOString();
+  const { data: c, error } = await admin.from("email_campaigns").insert({ subject: INTRO_SUBJECT, intro: "מייל היכרות — נשלח לכתובת אחת בכל פעם מהבק אופיס", status: "done", note: "intro", created_by: null, started_at: now, finished_at: now }).select("id").single();
+  if (error) throw new Error(error.message);
+  return c.id as string;
+}
+async function sendIntro(admin: Admin, cfg: Cfg, key: string, me: { id: string; email?: string }, r: Record<string, unknown>): Promise<[unknown, number]> {
+  if (!key) return [{ error: "no_key" }, 400];
+  const test = r.test === true;
+  const to = String(test ? me.email || "" : r.to || "").trim().toLowerCase();
+  if (!/^[^\s@<>"]{1,64}@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(to) || to.length > 254) return [{ error: "bad_email" }, 400];
+  const consent = String(r.consent || "");
+  if (!test && !INTRO_CONSENT[consent]) return [{ error: "consent" }, 400];
+  const s = introSender(cfg, r);
+  const camp = await introCampaign(admin);
+  // מכסה: עד 20 בשעה, ולא על חשבון מיילי ההרשמה והאימות (100 ביום ב-Resend החינמי)
+  const { count: hour } = await admin.from("email_sends").select("id", { count: "exact", head: true }).eq("campaign_id", camp).gt("sent_at", new Date(Date.now() - 3600e3).toISOString());
+  if ((hour || 0) >= 20) return [{ error: "rate" }, 429];
+  const counts = ((await admin.rpc("email_counts")).data || {}) as { today?: number };
+  if ((counts.today || 0) >= 90) return [{ error: "cap" }, 429];
+  let uid: string | null = null;
+  if (!test) {
+    const { data: blk, error: be } = await admin.from("email_block").select("at").eq("email", to).maybeSingle();
+    if (be) return [{ error: "sql" }, 500];
+    if (blk) return [{ error: "blocked", at: blk.at }, 409];
+    const { data: who } = await admin.rpc("email_intro_who", { p_email: to });
+    if (who?.off) return [{ error: "blocked" }, 409];
+    uid = who?.uid || null;
+    const { data: was } = await admin.from("email_sends").select("sent_at").eq("campaign_id", camp).eq("email", to).eq("test", false).neq("status", "failed").limit(1);
+    if (was?.length) return [{ error: "already", at: was[0].sent_at }, 409];
+  }
+  const { data: row, error } = await admin.from("email_sends").insert({ campaign_id: camp, user_id: test ? me.id : uid, email: to, test, status: "queued", sent_by: me.id, consent: test ? "" : consent }).select("id,token").single();
+  if (error) return [{ error: /column|relation/.test(error.message) ? "sql" : error.message }, 500];
+  const { data: pr } = test ? await admin.from("profiles").select("name").eq("id", me.id).maybeSingle() : { data: null };
+  const { html, text } = introRender(row.token, { name: test ? String(pr?.name || "") : String(r.name || ""), note: String(r.note || ""), from_name: s.from_name });
+  try {
+    const [res] = await resendBatch(key, [{
+      from: `${s.from_name} <${s.from_email}>`, to: [to], reply_to: s.reply_to, subject: (test ? "[ניסיון] " : "") + adSubject(INTRO_SUBJECT), html, text,
+      headers: { "List-Unsubscribe": `<${FN_URL}?lu=${encodeURIComponent(row.token)}>, <mailto:${cfg.reply_to}?subject=unsubscribe>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    }], "intro-" + row.token);
+    await admin.from("email_sends").update({ status: "sent", provider_id: res?.id || "", sent_at: new Date().toISOString() }).eq("id", row.id);
+    return [{ ok: true, to, from: s.from_email }, 200];
+  } catch (e) {
+    await admin.from("email_sends").update({ status: "failed", error: String((e as Error).message).slice(0, 300) }).eq("id", row.id);
+    return [{ error: String((e as Error).message) }, 502];
+  }
+}
+
 // ---------- אימות ----------
 function sameSecret(a: string, b: string) {
   if (!a || !b || a.length !== b.length) return false;
@@ -666,10 +829,13 @@ async function bySend(admin: Admin, token: string) {
   const { data } = await admin.from("email_sends").select("id,campaign_id,user_id,email,test,opened_at,clicked_at,liked_at,unsub_at,opens,clicks").eq("token", token).maybeSingle();
   return data;
 }
-async function unsubscribe(admin: Admin, s: { id: number; user_id: string | null; test: boolean; unsub_at: string | null }, how: string, reason = "") {
-  if (s.test || !s.user_id) return;
+async function unsubscribe(admin: Admin, s: { id: number; user_id: string | null; email?: string; test: boolean; unsub_at: string | null }, how: string, reason = "") {
+  if (s.test) return;
   const now = new Date().toISOString();
   if (!s.unsub_at) await admin.from("email_sends").update({ unsub_at: now }).eq("id", s.id);
+  // הכתובת עצמה נחסמת גם למייל ההיכרות (וגם כשאין לה חשבון באתר)
+  if (s.email) await admin.from("email_block").upsert({ email: String(s.email).toLowerCase(), at: now, how }, { onConflict: "email" });
+  if (!s.user_id) return;
   await admin.from("email_subs").upsert({ user_id: s.user_id, weekly: false, unsub_at: now, unsub_how: how, unsub_reason: reason.slice(0, 300), updated_at: now }, { onConflict: "user_id" });
 }
 
@@ -715,7 +881,7 @@ Deno.serve(async (req) => {
       const ev = JSON.parse(body || "{}");
       const pid = String(ev?.data?.email_id || "");
       if (!pid) return json({ ok: true });
-      const { data: s } = await admin.from("email_sends").select("id,user_id,test,opened_at,clicked_at,delivered_at").eq("provider_id", pid).maybeSingle();
+      const { data: s } = await admin.from("email_sends").select("id,user_id,email,test,opened_at,clicked_at,delivered_at").eq("provider_id", pid).maybeSingle();
       if (!s) return json({ ok: true });
       const now = new Date().toISOString();
       const type = String(ev.type || "");
@@ -727,6 +893,7 @@ Deno.serve(async (req) => {
         if (s.user_id && !s.test) await admin.from("email_subs").upsert({ user_id: s.user_id, status: "bounced", updated_at: now }, { onConflict: "user_id" });
       } else if (type === "email.complained") {
         await admin.from("email_sends").update({ complained_at: now, status: "complained" }).eq("id", s.id);
+        if (!s.test && s.email) await admin.from("email_block").upsert({ email: String(s.email).toLowerCase(), at: now, how: "spam" }, { onConflict: "email" });
         if (s.user_id && !s.test) await admin.from("email_subs").upsert({ user_id: s.user_id, status: "complained", weekly: false, unsub_at: now, unsub_how: "spam", updated_at: now }, { onConflict: "user_id" });
       }
       return json({ ok: true });
@@ -744,10 +911,15 @@ Deno.serve(async (req) => {
       if (!s) return json({ error: "not_found" }, 404);
       const masked = String(s.email).replace(/^(.)(.*)(.@.*)$/, (_m, a, mid, z) => a + "*".repeat(Math.min(6, mid.length)) + z);
       const { data: sub } = s.user_id ? await admin.from("email_subs").select("weekly,status").eq("user_id", s.user_id).maybeSingle() : { data: null };
-      const on = !sub || (sub.weekly && sub.status === "ok");
-      if (b.act === "info") return json({ ok: true, email: masked, weekly: on, test: s.test });
-      if (b.act === "unsub") { await unsubscribe(admin, s, "link", String(b.reason || "")); return json({ ok: true, email: masked, weekly: false, test: s.test }); }
+      const { data: camp } = await admin.from("email_campaigns").select("note").eq("id", s.campaign_id).maybeSingle();
+      const intro = camp?.note === "intro";
+      const { data: blk } = s.user_id ? { data: null } : await admin.from("email_block").select("email").eq("email", String(s.email).toLowerCase()).maybeSingle();
+      const on = s.user_id ? !sub || (sub.weekly && sub.status === "ok") : !blk;
+      if (b.act === "info") return json({ ok: true, email: masked, weekly: on, test: s.test, intro });
+      if (b.act === "unsub") { await unsubscribe(admin, s, "link", String(b.reason || "")); return json({ ok: true, email: masked, weekly: false, test: s.test, intro }); }
       if (b.act === "resub") {
+        if (!s.test) await admin.from("email_block").delete().eq("email", String(s.email).toLowerCase());
+        if (!s.test && !s.user_id) { await admin.from("email_sends").update({ unsub_at: null }).eq("id", s.id); return json({ ok: true, email: masked, weekly: true, test: s.test, intro }); }
         if (!s.test && s.user_id) {
           const now = new Date().toISOString();
           await admin.from("email_subs").upsert({ user_id: s.user_id, weekly: true, status: "ok", unsub_at: null, unsub_how: "", unsub_reason: "", updated_at: now, consent_at: now, consent_how: "mail" }, { onConflict: "user_id" });
@@ -814,6 +986,12 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (me && b.intro) { const [body, st] = await sendIntro(admin, cfg, KEY, me, b.intro as Record<string, unknown>); return json(body, st); }
+    if (me && b.intro_preview) {
+      const o = b.intro_preview as Record<string, unknown>;
+      const r = introRender("preview", { name: String(o.name || ""), note: String(o.note || ""), from_name: introSender(cfg, o).from_name });
+      return json({ ok: true, subject: adSubject(INTRO_SUBJECT), html: r.html.replaceAll(`${FN_URL}?o=preview`, "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7") });
+    }
     if (me && b.reply) { const [body, st] = await sendReply(admin, cfg, KEY, me, b.reply); return json(body, st); }
 
     // --- הריצה: טיוטה אוטומטית, הפעלה בזמן, שליחה במנות ---

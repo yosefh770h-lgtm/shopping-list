@@ -2644,7 +2644,7 @@ await test('⚙️ הגדרות עוברות עם החשבון בין מכשיר
   let srv = null;
   const mock = (srvIn, rooms) => {
     window.__srv = srvIn; window.__rooms = rooms || [];
-    const base = __stub({ 'rpc:room_access': rooms && rooms.length ? { role: 'secondary', perms: {}, owner_name: 'יוסף' } : null, 'rpc:room_get': {} });
+    const base = __stub({ 'rpc:room_access': rooms && rooms.length ? { role: 'secondary', perms: {}, owner_name: 'דוד' } : null, 'rpc:room_get': {} });
     const from = base.from;
     base.from = (n) => {
       if (n !== 'profiles') return from(n);
@@ -2694,7 +2694,7 @@ await test('⚙️ הגדרות עוברות עם החשבון בין מכשיר
     const f = await page.evaluate(() => ({ follow: state.follow, badge: (document.querySelector('#secBadge15') || {}).hidden }));
     assert(f.follow === 'ALIAS1234' && f.badge === false, 'לא התחבר לחשבון המשותף מהשרת: ' + JSON.stringify(f));
     // קישור הזמנה שנפתח כשהדף כבר פתוח (באפליקציה 2.0 רק ה-# משתנה)
-    await page.evaluate(() => { window.__inv = null; const r = sb.rpc; sb.rpc = (n, a) => { if (n === 'room_invite_info') window.__inv = a.p_token; return n === 'room_invite_info' ? Promise.resolve({ data: { valid: true, owner: 'יוסף' }, error: null }) : r(n, a); }; closeSheet(); location.hash = '#join-' + 'a'.repeat(32); });
+    await page.evaluate(() => { window.__inv = null; const r = sb.rpc; sb.rpc = (n, a) => { if (n === 'room_invite_info') window.__inv = a.p_token; return n === 'room_invite_info' ? Promise.resolve({ data: { valid: true, owner: 'דוד' }, error: null }) : r(n, a); }; closeSheet(); location.hash = '#join-' + 'a'.repeat(32); });
     await page.waitForTimeout(500);
     const j = await page.evaluate(() => ({ tok: window.__inv, hash: location.hash, sheet: !!document.querySelector('#jnGo') }));
     assert(j.tok === 'a'.repeat(32) && !j.hash && j.sheet, 'קישור ההזמנה לא נקלט בלי טעינה מחדש: ' + JSON.stringify(j));
@@ -2730,8 +2730,8 @@ await test('👁️ חשבון משותף: בעל החשבון בוחר מה ה�
   // שותף מוגבל: תזכורות וסידורים לא שותפו — לא רואים אותם, והשמירה עוברת דרך השרת
   {
     const { ctx, page, errors } = await newPage();
-    await page.evaluate(mock, { guest: { code: 'SABC', host_name: 'יוסף', since: new Date().toISOString(), share: { lists: ['L1'], view: { errands: false } } }, partners: [], pending: null });
-    await page.evaluate(() => { roomAcc15 = { role: 'partner', share: { lists: ['L1'], view: { errands: false } }, perms: { view: { errands: false, lists: true } }, owner_name: 'יוסף' }; state.follow = 'SABC'; state.merge = { code: 'SABC', host: 'יוסף' }; applyPermsUi15(); });
+    await page.evaluate(mock, { guest: { code: 'SABC', host_name: 'דוד', since: new Date().toISOString(), share: { lists: ['L1'], view: { errands: false } } }, partners: [], pending: null });
+    await page.evaluate(() => { roomAcc15 = { role: 'partner', share: { lists: ['L1'], view: { errands: false } }, perms: { view: { errands: false, lists: true } }, owner_name: 'דוד' }; state.follow = 'SABC'; state.merge = { code: 'SABC', host: 'דוד' }; applyPermsUi15(); });
     assert(await page.evaluate(() => document.body.classList.contains('noerr21') && !canSee15('errands') && canSee15('history')), 'החלקים שלא שותפו לא הוסתרו');
     await page.evaluate(() => { closeSheet(); openErrands(); }); await page.waitForTimeout(200);
     assert(!(await page.evaluate(() => document.querySelector('#v8Sheet').classList.contains('open'))), 'תזכורות נפתחו למרות שלא שותפו');
@@ -3747,6 +3747,29 @@ await test('💡 הצעות "כנראה נגמר": שקיות/פיקדון לא 
   await page.keyboard.press('Enter'); await page.waitForTimeout(300);
   const f = await page.evaluate(() => !!(state.sg98.m['חלב'] && state.sg98.m['חלב'].f));
   assert(f, 'לא נמחק אחרי אישור');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('✉️ מייל היכרות: כתובת אחת, בחירת שולח, חובה לסמן הסכמה', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1280, height: 900 } });
+  await page.evaluate(() => { sb = __stub({ email_sends: [{ email: 'a@b.co', sent_at: '2026-12-08T09:00:00Z', status: 'sent', opened_at: '2026-12-08T10:00:00Z', consent: 'asked', test: false }], email_campaigns: [{ id: 'c1', note: 'intro' }] });
+    window.__calls = []; sb.functions.invoke = (n, o) => { __calls.push(o.body); return Promise.resolve({ data: o.body.intro ? { ok: true, to: o.body.intro.to, from: o.body.intro.from_email } : { ok: true }, error: null }); };
+    authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openBO('mail'); });
+  await page.waitForTimeout(900);
+  assert(!(await page.$eval('#boMain', (e) => e.textContent)).includes('intro'), 'מייל ההיכרות מופיע ברשימת המיילים השבועיים');
+  await page.click('#boMain [data-intro]'); await page.waitForTimeout(500);
+  const txt = await page.$eval('#boMain', (e) => e.textContent);
+  assert(txt.includes('סעיף 30א') && txt.includes('a@b.co') && txt.includes('👀 נפתח'), 'המסך של מייל ההיכרות חסר: ' + txt.slice(0, 200));
+  await page.fill('#inTo', 'friend@example.com');
+  await page.click('#inSend'); await page.waitForTimeout(300);
+  assert(!(await page.evaluate(() => __calls.some((b) => b.intro))), 'נשלח בלי לסמן הסכמה');
+  await page.selectOption('#inConsent', 'asked');
+  await page.selectOption('#inFrom', 'other'); await page.fill('#inLocal', 'office'); await page.fill('#inFromName', 'צוות רשימת קניות');
+  await page.click('#inSend'); await page.waitForTimeout(300);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(600);
+  const sent = await page.evaluate(() => __calls.find((b) => b.intro));
+  assert(sent && sent.intro.to === 'friend@example.com' && sent.intro.from_email === 'office@yamshopping.com' && sent.intro.consent === 'asked' && !sent.intro.test, 'השליחה: ' + JSON.stringify(sent));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
