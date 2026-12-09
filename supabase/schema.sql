@@ -8345,9 +8345,10 @@ alter table public.usb_installs enable row level security;
 revoke all on public.usb_installs from public, anon, authenticated;
 
 create or replace function public.usb_log(p_guest uuid, p_step text, p_result text, p_device text default '', p_android text default '', p_managed text default '',
-  p_had text default '', p_new text default '', p_err text default '', p_browser text default '') returns boolean
+  p_had text default '', p_new text default '', p_err text default '', p_browser text default '', p_at timestamptz default null) returns boolean
 language plpgsql volatile security definer set search_path = public as $$
-declare me uuid := auth.uid(); v_ip text := public.req_ip();
+-- p_at: ניסיון שקרה כשהמחשב היה בלי אינטרנט נשלח אחר כך עם השעה האמיתית (עד 30 יום אחורה, לא בעתיד)
+declare me uuid := auth.uid(); v_ip text := public.req_ip(); v_at timestamptz := least(now(), greatest(coalesce(p_at, now()), now() - interval '30 days'));
 begin
   if p_step not in ('visit', 'connect', 'install')
      or p_result not in ('ok', 'fail', 'stopped', 'cancel', 'busy', 'denied', 'conn_fail', 'old_android', 'no_webusb', 'in_app') then return false; end if;
@@ -8357,8 +8358,8 @@ begin
      or (select count(*) from public.usb_installs a where a.at > now() - interval '1 hour'
            and (case when me is not null then a.user_id = me else a.user_id is null and a.guest = p_guest end)) >= 30
      or (select count(*) from public.usb_installs where at > now() - interval '1 hour') >= 500 then return false; end if;
-  insert into public.usb_installs(user_id, guest, ip, step, result, device, android, managed, had_ver, new_ver, err, browser)
-  values (me, case when me is null then p_guest end, v_ip, p_step, p_result,
+  insert into public.usb_installs(at, user_id, guest, ip, step, result, device, android, managed, had_ver, new_ver, err, browser)
+  values (v_at, me, case when me is null then p_guest end, v_ip, p_step, p_result,
           left(regexp_replace(coalesce(p_device, ''), '[^[:alnum:][:space:]._()+-]', '', 'g'), 60),
           left(regexp_replace(coalesce(p_android, ''), '[^0-9.]', '', 'g'), 12),
           left(regexp_replace(coalesce(p_managed, ''), '[^A-Za-z0-9._]', '', 'g'), 80),
@@ -8367,7 +8368,7 @@ begin
           left(regexp_replace(coalesce(p_err, ''), '[[:cntrl:]<>]', ' ', 'g'), 200),
           left(regexp_replace(coalesce(p_browser, ''), '[^[:alnum:][:space:]·./()_-]', '', 'g'), 40));
   -- 🔔 התראה חיה למנהלים: מישהו התחבר לטלפון, והתוצאה של ההתקנה. אותו tag לאותו אדם, כך שהתוצאה מחליפה את "התחבר"
-  if (p_step = 'connect' and p_result = 'ok') or p_step = 'install' then
+  if ((p_step = 'connect' and p_result = 'ok') or p_step = 'install') and v_at > now() - interval '10 minutes' then
     declare who text := case when me is not null then coalesce(nullif((select p.name from public.profiles p where p.id = me), ''), 'משתמש/ת רשום/ה') else 'אורח/ת' end;
             ph text := coalesce(nullif(left(regexp_replace(coalesce(p_device, ''), '[^[:alnum:][:space:]._()+-]', '', 'g'), 60), ''), 'טלפון')
                        || case when coalesce(p_android, '') <> '' then ' · Android ' || left(regexp_replace(p_android, '[^0-9.]', '', 'g'), 12) else '' end
@@ -8388,8 +8389,8 @@ begin
   if random() < 0.01 then delete from public.usb_installs where at < now() - interval '1 year'; end if;
   return true;
 end $$;
-revoke all on function public.usb_log(uuid, text, text, text, text, text, text, text, text, text) from public;
-grant execute on function public.usb_log(uuid, text, text, text, text, text, text, text, text, text) to anon, authenticated;
+revoke all on function public.usb_log(uuid, text, text, text, text, text, text, text, text, text, timestamptz) from public;
+grant execute on function public.usb_log(uuid, text, text, text, text, text, text, text, text, text, timestamptz) to anon, authenticated;
 
 -- לבק אופיס: כל הניסיונות. IP רק למנהלים, מייל רק למי שמותר לו
 create or replace function public.staff_usb_installs(p_days int default 30)

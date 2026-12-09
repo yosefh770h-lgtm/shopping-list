@@ -30,13 +30,64 @@ function browser() {
   const os = /Windows/.test(u) ? 'Windows' : /Android/.test(u) ? 'Android' : /CrOS/.test(u) ? 'ChromeOS' : /Mac OS/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : '';
   return b + (os ? ' · ' + os : '');
 }
+/* בלי אינטרנט הרישום נשמר במחשב (עם השעה האמיתית) ונשלח בפעם הבאה שהדף נפתח עם אינטרנט */
+const QK = 'yam_usb_q';
+const queue = () => { try { return JSON.parse(localStorage.getItem(QK) || '[]'); } catch (e) { return []; } };
+const setQueue = (q) => { try { if (q.length) localStorage.setItem(QK, JSON.stringify(q.slice(-50))); else localStorage.removeItem(QK); } catch (e) {} };
+function send(body) {
+  const s = session();
+  if (s) body.p_guest = null; else body.p_guest = body.p_guest || guestId();
+  return fetch(SB_URL + '/rest/v1/rpc/usb_log', { method: 'POST', keepalive: true,
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + (s ? s.access_token : SB_KEY), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body) }).then((r) => r.ok, () => false);
+}
 function log(step, result, err) {
   try {
-    const s = session();
-    fetch(SB_URL + '/rest/v1/rpc/usb_log', { method: 'POST', keepalive: true,
-      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + (s ? s.access_token : SB_KEY), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_guest: s ? null : guestId(), p_step: step, p_result: result, p_device: info.device, p_android: info.android, p_managed: owner,
-        p_had: info.had, p_new: info.now, p_err: String(err || '').slice(0, 200), p_browser: browser() }) }).catch(() => {});
+    const body = { p_step: step, p_result: result, p_device: info.device, p_android: info.android, p_managed: owner,
+      p_had: info.had, p_new: info.now, p_err: String(err || '').slice(0, 200), p_browser: browser(), p_at: new Date().toISOString() };
+    send(body).then((ok) => { if (!ok) setQueue(queue().concat(body)); });
+  } catch (e) {}
+}
+async function flushQueue() {
+  const q = queue(); if (!q.length || !navigator.onLine) return;
+  setQueue([]);
+  const left = [];
+  for (const b of q) if (!(await send(b))) left.push(b);
+  if (left.length) setQueue(queue().concat(left));
+}
+
+/* 💾 שמירה במחשב לשימוש בלי אינטרנט: בכל פתיחה עם אינטרנט נשמרים הדף, הקוד, רכיב החיבור והאפליקציה (רק כשיש גרסה חדשה).
+   ה-Service Worker של האתר (sw.js) מגיש אותם כשאין אינטרנט */
+const OFF = 'yam-usb-offline';
+async function keepOffline() {
+  const note = $('#offNote');
+  if (!('caches' in window)) return;
+  const c = await caches.open(OFF);
+  const savedVer = async () => { const r = await c.match('/__usb-ver'); return r ? r.text() : ''; };
+  if (!navigator.onLine) {
+    const v = await savedVer();
+    note.textContent = v ? '📴 אין אינטרנט: עובדים מהעותק ששמור במחשב (האפליקציה בגרסה ' + v + ').' : '📴 אין אינטרנט, ובמחשב הזה עוד לא נשמר עותק. צריך לפתוח את הדף פעם אחת עם אינטרנט.';
+    note.hidden = false;
+    return;
+  }
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    const get = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r; });
+    const me = document.querySelector('script[src*="/js/pages/usb-update.js"]').getAttribute('src');
+    const files = ['/usb-update.html', me, '/vendor/tango-adb-2.6.4/tango-adb.min.js', '/vendor/fonts/fonts-1.css', '/vendor/fonts/fonts-2.css', '/favicon.ico', '/icons/app-192.png'];
+    const page = await get('/usb-update.html');
+    if (location.pathname !== '/usb-update.html') await c.put(location.pathname, page.clone());
+    await c.put('/usb-update.html', page);
+    await Promise.all(files.slice(1).map((u) => get(u).then((r) => c.put(u, r)).catch(() => null)));
+    for (const k of await c.keys()) { const u = new URL(k.url); if (u.pathname === '/js/pages/usb-update.js' && u.pathname + u.search !== me) await c.delete(k); }
+    const vr = await get('/download/app-version.json'), ver = String((await vr.clone().json()).version || '');
+    if (ver && (ver !== await savedVer() || !(await c.match('/download/yamshopping.apk')))) {
+      await c.put('/download/yamshopping.apk', await get(APK));
+      await c.put('/__usb-ver', new Response(ver));
+    }
+    await c.put('/download/app-version.json', vr);
+    note.textContent = '💾 הדף והאפליקציה (גרסה ' + ver + ') שמורים במחשב הזה. בפעם הבאה אפשר לפתוח את הדף ולהתקין גם בלי אינטרנט.';
+    note.hidden = false;
   } catch (e) {}
 }
 
@@ -224,6 +275,9 @@ async function disconnect(quiet) {
     $('#agree').disabled = true;
     return;
   }
+  keepOffline();
+  flushQueue();
+  window.addEventListener('online', flushQueue);
   $('#agree').addEventListener('change', () => { $('#connect').disabled = !$('#agree').checked; });
   $('#connect').addEventListener('click', connect);
   $('#install').addEventListener('click', install);
