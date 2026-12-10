@@ -4,6 +4,7 @@
      Pairzon (אושר עד ועוד):  https://<רשת>.pairzon.com/<...>.html?id=<GUID>&p=<מספר>  ← /v1.0/documents/<id>?p=<p>
        ב-SMS מגיע קישור מקוצר: https://<רשת>.pairzon.com/<מספר>/<קוד>  ← הפניה אחת (302) לקישור המלא שלמעלה
      Weezmo (ג'מבו ועוד):     https://receipts.weezmo.com/cms.html?q=<GUID>             ← /api/receipts/<q>
+     רמי לוי (DIGI):          https://digi.rami-levy.co.il/<מזהה>                      ← https://digi-api.rami-levy.co.il/api/client/documents/<מזהה>
    מוחזרים רק שם הרשת, הסניף, התאריך, הסה"כ והמוצרים — לא פרטי תשלום ולא פרטים אישיים.
 2. כל קישור אחר — מביאים את הדף פעם אחת ומחזירים טקסט / PDF / תמונה, והאתר שולח אותם לקריאה כמו קבלה מצולמת.
    הגנות (כדי שאי אפשר יהיה להשתמש בשרת כמעבר): רק https/http בפורטים הרגילים, רק כתובות ציבוריות (לא השרת עצמו, לא רשת פנימית,
@@ -25,6 +26,7 @@ import urllib3.util.connection as _uconn
 GUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 PAIRZON = re.compile(r"^[a-z0-9-]{1,40}\.pairzon\.com$")
 PAIRZON_SHORT = re.compile(r"^/(\d{1,10})/([A-Za-z0-9_-]{6,40})/?$")
+RAMI_ID = re.compile(r"^/([A-Za-z0-9_-]{6,80})/?$")
 UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Mobile Safari/537.36"
 
 
@@ -42,6 +44,10 @@ def api_for(url):
         return "pairzon", f"https://{h}/v1.0/documents/{one('id')}?p={one('p')}"
     if h == "receipts.weezmo.com" and GUID.match(one("q")):
         return "weezmo", f"https://receipts.weezmo.com/api/receipts/{one('q')}?withTemplate=false"
+    m = RAMI_ID.match(u.path or "")
+    if h == "digi.rami-levy.co.il" and m:
+        # הדף עצמו ריק (נבנה רק בדפדפן) — הנתונים מגיעים מה-API של DIGI
+        return "ramilevy", f"https://digi-api.rami-levy.co.il/api/client/documents/{m.group(1)}"
     return None
 
 
@@ -87,12 +93,25 @@ def _day(x):
     return m.group(1) if m else ""
 
 
+def _il_day(x):
+    """זמן ISO (לפעמים ב-UTC) ← התאריך בישראל, כדי שקנייה אחרי חצות לא תיפול על אתמול"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        t = datetime.fromisoformat(str(x or "").strip().replace("Z", "+00:00"))
+    except ValueError:
+        return _day(x)
+    return (t.astimezone(ZoneInfo("Asia/Jerusalem")) if t.tzinfo else t).strftime("%Y-%m-%d")
+
+
 def to_receipt(kind, d):
     """הנתונים של האתר ← הקבלה במבנה של מסך האישור באתר (כמו מה שהבינה המלאכותית מחזירה מצילום)"""
     if kind == "weezmo" and isinstance(d, list):
         d = d[0] if d else None
     if kind == "weezmo" and isinstance(d, dict) and isinstance(d.get("receipt"), dict):
         d = d["receipt"]
+    if kind == "ramilevy" and isinstance(d, dict) and isinstance(d.get("data"), dict):
+        d = d["data"]
     if not isinstance(d, dict) or not isinstance(d.get("items"), list):
         return None
     items = []
@@ -104,8 +123,16 @@ def to_receipt(kind, d):
             continue
         # מוצר במשקל (Pairzon): weight בגרמים, price למחיר לק"ג, בלי quantity
         kg = round(_num(it.get("weight"))) / 1000 if kind == "pairzon" and _num(it.get("weight")) > 0 and not _num(it.get("quantity")) > 0 else 0
+        if kind == "ramilevy" and _num(it.get("weight")) > 0:
+            kg = round(_num(it.get("weight"))) / 1000  # רמי לוי: weight בגרמים, price למחיר לק"ג
         qty = kg or _num(it.get("quantity")) or 1
         tot, lst = round(_num(it.get("total")), 2), _num(it.get("price"))
+        extra = [x for x in (it.get("additionalInfo") or it.get("additional_info") or []) if isinstance(x, dict)]
+        if kind == "ramilevy":
+            # ב-total של רמי לוי ההנחה עוד לא ירדה — היא בשורות additional_info (value שלילי)
+            off = sum(_num(x.get("value")) for x in extra)
+            if off < 0:
+                tot = round(tot + off, 2)
         paid = round(tot / qty, 2) if qty else lst
         code = str(it.get("code") or it.get("itemCode") or "")
         row = {"name": name, "qty": qty, "price": paid or lst, "total": tot, "barcode": code if re.fullmatch(r"\d{4,20}", code) else ""}
@@ -113,13 +140,19 @@ def to_receipt(kind, d):
             row["unit"] = "ק״ג"
         if lst > 0 and paid > 0 and abs(lst - paid) >= 0.01:
             # שם המבצע (Pairzon: additionalInfo[].key, למשל "6 ב 20")
-            deal = " · ".join(_s(x.get("key"), 30) for x in (it.get("additionalInfo") or []) if isinstance(x, dict) and x.get("key"))[:40]
+            deal = " · ".join(_s(x.get("key"), 30) for x in extra if x.get("key"))[:40]
             row.update(list_price=lst, discount=round(lst * qty - tot, 2), deal=deal or "מבצע")
         items.append(row)
     if kind == "pairzon":
         st = d.get("store") if isinstance(d.get("store"), dict) else {}
         biz = st.get("business") if isinstance(st.get("business"), dict) else {}
         store, branch = _s(biz.get("name") or st.get("alias"), 40), _s(st.get("name"), 120)
+    elif kind == "ramilevy":
+        # שם הרשת קבוע (ב-company יכול להופיע השם המשפטי הארוך) — כדי שיתאים לרשת במחירים
+        br = d.get("branch") if isinstance(d.get("branch"), dict) else {}
+        store, branch = "רמי לוי", _s(br.get("name"), 120)
+        pay = d.get("payments") if isinstance(d.get("payments"), dict) else {}
+        d = {"total": pay.get("total"), "createdDate": _il_day(d.get("created_at"))}
     else:
         store = _s((d.get("tBusiness") or {}).get("businessName"), 40)
         branch = _s((d.get("tBranch") or {}).get("branchName"), 120)
@@ -152,7 +185,7 @@ def fetch_known(url, timeout=12):
     if r is None:
         # אושר עד (Pairzon) לא עונה לשרת שלנו בכלל. האפליקציה יכולה להביא את הנתונים מהטלפון — מחזירים לה את הכתובת
         return None, ((502, BLOCKED, {"api": api, "kind": kind}) if kind == "pairzon" else (502, "האתר של הקבלה לא ענה — נסו שוב בעוד רגע"))
-    if r.status_code == 404:
+    if r.status_code == 404 or (kind == "ramilevy" and r.status_code in (400, 422)):
         return None, (404, "הקבלה לא נמצאה בקישור — אולי פג התוקף שלו")
     if r.status_code != 200 or len(r.content) > 3_000_000:
         return None, (502, "האתר של הקבלה החזיר שגיאה")
