@@ -85,8 +85,8 @@ async function loadBoard(){if(!pro95())return;const o=apiParams(Object.assign({}
     if(B.key!==k)return;B.down=(d.items||[]).slice(0,4);B.up=(u.items||[]).slice(0,4);}catch(e){return;}
   const b=$u('#u95Board');if(b)b.innerHTML=boardHtml();}
 function rowHtml(g){const cur=myCurrency(),down=g.new<g.old,p=U().p;
-  const where=g.store?(g.store.online?T('אתר ההזמנות','online store'):[g.store.name,p.place==='city'?'':g.store.city].filter(Boolean).join(', ')):T(g.stores+' סניפים',g.stores+' branches');
-  return '<div class="upd95r">'+thumb53(g.code,g.name,'','xs')+'<span class="grow"><b>'+esc(g.name)+'</b><small>'+(p.chain?'':esc(g.chain_name)+' · ')+ago95(g.at)+' · '+esc(where)+'</small></span>'+
+  const where=g.store?(g.store.online?T('אתר ההזמנות','online store'):[g.store.name,p.place==='city'?'':g.store.city].filter(Boolean).join(', ')):T(g.stores+' סניפים',g.stores+' branches');const kinds=g.kinds>1?' · '+T(g.kinds+' סוגים',g.kinds+' kinds'):'';
+  return '<div class="upd95r">'+thumb53(g.code,g.name,'','xs')+'<span class="grow"><b>'+esc(g.name)+'</b><small>'+(p.chain?'':esc(g.chain_name)+' · ')+ago95(g.at)+' · '+esc(where)+kinds+'</small></span>'+
     '<span class="upd95p"><b>'+fmtPrice(g.new,cur)+'</b><small><s>'+fmtPrice(g.old,cur)+'</s> <i class="'+(down?'dn':'up')+'">'+(down?'▼':'▲')+Math.abs(g.pct)+'%</i></small></span>'+
     '<button class="mini upd95add" data-u95add="'+esc(g.name)+'" title="'+T('להוסיף לרשימה','Add to list')+'" aria-label="'+T('להוסיף לרשימה: ','Add to list: ')+esc(g.name)+'">➕</button></div>';}
 function outHtml(){if(V.loading&&!V.items.length)return '<p class="upd95hint">'+T('טוענת עדכונים... ⏳','Loading updates... ⏳')+'</p>';
