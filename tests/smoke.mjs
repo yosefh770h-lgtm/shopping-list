@@ -3926,6 +3926,43 @@ await test('📍 מבצעים בסניפים הקרובים: כתובת שנבח
   await ctx.close();
 });
 
+await test('↩️ "חזור" בהגדרות חוזר צעד אחד: מסך מההגדרות → ההגדרות → הרשימה (באפליקציה ובדפדפן)', async () => {
+  const st = (page) => page.evaluate(() => ({ menu: document.querySelector('#hMenu').classList.contains('open'), sheet: document.querySelector('#v8Sheet').classList.contains('open'), lang: document.querySelector('#lang2ov').classList.contains('open') }));
+  const openSize = async (page) => { await page.click('#btnMenu'); await page.waitForTimeout(300); await page.click('[data-r2s="size"]'); await page.waitForTimeout(300); };
+  // באפליקציה: "חזור" של הטלפון שולח Esc (Place.BACK_JS)
+  const app = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 11) Chrome/120 Mobile YamShoppingApp/2.3' });
+  try {
+    const { page } = app;
+    await openSize(page); let s = await st(page); assert(s.sheet && !s.menu, 'גודל כתב לא נפתח: ' + JSON.stringify(s));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.sheet && s.menu, 'חזור ממסך גודל כתב לא החזיר להגדרות: ' + JSON.stringify(s));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.menu && !s.sheet, 'חזור מההגדרות לא חזר לרשימה: ' + JSON.stringify(s));
+    // שפה נפתחת מעל ההגדרות: חזור סוגר רק את השפה
+    await page.click('#btnMenu'); await page.waitForTimeout(300); await page.click('[data-r2s="lang"]'); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.lang && s.menu, 'חזור מבחירת שפה סגר גם את ההגדרות: ' + JSON.stringify(s));
+    // סגירה בכפתור ✕ לא מחזירה להגדרות
+    await page.keyboard.press('Escape'); await openSize(page); await page.click('#btnCloseSheet'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.sheet && !s.menu, 'סגירה ב-✕ פתחה שוב את ההגדרות: ' + JSON.stringify(s));
+  } finally { await app.ctx.close(); }
+  // בדפדפן: כפתור "חזור" של הדפדפן
+  const web = await newPage();
+  try {
+    const { page, errors } = web;
+    const len0 = await page.evaluate(() => history.length);
+    await openSize(page); await page.waitForTimeout(150);
+    await page.goBack({ waitUntil: 'commit' }); await page.waitForTimeout(300); let s = await st(page);
+    assert(!s.sheet && s.menu && page.url().includes('index.html'), 'חזור בדפדפן לא החזיר להגדרות: ' + JSON.stringify(s) + ' ' + page.url());
+    await page.goBack({ waitUntil: 'commit' }); await page.waitForTimeout(300); s = await st(page);
+    assert(!s.sheet && !s.menu && page.url().includes('index.html'), 'חזור בדפדפן מההגדרות לא חזר לרשימה: ' + JSON.stringify(s) + ' ' + page.url());
+    // חלון שנסגר בכפתור לא משאיר צעד ריק בהיסטוריה
+    await page.click('#btnMenu'); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#hMenu [data-r2close]').click()); await page.waitForTimeout(400);
+    assert(await page.evaluate(() => !(history.state && history.state.yb)), 'נשאר צעד ריק בהיסטוריה אחרי סגירת ההגדרות');
+    assert(!errors.length, errors.join(' | '));
+  } finally { await web.ctx.close(); }
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
