@@ -3160,7 +3160,8 @@ body.dark .upd95k .dn b,body.dark .upd95brd i.dn{color:#8be0a8}body.dark .upd95k
 /* 🔌 התקנה בכבל מהמחשב — חלון בתוך האתר (js/101-usb.js, דצמבר 2026) */
 #usb101{position:fixed;z-index:60}
 #usb101 [hidden]{display:none!important}
-#usb101 .u1panel{max-width:640px}
+#usb101 .u1panel{max-width:640px;height:auto;max-height:88vh}
+#usb101 .u1panel:focus{outline:none}
 #usb101 .u1body{flex:1;min-height:0;overflow-y:auto;padding:4px 18px 18px;color:var(--text);line-height:1.6;font-size:15px}
 #usb101 .u1lead{margin:0 0 10px;font-size:16px}
 #usb101 .u1h{margin:16px 0 6px;font-size:15px;color:var(--hdr2,#1e3a5f)}
