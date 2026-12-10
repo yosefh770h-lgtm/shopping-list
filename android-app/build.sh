@@ -58,6 +58,8 @@ OFF="$BUILD/assets/site"
 mkdir -p "$OFF"
 cp "$SITE/index.html" "$SITE/manifest.webmanifest" "$SITE/favicon.png" "$SITE/favicon.ico" "$SITE/logo.png" "$SITE/logo-2.svg" "$SITE/cities-il.json" "$OFF/"
 cp -r "$SITE/js" "$SITE/vendor" "$SITE/icons" "$OFF/"
+# תנאי השימוש, מדיניות הפרטיות והצהרת הנגישות — שייפתחו גם בלי אינטרנט (באופליין אין דרך אחרת לקרוא אותם)
+cp "$SITE/terms.html" "$SITE/privacy.html" "$SITE/accessibility.html" "$OFF/"
 
 echo "🧩 משאבים"
 "$TOOLS/aapt2" compile --dir res -o "$BUILD/res.zip"

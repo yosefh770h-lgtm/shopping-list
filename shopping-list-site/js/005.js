@@ -355,9 +355,12 @@ function printList(){
   }else{
     body='<table>'+(l.items.length?l.items.map(row).join(''):'<p class="e">הרשימה ריקה</p>')+'</table>';
   }
+  const html='<html dir="rtl" lang="he"><head><meta charset="utf-8"><title>הדפסה — '+esc(l.name)+'</title><style>body{font-family:Heebo,Arial,sans-serif;color:#222;max-width:700px;margin:24px auto}.hdr{display:flex;align-items:center;gap:14px;border-bottom:3px solid #1e3a5f;padding-bottom:12px;margin-bottom:16px}.hdr svg,.hdr img{height:56px}.hdr h1{margin:0;font-size:22px}.hdr .d{font-size:13px;color:#667}h2{font-size:15px;color:#1e3a5f;margin:18px 0 4px}table{width:100%;border-collapse:collapse}td{padding:8px 6px;border-bottom:1px solid #e5e5e5;font-size:15px}.cb{width:26px}.cb::before{content:"";display:block;width:18px;height:18px;border:2px solid #1e3a5f;border-radius:4px}.em{width:34px;font-size:20px}.q{width:90px;color:#667;font-size:13px}.foot{margin-top:26px;padding-top:10px;border-top:1px solid #ddd;font-size:12px;color:#888;text-align:center}.e{color:#999}</style></head><body><div class="hdr">'+logoSvg()+'<div><h1>'+esc(l.name)+'</h1><div class="d">'+fmtDate(now)+' · '+hebDate(now)+' · '+fmtTime(now)+'</div></div></div>'+body+'<div class="foot">רשימת קניות · נעשה באהבה 💚</div></body></html>';
+  /* 📴 באפליקציה האופליין: הדפסה של אנדרואיד (גם "שמירה כ-PDF") — window.open שם היה מוחק את האפליקציה */
+  if(window.YamApp&&typeof YamApp.printHtml==='function'){YamApp.printHtml(l.name,html);return;}
   const w=window.open('','_blank');
   if(!w){flash(T('⚠️ הדפדפן חסם את חלון ההדפסה — אפשרו חלונות קופצים לאתר ונסו שוב','⚠️ The print window was blocked — allow pop-ups and try again'));return;}
-  w.document.write('<html dir="rtl" lang="he"><head><meta charset="utf-8"><title>הדפסה — '+esc(l.name)+'</title><style>body{font-family:Heebo,Arial,sans-serif;color:#222;max-width:700px;margin:24px auto}.hdr{display:flex;align-items:center;gap:14px;border-bottom:3px solid #1e3a5f;padding-bottom:12px;margin-bottom:16px}.hdr svg,.hdr img{height:56px}.hdr h1{margin:0;font-size:22px}.hdr .d{font-size:13px;color:#667}h2{font-size:15px;color:#1e3a5f;margin:18px 0 4px}table{width:100%;border-collapse:collapse}td{padding:8px 6px;border-bottom:1px solid #e5e5e5;font-size:15px}.cb{width:26px}.cb::before{content:"";display:block;width:18px;height:18px;border:2px solid #1e3a5f;border-radius:4px}.em{width:34px;font-size:20px}.q{width:90px;color:#667;font-size:13px}.foot{margin-top:26px;padding-top:10px;border-top:1px solid #ddd;font-size:12px;color:#888;text-align:center}.e{color:#999}</style></head><body><div class="hdr">'+logoSvg()+'<div><h1>'+esc(l.name)+'</h1><div class="d">'+fmtDate(now)+' · '+hebDate(now)+' · '+fmtTime(now)+'</div></div></div>'+body+'<div class="foot">רשימת קניות · נעשה באהבה 💚</div></body></html>');
+  w.document.write(html);
   w.document.close();w.focus();setTimeout(()=>w.print(),350);
 }
 
@@ -414,7 +417,7 @@ function renderList(){
   if(!l.items.length){
     const hasHist=state.history.length>0,due=typeof dueItems==='function'?dueItems().length:0;
     const cp=cheapPill().replace('class="sec cheap14"','class="chip cheap14"');
-    p.innerHTML='<div class="empty">'+T('הרשימה ריקה 🛒<br>כתבו למטה מה צריך — או שאלו את יאמי 👩‍🍳','Your list is empty 🛒<br>Type below what you need — or ask Yami 👩‍🍳')+
+    p.innerHTML='<div class="empty">'+(OFF_APP?T('הרשימה ריקה 🛒<br>כתבו למטה מה צריך','Your list is empty 🛒<br>Type below what you need'):T('הרשימה ריקה 🛒<br>כתבו למטה מה צריך — או שאלו את יאמי 👩‍🍳','Your list is empty 🛒<br>Type below what you need — or ask Yami 👩‍🍳'))+
       ((hasHist||due||cp)?'<div class="emptybtns">'+cp+(hasHist?'<button class="chip" data-reorder="1">🔁 '+T('להוסיף את הקנייה הקודמת','Add my previous shopping')+'</button>':'')+(due?'<button class="chip" data-due="1">⏰ '+T('מה כנראה נגמר ('+due+')','Probably running out ('+due+')')+'</button>':'')+'</div>':'')+'</div>';
     doodleBg(p);return;}
   const nDone=l.items.filter(i=>i.done).length,nAll=l.items.length,nOpen=nAll-nDone;

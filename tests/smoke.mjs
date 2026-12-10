@@ -2919,7 +2919,9 @@ await test('📡 סנכרון בלי אינטרנט: אפליקציה אופלי
   // מה שכולו אינטרנט לא מופיע באופליין: חנויות/מבצעים/"מוצר אחד"/ביגוד, PRO וצבעי לוגו, התראות וירידות מחיר, מוניטין, נעילה וסיור
   assert(await A.page.evaluate(() => { setTab('stores'); const t = tab; setTab('list'); return t === 'list'; }), 'לשונית החנויות נפתחת באופליין');
   assert(await A.page.evaluate(() => { const hid = (s) => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none'; };
-    return ['.r2tile[data-r2tile="2"]', '#r2s2', '.r2tc', '.pro2tag', '#miTour', '#miLock51', 'details.mgrp[data-g="acct"]'].every(hid); }), 'נשאר באופליין משהו שדורש אינטרנט');
+    return ['.r2tile[data-r2tile="2"]', '#r2s2', '.r2tc', '.pro2tag', '#miTour', '#miLock51', 'details.mgrp[data-g="acct"]', '#miSal26', '#btnMic', '#miVoice45'].every(hid); }), 'נשאר באופליין משהו שדורש אינטרנט');
+  // 🖨️ 1.6: הדפסה באופליין עוברת להדפסה של אנדרואיד (YamApp.printHtml) ולא פותחת חלון שמחליף את האפליקציה
+  assert(await A.page.evaluate(() => { let got = null; YamApp.printHtml = (t, h) => { got = [t, h]; }; printList(); return got && /<table|הרשימה ריקה/.test(got[1]); }), 'ההדפסה באופליין לא עברה לאנדרואיד');
   assert(await A.page.locator('.offpill').isVisible(), 'אין פס סנכרון באופליין');
   // 📴 אין פרסומת בצד באופליין (גם לא "המבצע שלכם כאן"), ובאתר הרגיל היא נשארת
   assert(await A.page.evaluate(() => { setTab('list'); renderSideAd(); const s = document.querySelector('#ybSide'); return !s || (s.hidden && !s.textContent); }), 'יש פרסומת בצד באופליין');
