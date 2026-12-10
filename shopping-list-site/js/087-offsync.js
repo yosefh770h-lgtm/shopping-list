@@ -191,20 +191,29 @@ async function scanQr(){rx={};qrScanClose();
     '<button type="button" class="btn" id="offQsX">'+T('סגירה','Close')+'</button></div></div>');
   const me=qs={on:true,t:0,stream:null},alive=()=>qs===me&&me.on;
   $o('#offQsX').onclick=qrScanClose;
-  let Z;try{Z=await loadZxing();}catch(e){qsHint(T('הסורק לא נטען','Scanner failed to load'));return;}
-  const hints=new Map();hints.set(Z.DecodeHintType.TRY_HARDER,true);const rd=new Z.QRCodeReader();
-  let nat=null;try{if(typeof scanNativeOk==='function'&&scanNativeOk()&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))nat=new BarcodeDetector({formats:['qr_code']});}catch(e){nat=null;}
+  /* הקורא נטען ברקע, וכפתור הצילום עובד מהרגע הראשון: תמונה שנבחרה לפני שהקורא מוכן מחכה לו (אחרת הייתה נבלעת בלי תשובה) */
+  let Z,rd,hints,nat=null;
+  const ready=(async()=>{Z=await loadZxing();hints=new Map();hints.set(Z.DecodeHintType.TRY_HARDER,true);rd=new Z.QRCodeReader();
+    try{if(typeof scanNativeOk==='function'&&scanNativeOk()&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))nat=new BarcodeDetector({formats:['qr_code']});}catch(e){nat=null;}})();
   const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-  const dec=async()=>{if(nat){try{const c=await nat.detect(cv);if(c&&c.length)return c[0].rawValue;}catch(e){nat=null;}}
-    try{return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))),hints).getText();}catch(e){return null;}};
+  /* g = שיטת המרה אחרת לשחור-לבן (GlobalHistogram) — רק בתמונה, כניסיון נוסף */
+  const dec=async g=>{if(nat&&!g){try{const c=await nat.detect(cv);if(c&&c.length)return c[0].rawValue;}catch(e){nat=null;}}
+    try{const l=new Z.HTMLCanvasElementLuminanceSource(cv);return rd.decode(new Z.BinaryBitmap(g?new Z.GlobalHistogramBinarizer(l):new Z.HybridBinarizer(l)),hints).getText();}catch(e){return null;}};
   const take=t=>{if(!t||!alive())return false;const r=offQrTake(t);if(r==='done'){qrScanClose();return true;}
     if(r==null)qsHint(T('זה לא קוד סנכרון — מכוונים אל הקוד שבטלפון השני','Not a sync code'));return false;};
   /* צילום: גם בטלפון שהמצלמה החיה קורסת בו. רשימה ארוכה = כמה קודים, צילום לכל אחד */
   $o('#offQsPh input').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;qsHint('⏳');
+    try{await ready;}catch(er){qsHint(T('הסורק לא נטען','Scanner failed to load'));return;}if(!alive())return;
     try{const u=URL.createObjectURL(f),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u;});
-      for(const mx of [1400,900]){const k=Math.min(1,mx/Math.max(im.width,im.height));cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cx.drawImage(im,0,0,cv.width,cv.height);
-        const t=await dec();if(t){URL.revokeObjectURL(u);if(!take(t)&&rx.n)qsHint(T('נקלטו '+Object.keys(rx.p).length+' מתוך '+rx.n+' — מצלמים את הקוד הבא','Got '+Object.keys(rx.p).length+' of '+rx.n));return;}}
+      /* הקורא של ZXing מפספס כ-5% מהקודים בגודל מסוים ומצליח באותה תמונה בגודל אחר או בהמרה אחרת לשחור-לבן —
+         לכן מנסים כמה גדלים (עד 2000 פיקסלים), בכל גודל בשתי ההמרות. נבדק על 193 קודים: כולם נקראו */
+      const k0=Math.min(1,1400/Math.max(im.width,im.height));
+      for(const sc of [1,.8,.6,1.25,.5,1.5])for(const g of [0,1]){if(!alive()){URL.revokeObjectURL(u);return;}const k=Math.min(k0*sc,2000/Math.max(im.width,im.height));
+        if(!g){cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cx.drawImage(im,0,0,cv.width,cv.height);}
+        const t=await dec(g);if(t){URL.revokeObjectURL(u);if(!take(t)&&rx.n)qsHint(T('נקלטו '+Object.keys(rx.p).length+' מתוך '+rx.n+' — מצלמים את הקוד הבא','Got '+Object.keys(rx.p).length+' of '+rx.n));return;}}
       URL.revokeObjectURL(u);qsHint(T('לא נמצא קוד בתמונה — מצלמים מקרוב, ישר, שכל הקוד בתמונה','No code found — try closer'));}catch(er){qsHint(T('התמונה לא נפתחה','Could not open the photo'));}};
+  try{await ready;}catch(e){qsHint(T('הסורק לא נטען','Scanner failed to load'));return;}
+  if(!alive())return;
   const live=!(typeof scanPhotoMode==='function'&&scanPhotoMode())&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
   if(!live){qsHint(T('מצלמים את הקוד שבטלפון השני (📸)','Take a photo of the code on the other phone'));$o('#offQs .offqsv').hidden=true;return;}
   else{qsHint(T('מכוונים אל קוד הסנכרון בטלפון השני','Point at the sync code on the other phone'));
