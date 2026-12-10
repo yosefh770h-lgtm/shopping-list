@@ -50,4 +50,6 @@ window.VIEW97={keys:['cal','favs','sel','sharesite','off','chat','yami','tips'],
   hidden:function(v){v=v||this.get();return v.m==='full'?[]:v.m==='simple'?this.simple.slice():(v.h||[]);},
   apply:function(v){v=v||this.get();var h=this.hidden(v),c=document.documentElement.classList;this.keys.forEach(function(k){c.toggle('hv97-'+k,h.indexOf(k)>=0);});c.toggle('yt97',!!v.top);},
   set:function(v){try{localStorage.setItem('yam_view97',JSON.stringify(v));}catch(e){}this.apply(v);}};
+/* 📴 באפליקציה האופליין הסנכרון הוא העיקר — גם ב"פשוט" כפתור הסנכרון למעלה נשאר */
+if(/YamShoppingOffline\//.test(navigator.userAgent||''))VIEW97.simple=VIEW97.simple.filter(function(k){return k!=='off';});
 try{VIEW97.apply();}catch(e){}

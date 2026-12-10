@@ -60,7 +60,14 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
     /* המיקרופון עוד תפוס (שירות הדיבור של הטלפון שבוטל רגע לפני עוד לא שחרר אותו): מנסים שוב עד 3 פעמים, כל פעם אחרי 0.7 שניות */
     /* 🎤 דצמבר 2026: בחלק מהשיאומי (F22 Pro) "סינון רעשים" גורם למיקרופון לשלוח שקט מוחלט. אם בשנייה וחצי הראשונות אין שום צליל —
        מתחילים מחדש בלי הסינון, וזוכרים את זה בטלפון (yam_sr_raw) */
-    var raw=false;try{raw=localStorage.getItem('yam_sr_raw')==='1';}catch(e){}var rawTried=raw,frames=0,pr=null,src=null,wd=0;
+    var raw=false;try{
+      /* מגרסה 2.3.1 המיקרופון של חלון האפליקציה עובד כמו שצריך (MODIFY_AUDIO_SETTINGS) — ה"בלי סינון" שנשמר לפני כן כבר לא נחוץ, ומקליט חלש בלי הגברה.
+         מנסים פעם אחת שוב עם הגברה; אם יחזור שקט מוחלט — זה עובר לבד חזרה ל"בלי סינון" */
+      var av=(navigator.userAgent.match(/YamShoppingApp\/(\d+)\.(\d+)(?:\.(\d+))?/)||[]);if(av[1]&&(+av[1]*1e4+(+av[2])*100+(+av[3]||0))>=20301&&!localStorage.getItem('yam_sr_raw231')){localStorage.setItem('yam_sr_raw231','1');localStorage.removeItem('yam_sr_raw');}
+      raw=localStorage.getItem('yam_sr_raw')==='1';}catch(e){}var rawTried=raw,frames=0,pr=null,src=null,wd=0;
+    /* 🎤 דצמבר 2026 (F22 Pro): בלי סינון רעשים גם בלי הגברה אוטומטית — הדיבור יוצא חלש (עוצמה 0.009) ולא עבר את הסף, אז ההקלטה "חיכתה לדיבור" עד שסגרו.
+       צליל שברור מעל רעש החדר — שולחים לפענוח בכל זאת, ומגבירים את ההקלטה לפני השליחה */
+    function soft(){var f=Math.min(floor,0.02);return peak>Math.max(0.003,f*4);}
     function why(){var t=stream&&stream.getAudioTracks()[0];return ' · ctx='+(ctx?ctx.state:'-')+' · track='+(t?t.readyState+(t.muted?'/muted':'')+(t.enabled?'':'/off'):'-')+' · עוצמה '+peak.toFixed(4)+(raw?' · בלי סינון':'');}
     var tries=0;function mic(){return navigator.mediaDevices.getUserMedia({audio:raw?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).catch(function(e){
       if(e&&(e.name==='NotReadableError'||e.name==='AbortError')&&++tries<=3&&live())return new Promise(function(ok){setTimeout(ok,700);}).then(mic);throw e;});}
@@ -73,21 +80,22 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
         wd=setTimeout(function(){if(live()&&!ended&&!frames){ended=true;fail('audio-capture','אין קול מהמיקרופון'+why());}},2500);},2500);
       pr.onaudioprocess=function(ev){if(!live()||ended)return;frames++;var d=ev.inputBuffer.getChannelData(0),n=Math.floor(d.length/step),o=new Float32Array(n),sum=0,i;
         for(i=0;i<d.length;i++)sum+=d[i]*d[i];for(i=0;i<n;i++)o[i]=d[Math.floor(i*step)];chunks.push(o);
-        var rms=Math.sqrt(sum/d.length);peak=Math.max(peak,rms);blocks++;if(blocks<=4)floor=Math.min(floor,rms);var thr=Math.max(0.012,Math.min(floor,0.02)*3); /* מי שמתחיל לדבר מיד — ה"רעש" של ההתחלה הוא כבר דיבור, אז לא מעל 0.06 */
+        var rms=Math.sqrt(sum/d.length);peak=Math.max(peak,rms);blocks++;if(blocks<=4)floor=Math.min(floor,rms);var thr=Math.max(raw?0.004:0.012,Math.min(floor,0.02)*3); /* מי שמתחיל לדבר מיד — ה"רעש" של ההתחלה הוא כבר דיבור, אז לא מעל 0.06 */
         total+=sec;if(rms>thr){heard=true;quiet=0;}else quiet+=sec;
         if(!rawTried&&total>=1.5&&peak<0.0001){rawTried=raw=true;diag('דרך האתר: המיקרופון שלח שקט מוחלט — מנסה בלי סינון רעשים'+why(),Date.now()-r._t0);
           try{localStorage.setItem('yam_sr_raw','1');}catch(e){}chunks=[];total=0;quiet=0;blocks=0;floor=1;peak=0;frames=0;cleanup();if(live())go();return;}
         /* נעצרים: 1.6 שניות שקט אחרי דיבור (דצמבר 2026: היה 2.5 — הרגיש איטי), 7 שניות בלי דיבור בכלל, או חצי דקה */
-        if(heard&&quiet>1.6||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
+        if(heard&&quiet>1.6||total>30)finish();else if(!heard&&total>7&&soft())finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
       src.connect(pr);pr.connect(ctx.destination);
     }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')));});}
     go();
-    function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard){fail('no-speech','נעצר לפני שנשמע דיבור, '+total.toFixed(1)+' שניות · עוצמה '+peak.toFixed(4));return;}
+    function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard&&soft())heard=true;if(!heard){fail('no-speech','נעצר לפני שנשמע דיבור, '+total.toFixed(1)+' שניות · עוצמה '+peak.toFixed(4));return;}
       var len=0;pcm.forEach(function(a){len+=a.length;});var buf=new DataView(new ArrayBuffer(44+len*2)),p=44;
       function w(o,str){for(var i=0;i<str.length;i++)buf.setUint8(o+i,str.charCodeAt(i));}
       w(0,'RIFF');buf.setUint32(4,36+len*2,true);w(8,'WAVE');w(12,'fmt ');buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,1,true);
       buf.setUint32(24,rate,true);buf.setUint32(28,rate*2,true);buf.setUint16(32,2,true);buf.setUint16(34,16,true);w(36,'data');buf.setUint32(40,len*2,true);
-      pcm.forEach(function(a){for(var i=0;i<a.length;i++,p+=2){var v=Math.max(-1,Math.min(1,a[i]));buf.setInt16(p,v<0?v*32768:v*32767,true);}});
+      var mx=0;pcm.forEach(function(a){for(var i=0;i<a.length;i++){var q=a[i]<0?-a[i]:a[i];if(q>mx)mx=q;}});var gain=mx>0&&mx<0.25?Math.min(40,0.6/mx):1;
+      pcm.forEach(function(a){for(var i=0;i<a.length;i++,p+=2){var v=Math.max(-1,Math.min(1,a[i]*gain));buf.setInt16(p,v<0?v*32768:v*32767,true);}});
       var fr=new FileReader();fr.onload=function(){if(!live())return;wait=Date.now();fire(r,'yambusy',{});
         SB().functions.invoke('ai-chat',{body:{transcribe:{audio:fr.result,lang:String(r.lang||'he-IL')}}}).then(function(res){var d=res&&res.data;
           if(!live())return;

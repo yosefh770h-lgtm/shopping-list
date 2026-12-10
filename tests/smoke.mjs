@@ -36,6 +36,8 @@ const STUB = `window.__stub=function(D){const mk=k=>{const c=new Proxy(function(
   return{from:n=>mk(n),rpc:n=>mk('rpc:'+n),functions:{invoke:()=>Promise.resolve({data:{},error:null})},channel:()=>({on(){return this;},subscribe(){return this;}}),removeChannel(){},
   auth:{getSession:()=>Promise.resolve({data:{session:null}}),onAuthStateChange(){return{data:{subscription:{unsubscribe(){}}}};},signOut:()=>Promise.resolve({})},storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})}};};`;
 
+const OLD_WEBVIEW = `(function(){var A=Array.prototype;['at','findLast','findLastIndex','toSorted','toReversed','toSpliced','with'].forEach(function(k){try{delete A[k];}catch(e){}});
+  try{delete String.prototype.at;delete String.prototype.isWellFormed;delete Object.hasOwn;delete Object.groupBy;delete window.structuredClone;delete AbortSignal.timeout;delete AbortSignal.any;delete Promise.withResolvers;delete Array.fromAsync;}catch(e){}})();`;
 async function newPage(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, deviceScaleFactor: opts.scale || 1, locale: 'he-IL', permissions: opts.camera ? ['camera'] : [], userAgent: opts.userAgent });
   await ctx.route(/supabase\.(co|js)/, (r) => r.abort());
@@ -47,6 +49,8 @@ async function newPage(opts = {}) {
   }
   await ctx.addInitScript((st) => { if (!localStorage.getItem('yamh_app_v1')) localStorage.setItem('yamh_app_v1', JSON.stringify(st)); localStorage.setItem('yam_tour165', '1'); }, { user: { name: 'בודק', email: '', offline: true } });
   await ctx.addInitScript(STUB);
+  // OLD_WEBVIEW=1 node smoke.mjs — כמו חלון האפליקציה בטלפון ישן (Qin 3 Ultra, כרום 91): בלי פונקציות שנוספו לדפדפן אחרי כרום 91
+  if (process.env.OLD_WEBVIEW) await ctx.addInitScript(OLD_WEBVIEW);
   if (opts.init) await ctx.addInitScript(opts.init);
   if (opts.adblock) await ctx.addInitScript(() => { new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.id && /^yb(Side|Pop|Top)$/.test(n.id)) n.remove(); }))).observe(document, { childList: true, subtree: true }); });
   const page = await ctx.newPage();
@@ -988,6 +992,59 @@ await test('🎤 הקלטה דרך האתר: מיקרופון ששולח שקט 
   await ctx.close();
 });
 
+await test('🎤 הקלטה דרך האתר: דיבור חלש (F22 Pro, 2.3.1) נשלח לפענוח ומוגבר, וה"בלי סינון" הישן מתאפס פעם אחת', async () => {
+  const APP = 'Mozilla/5.0 (Linux; Android 12; F22 Pro Build/SP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.3.1';
+  const { ctx, page, errors } = await newPage({ userAgent: APP, init: () => {
+    localStorage.setItem('yam_sr_raw', '1');
+    window.YamApp = { appInfo: () => '{"ver":"2.3.1"}', speechStart: (id) => setTimeout(() => window.__yamSR(id, 'error', 'service-not-allowed'), 50), speechStop() {}, speechAbort() {} };
+    window.__gum = [];
+    // שקט בהתחלה, ואז "דיבור" חלש מאוד (עוצמה ~0.007, מתחת לסף הרגיל 0.012) — כמו במיקרופון בלי הגברה
+    navigator.mediaDevices.getUserMedia = async (c) => { window.__gum.push(c.audio && c.audio.echoCancellation);
+      const ac = new AudioContext(), dst = ac.createMediaStreamDestination(), o = ac.createOscillator(), g = ac.createGain();
+      g.gain.value = 0.01; o.connect(g); g.connect(dst); o.start(ac.currentTime + 0.8); o.stop(ac.currentTime + 2.5); return dst.stream; };
+  } });
+  const r = await page.evaluate(async () => {
+    const calls = []; let mx = 0;
+    sb = { rpc: (n, a) => { if (n === 'log_client_error') calls.push(a.p_msg); return Promise.resolve({}); }, functions: { invoke: (n, o) => {
+      const b = atob(o.body.transcribe.audio.split(',')[1]); for (let i = 44; i + 1 < b.length; i += 2) { let v = b.charCodeAt(i) | (b.charCodeAt(i + 1) << 8); if (v > 32767) v -= 65536; mx = Math.max(mx, Math.abs(v)); }
+      return Promise.resolve({ data: { transcript: 'קילו מלפפון' }, error: null }); } } };
+    authUser = { id: 'u1', email: 'u@example.com' };
+    const rec = new webkitSpeechRecognition(); let text = '', err = '';
+    rec.onresult = (e) => { text = e.results[0][0].transcript; }; rec.onerror = (e) => { err = e.error; };
+    rec.start();
+    for (let k = 0; k < 140 && !text && !err; k++) await new Promise((res) => setTimeout(res, 100));
+    return { text, err, gum: window.__gum, raw: localStorage.getItem('yam_sr_raw'), reset: localStorage.getItem('yam_sr_raw231'), mx, calls };
+  });
+  assert(r.text === 'קילו מלפפון', 'דיבור חלש לא נשלח לפענוח: ' + JSON.stringify(r));
+  assert(r.gum[0] === true && r.raw === null && r.reset === '1', 'ה"בלי סינון" הישן לא התאפס: ' + JSON.stringify(r));
+  assert(r.mx > 8000, 'ההקלטה לא הוגברה לפני השליחה: ' + r.mx);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('⚖️ "קילו מלפפון", "חצי קילו עגבניות", "קילו וחצי", "300 גרם" — נכנס כמוצר + משקל (בהקלדה ובקול), ופריט ישן מתוקן', async () => {
+  const { ctx, page, errors } = await newPage();
+  const said = async (t) => page.evaluate(async (t) => { curList().items = []; document.querySelector('#inText').value = t; sendCurrent(); await new Promise((r) => setTimeout(r, 300)); return curList().items.map((i) => i.n + '×' + i.q).join('|'); }, t);
+  const voice = (t) => page.evaluate((t) => voiceItems45(t).map((i) => i.name + '×' + i.qty).join('|'), t);
+  const want = {
+    'קילו מלפפון': 'מלפפונים×1 ק״ג', 'חצי קילו מלפפונים': 'מלפפונים×0.5 ק״ג', 'מלפפונים חצי קילו': 'מלפפונים×0.5 ק״ג', 'קילו וחצי בננות': 'בננות×1.5 ק״ג',
+    'שני קילו תפוחי אדמה': 'תפוחי אדמה×2 ק״ג', 'רבע קילו בשר טחון': 'בשר טחון×0.25 ק״ג', 'שניים וחצי קילו תפוזים': 'תפוזים×2.5 ק״ג', 'ק"ג מלפפון': 'מלפפונים×1 ק״ג',
+    '300 גרם גבינה צהובה': 'גבינה צהובה×300 גרם', 'שלוש מאות גרם פסטרמה': 'פסטרמה×300 גרם', 'קילו עגבניות וחצי קילו מלפפונים': 'עגבניות×1 ק״ג|מלפפונים×0.5 ק״ג',
+    'חלב, קילו מלפפון, לחם': 'חלב×|מלפפונים×1 ק״ג|לחם×', '3 מלפפונים': 'מלפפונים×3', 'חצי עוף': 'חצי עוף×',
+  };
+  for (const [t, w] of Object.entries(want)) { const r = await said(t); assert(r === w, 'הקלדה "' + t + '": ' + r); }
+  let v = await voice('קילו מלפפון חצי קילו עגבניות חלב');
+  assert(/מלפפונים×1 ק״ג/.test(v) && /עגבניות×0\.5 ק״ג/.test(v) && /חלב×/.test(v), 'בקול: ' + v);
+  // הכמות מחושבת לפי משקל (המחיר בסל): 0.5 ק״ג = חצי קילו
+  const kp = await page.evaluate(() => [weighParam({ n: 'מלפפונים', q: '0.5 ק״ג' }), weighParam({ n: 'עגבניות', q: '1.5 ק״ג' })]);
+  assert(kp[0] === '*0.5k' && kp[1] === '*1.5k', 'המשקל לא נשלח לחישוב המחיר: ' + kp);
+  // פריט שנכנס לפני התיקון בשם "קילו מלפפון" — מתוקן לשם המוצר + 1 ק״ג
+  const fixed = await page.evaluate(() => { curList().items = [{ id: 'x1', n: 'קילו מלפפון', q: '', c: 'אחר', e: '', done: false, ts: 1 }, { id: 'x2', n: 'חצי קילו עגבניות', q: '', c: 'אחר', e: '', done: false, ts: 1 }]; fixWeighNames(); return curList().items.map((i) => i.n + '×' + i.q + (i.ts > 1 ? '✓' : '')).join('|'); });
+  assert(fixed === 'מלפפונים×1 ק״ג✓|עגבניות×0.5 ק״ג✓', 'פריט ישן לא תוקן: ' + fixed);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('הצהרת נגישות קיימת ומקושרת', async () => {
   const { ctx, page } = await newPage();
   const r = await page.evaluate(async () => ({ link: !!document.querySelector('a[href="accessibility.html"]'), page: (await fetch('accessibility.html')).ok }));
@@ -1805,7 +1862,7 @@ await test('📅 מעקב תוקף · 🥇 הכשרים · 🎤 רשימה קו�
   assert(r.soon === 'יוגורט,חלב', 'תוקף: ' + r.soon);
   assert(r.sheet, 'חלון מעקב התוקף לא מציג פג / פג מחר');
   assert(r.k[0] === true && r.k[1] === 0, 'הכשרים: ' + JSON.stringify(r.k));
-  assert(r.v === 'חלב,לחם,ביצים,עגבניות×2 קילו', 'רשימה קולית: ' + r.v);
+  assert(r.v === 'חלב,לחם,ביצים,עגבניות×2 ק״ג', 'רשימה קולית: ' + r.v);
   assert(r.one <= 1, 'פקודה קולית התפרקה לכמה מוצרים');
   assert(r.shb && r.left === r.total - 1, 'ערב שבת: ' + JSON.stringify(r));
   assert(!errors.length, errors.join(' | '));
@@ -2340,7 +2397,7 @@ await test('📴 מצב לא מקוון: בלי קליטה מסמנים ומוס
   assert(await page.evaluate(() => JSON.parse(localStorage.getItem('yamh_app_v1')).lists.some((l) => l.items.some((i) => i.n === 'גבינה'))), 'לא נשמר בטלפון');
   await shot(page, '1-בחנות-בלי-קליטה');
   await ctx.setOffline(false); await page.waitForTimeout(1800);
-  const on = await page.evaluate(() => ({ ups: window.__ups.length, pend: offPending, bar: document.querySelector('#offBar').textContent, pushed: (window.__ups.at(-1) || { data: {} }).data.lists, has: curList().items.map((i) => i.n + (i.done ? '✓' : '')) }));
+  const on = await page.evaluate(() => ({ ups: window.__ups.length, pend: offPending, bar: document.querySelector('#offBar').textContent, pushed: (window.__ups[window.__ups.length - 1] || { data: {} }).data.lists, has: curList().items.map((i) => i.n + (i.done ? '✓' : '')) }));
   assert(on.ups >= 1 && on.pend === 0, 'כשהקליטה חזרה לא נשלח לענן');
   const names = on.pushed[0].items.map((i) => i.n + (i.done ? '✓' : ''));
   assert(names.includes('לחם✓') && names.includes('גבינה') && names.includes('קפה'), 'המיזוג לא נכון: ' + names);
@@ -2866,7 +2923,9 @@ await test('📡 סנכרון בלי אינטרנט: אפליקציה אופלי
   // מה שכולו אינטרנט לא מופיע באופליין: חנויות/מבצעים/"מוצר אחד"/ביגוד, PRO וצבעי לוגו, התראות וירידות מחיר, מוניטין, נעילה וסיור
   assert(await A.page.evaluate(() => { setTab('stores'); const t = tab; setTab('list'); return t === 'list'; }), 'לשונית החנויות נפתחת באופליין');
   assert(await A.page.evaluate(() => { const hid = (s) => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none'; };
-    return ['.r2tile[data-r2tile="2"]', '#r2s2', '.r2tc', '.pro2tag', '#miTour', '#miLock51', 'details.mgrp[data-g="acct"]'].every(hid); }), 'נשאר באופליין משהו שדורש אינטרנט');
+    return ['.r2tile[data-r2tile="2"]', '#r2s2', '.r2tc', '.pro2tag', '#miTour', '#miLock51', 'details.mgrp[data-g="acct"]', '#miSal26', '#btnMic', '#miVoice45'].every(hid); }), 'נשאר באופליין משהו שדורש אינטרנט');
+  // 🖨️ 1.6: הדפסה באופליין עוברת להדפסה של אנדרואיד (YamApp.printHtml) ולא פותחת חלון שמחליף את האפליקציה
+  assert(await A.page.evaluate(() => { let got = null; YamApp.printHtml = (t, h) => { got = [t, h]; }; printList(); return got && /<table|הרשימה ריקה/.test(got[1]); }), 'ההדפסה באופליין לא עברה לאנדרואיד');
   assert(await A.page.locator('.offpill').isVisible(), 'אין פס סנכרון באופליין');
   // 📴 אין פרסומת בצד באופליין (גם לא "המבצע שלכם כאן"), ובאתר הרגיל היא נשארת
   assert(await A.page.evaluate(() => { setTab('list'); renderSideAd(); const s = document.querySelector('#ybSide'); return !s || (s.hidden && !s.textContent); }), 'יש פרסומת בצד באופליין');
