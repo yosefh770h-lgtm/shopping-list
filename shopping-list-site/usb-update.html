@@ -14,6 +14,7 @@
 <style>
 :root{--hdr:#1e3a5f;--bg:#f6f3ec;--card:#fffdf7;--text:#23231f;--muted:#5f5f55;--accent:#1e3a5f;--line:#e3ddcf;--ok:#2f6b3a;--warn:#9a5b00;--bad:#a12d2d;--tip:#eef3fa}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1118;--card:#161a22;--text:#e6e6da;--muted:#a3abb8;--accent:#9db8e0;--line:#2a303b;--ok:#7fc58b;--warn:#e6b35c;--bad:#f08a8a;--tip:#1b2433}}
+:root{color-scheme:light dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Rubik,Heebo,Arial,sans-serif;line-height:1.6}
 header{background:var(--hdr);color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -52,6 +53,23 @@ summary{cursor:pointer;font-weight:700;color:var(--accent)}
 .brands details[open]{background:var(--tip)}
 .brands ol{margin:8px 0 2px}
 code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:14px}
+.apps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}
+@media (max-width:560px){.apps{grid-template-columns:1fr}}
+label.app{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--card)}
+label.app input{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:var(--accent)}
+label.app b{display:block;font-size:16px}
+label.app small{display:block;color:var(--muted);font-size:13px;line-height:1.45}
+label.app.on{border-color:var(--accent);background:var(--tip)}
+.pre{position:fixed;inset:0;z-index:20;background:rgba(10,16,28,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.precard{background:var(--card);color:var(--text);border-radius:18px;max-width:460px;width:100%;padding:22px 22px 16px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.precard h3{margin:0 0 10px;font-size:20px;color:var(--accent)}
+ol.presteps{list-style:none;padding:0;margin:0 0 10px;counter-reset:s}
+ol.presteps li{counter-increment:s;position:relative;padding:8px 42px 8px 0;margin:0;border-top:1px solid var(--line)}
+ol.presteps li:first-child{border-top:0}
+ol.presteps li::before{content:counter(s);position:absolute;right:0;top:9px;width:28px;height:28px;border-radius:50%;background:var(--hdr);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+ol.presteps li>b{display:block}
+ol.presteps li>span{display:block;color:var(--muted);font-size:14px}
+.precard .row{justify-content:flex-start}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -117,14 +135,30 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
   </ul>
 </details>
 
-<h2>שלב 2: מחברים ומתקינים</h2>
-<label class="agree"><input type="checkbox" id="agree"> <span>אני מאשר/ת לאתר ים שופינג להתחבר לטלפון שלי דרך הכבל כדי להתקין או לעדכן בו את אפליקציית ״ים שופינג״ בלבד. האתר לא קורא קבצים, אנשי קשר או הודעות.</span></label>
+<h2>שלב 2: בוחרים אפליקציה, מחברים ומתקינים</h2>
+<div class="apps" role="radiogroup" aria-label="איזו אפליקציה להתקין">
+  <label class="app"><input type="radio" name="app" value="reg" checked><span><b>📱 ים שופינג</b><small>האפליקציה הרגילה, עם אינטרנט</small></span></label>
+  <label class="app"><input type="radio" name="app" value="off"><span><b>📴 רשימת קניות אופליין</b><small>בלי אינטרנט בכלל: לטלפון כשר, לנגן או לטלפון בלי גלישה</small></span></label>
+</div>
+<label class="agree"><input type="checkbox" id="agree"> <span>אני מאשר/ת לאתר ים שופינג להתחבר לטלפון שלי דרך הכבל כדי להתקין או לעדכן בו את האפליקציה שבחרתי למעלה בלבד. האתר לא קורא קבצים, אנשי קשר או הודעות.</span></label>
 <p class="muted" id="logNote">📊 כדי לדעת שזה עובד ולתקן תקלות, נשמרים אצלנו: דגם הטלפון, גרסת האנדרואיד, אם יש בו תוכנת ניהול או סינון, גרסת האפליקציה לפני ואחרי, הדפדפן, ואם ההתקנה הצליחה או מה השגיאה. אם נכנסתם לחשבון באתר, זה נשמר עם החשבון.</p>
 <div class="row"><button type="button" id="connect" disabled>🔌 חיבור הטלפון</button></div>
 <p class="muted" id="offNote" hidden></p>
-<p class="muted" id="connectTip">אחרי הלחיצה יופיע חלון של הדפדפן. בוחרים בו את הטלפון ולוחצים ״התחברות״. בפעם הראשונה הטלפון ישאל ״לאפשר ניפוי באגים ב-USB?״. מאשרים (אפשר לסמן ״תמיד מהמחשב הזה״).</p>
+<p class="muted" id="connectTip">בפעם הראשונה נסביר כאן בדף כל צעד לפני שהוא קורה. טלפון שכבר חובר למחשב הזה מתחבר מיד, בלי חלונות.</p>
 
 <div id="st" role="status" aria-live="polite"></div>
+<div class="pre" id="pre" hidden role="dialog" aria-modal="true" aria-labelledby="preT">
+  <div class="precard">
+    <h3 id="preT">🔌 מחברים את הטלפון</h3>
+    <ol class="presteps">
+      <li><b>הטלפון מחובר בכבל</b><span>ו״ניפוי באגים ב-USB״ דולק בו (שלב 1).</span></li>
+      <li><b>בוחרים את הטלפון ברשימה</b><span>אחרי ״המשך״ הדפדפן יציג רשימה קטנה של מכשירים. מסמנים את הטלפון ולוחצים <b>״התחברות״</b>.</span></li>
+      <li><b>מאשרים בטלפון</b><span>הטלפון ישאל ״לאפשר ניפוי באגים ב-USB?״. מסמנים ״תמיד מהמחשב הזה״ ומאשרים.</span></li>
+    </ol>
+    <p class="muted">🔒 את רשימת המכשירים מציג הדפדפן עצמו, ואף אתר לא יכול לדלג עליה: כך הדפדפן מוודא שרק אתם מחליטים למי מותר להתחבר. היא מופיעה רק בפעם הראשונה. בפעמים הבאות המחשב זוכר את הטלפון והחיבור מיידי.</p>
+    <div class="row"><button type="button" id="preGo">המשך</button><button type="button" class="light" id="preNo">ביטול</button></div>
+  </div>
+</div>
 <progress id="prog" max="100" value="0" hidden></progress>
 
 <section id="devBox" class="box" hidden aria-label="פרטי המכשיר">
@@ -148,6 +182,6 @@ code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding
 <p>מנתקים את הכבל. מומלץ לחזור ל״אפשרויות מפתחים״ ולכבות את ״ניפוי באגים ב-USB״. בפעם הבאה שתרצו לעדכן כך, מדליקים אותו שוב.</p>
 <p class="muted">🔒 הקובץ שמותקן הוא האפליקציה החתומה שלנו, ישר מהאתר. החיבור לטלפון קורה רק בתוך הדפדפן במחשב שלכם. רכיב החיבור מבוסס על הספרייה הפתוחה Tango (רישיון MIT).</p>
 </main>
-<script src="/js/pages/usb-update.js?v=a5c1f4acef" type="module"></script>
+<script src="/js/pages/usb-update.js?v=02fb6a7971" type="module"></script>
 </body>
 </html>

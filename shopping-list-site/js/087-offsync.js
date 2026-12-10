@@ -463,7 +463,7 @@ async function noCam(){try{if(!(navigator.mediaDevices&&navigator.mediaDevices.e
 window.offSyncOpen=open;
 
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
-  if(t.closest('#offDlInfo,#miOffApk')){e.preventDefault();const m=$o('#hMenu');if(m)m.classList.remove('open');dlSheet();return;}
+  if(t.closest('#offDlInfo')){e.preventDefault();const m=$o('#hMenu');if(m)m.classList.remove('open');dlSheet();return;}
   if(t.closest('#shOff,.offpill,#miOff,#btnOff')){e.preventDefault();const m=$o('#hMenu');if(m)m.classList.remove('open');const r=$o('#shareRow');if(r)r.classList.remove('open');open();return;}
   if(!t.closest('.offsync'))return;
   const tb=t.closest('[data-offt]');if(tb){open(tb.dataset.offt);return;}
@@ -513,6 +513,8 @@ function dlSheet(){
     '<li>'+T('אם הטלפון שבו תשתמשו בלי אינטרנט: מעבירים אליו את הקובץ בכבל USB, בכרטיס זיכרון או בבלוטות\'.','For a phone without internet: copy the file over by USB cable, memory card or Bluetooth.')+'</li>'+
     '<li>'+T('פותחים את הקובץ בטלפון. אם הוא שואל — מאשרים "התקנה ממקור זה", ואז "התקנה".','Open the file. If asked, allow "Install from this source", then Install.')+'</li>'+
     '<li>'+T('פותחים את "רשימת קניות אופליין", כותבים שם — ונכנסים.','Open the app, type a name, and you are in.')+'</li></ol>'+
+    (!/YamShoppingApp\/|Android|iPhone|iPad/i.test(navigator.userAgent||'')?'<a class="apkdl53 usb53" href="/usb-update.html?app=offline" target="_blank" rel="noopener">🔌 '+T('להתקין ישר לטלפון בכבל מהמחשב','Install straight to the phone by cable')+'</a>'+
+      '<p class="muted-note">'+T('מחברים את הטלפון או הנגן בכבל, והאתר מתקין בעצמו. בלי להעביר קבצים, וגם לטלפון בלי אינטרנט.','Connect the phone or player by cable and the site installs it. No file copying, even with no internet on the phone.')+'</p>':'')+
     '<p class="muted-note">🔗 '+T('לשלוח למישהו: ','To share: ')+'<span dir="ltr">yamshopping.com/#offapk</span></p></div>');}
 window.offDlSheet=dlSheet;
 /* בתוך האפליקציה הרגילה קישור הורדה רגיל נשלח לדפדפן של הטלפון — ובטלפון מסונן בלי דפדפן הוא נתקע.
@@ -542,8 +544,6 @@ function mount(){const k=$o('#shKeep');if(k&&!$o('#shOff'))k.insertAdjacentHTML(
   const hb=$o('#btnChat')||$o('#btnBell')||$o('#btnMenu');if(hb&&!$o('#btnOff'))hb.insertAdjacentHTML('beforebegin','<button class="hbtn" id="btnOff" type="button" title="'+T('סנכרון בלי אינטרנט','Offline sync')+'" aria-label="'+T('סנכרון בלי אינטרנט — בלוטות\', QR או קוד','Offline sync')+'">'+
     '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7" height="14" rx="1.6"/><rect x="14.5" y="5" width="7" height="14" rx="1.6"/><path d="M10.5 10h3M12 8.5l1.5 1.5-1.5 1.5M13.5 14h-3M12 12.5L10.5 14l1.5 1.5"/></svg><i class="offdot" hidden></i></button>');
   {const d=$o('#btnOff .offdot');if(d)d.hidden=!bt.live;const b=$o('#btnOff'),lp=recentPeers(1)[0];if(b)b.title=T('סנכרון בלי אינטרנט','Offline sync')+(lp?' — '+T('סונכרן עם ','synced with ')+peerTxt(lp)+' '+agoS(lp.at):'');}
-  /* ⬇️ הורדת האפליקציה האופליין — בתפריט, ליד הורדת האפליקציה הרגילה (באתר ובאפליקציה הרגילה) */
-  const ap=!OFF_APP&&($o('#miApk53')||$o('#miInstall')||$o('#miShop26')||$o('#miFinish'));if(ap&&!$o('#miOffApk'))ap.insertAdjacentHTML('afterend','<button id="miOffApk">📴<span>'+T('הורדת האפליקציה האופליין (בלי אינטרנט)','Download the offline app (no internet)')+'</span></button>');
   const an=$o('#miShop26')||$o('#miFinish');if(an&&!$o('#miOff'))an.insertAdjacentHTML('beforebegin','<button id="miOff" title="'+T('בלוטות\', QR או קוד','Bluetooth, QR or code')+'">📡<span>'+T('סנכרון בלי אינטרנט','Offline sync')+'</span></button>');
   if(!OFF_APP)return;const pane=$o('#paneList');if(!pane)return;let p=$o('.offpill');
   if(!p){pane.insertAdjacentHTML('afterbegin','<button class="offpill" type="button"></button>');p=$o('.offpill');}
