@@ -2393,7 +2393,7 @@ await test('📴 מצב לא מקוון: בלי קליטה מסמנים ומוס
   assert(await page.evaluate(() => JSON.parse(localStorage.getItem('yamh_app_v1')).lists.some((l) => l.items.some((i) => i.n === 'גבינה'))), 'לא נשמר בטלפון');
   await shot(page, '1-בחנות-בלי-קליטה');
   await ctx.setOffline(false); await page.waitForTimeout(1800);
-  const on = await page.evaluate(() => ({ ups: window.__ups.length, pend: offPending, bar: document.querySelector('#offBar').textContent, pushed: (window.__ups.at(-1) || { data: {} }).data.lists, has: curList().items.map((i) => i.n + (i.done ? '✓' : '')) }));
+  const on = await page.evaluate(() => ({ ups: window.__ups.length, pend: offPending, bar: document.querySelector('#offBar').textContent, pushed: (window.__ups[window.__ups.length - 1] || { data: {} }).data.lists, has: curList().items.map((i) => i.n + (i.done ? '✓' : '')) }));
   assert(on.ups >= 1 && on.pend === 0, 'כשהקליטה חזרה לא נשלח לענן');
   const names = on.pushed[0].items.map((i) => i.n + (i.done ? '✓' : ''));
   assert(names.includes('לחם✓') && names.includes('גבינה') && names.includes('קפה'), 'המיזוג לא נכון: ' + names);
