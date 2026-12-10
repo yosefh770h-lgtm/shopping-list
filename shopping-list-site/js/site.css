@@ -3159,7 +3159,21 @@ body.dark .upd95k .dn b,body.dark .upd95brd i.dn{color:#8be0a8}body.dark .upd95k
 .nw100d{position:absolute;top:6px;inset-inline-end:6px;width:8px;height:8px;border-radius:50%;background:var(--pink,#ec8aa8);box-shadow:0 0 0 2px var(--hbg,#fff);pointer-events:none;font-style:normal}
 .nw100d.in{position:static;display:inline-block;vertical-align:middle;margin-inline-start:8px;box-shadow:none}
 .tab .nw100d{top:6px;inset-inline-end:calc(50% - 18px)}
-/* 🔌 התקנה בכבל מהמחשב — חלון בתוך האתר (js/101-usb.js, דצמבר 2026) */
+
+/* 📱 מכשירים מחוברים (js/101-devices.js) */
+.dvs101 .lead{margin:0 0 10px;color:var(--muted);line-height:1.5}
+.dv101{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#e3e8e5);border-radius:12px;margin-bottom:8px;background:var(--recv,var(--panel,#fff))}
+.dv101.cur{border-color:var(--hdr);box-shadow:inset 3px 0 0 var(--hdr)}
+.dv101 .dvi{font-size:22px;flex:none}
+.dv101 .dvt{flex:1;min-width:0}
+.dv101 .dvt b{display:block;overflow-wrap:anywhere}
+.dv101 .dvt small{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
+.dv101 .dvme{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--hdr);color:#fff;vertical-align:middle;margin-inline-start:4px}
+.dv101 .dvoff{flex:none;min-height:36px;padding:6px 12px}
+.dvs101 .dvsure{background:#c62828!important;color:#fff!important;border-color:#c62828!important}
+.dvs101 .dvall{width:100%;margin:6px 0 4px}
+.dvs101 .tip101{font-size:13px;color:var(--muted);line-height:1.5;margin:10px 0 0}
+/* 🔌 התקנה בכבל מהמחשב — חלון בתוך האתר (js/102-usb.js, דצמבר 2026) */
 #usb101{position:fixed;z-index:60}
 #usb101 [hidden]{display:none!important}
 #usb101 .u1panel{max-width:640px;height:auto;max-height:88vh}

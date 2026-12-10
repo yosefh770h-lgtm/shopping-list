@@ -239,7 +239,7 @@
           '<td data-l="גרסה" dir="ltr">'+esc(r.app_ver||'?')+' → '+esc(r.target_ver||'?')+'</td><td data-l="חיבור">'+({wifi:'📶 Wi-Fi',cellular:'📱 סלולרי',ethernet:'🔌 כבל',none:'אין'}[r.net]||'<span class="muted">לא ידוע</span>')+'</td>'+
           '<td data-l="מכשיר">'+(PH61(r.device)?'<b>'+esc(PH61(r.device))+'</b><br>':'')+'<small>'+esc(r.device||'')+'</small></td><td data-l="מה קרה"><b>'+esc(WHY61(r.err)[0])+'</b><br><small>'+esc(WHY61(r.err)[1])+'</small><br><small class="muted" dir="ltr">'+esc(r.err)+'</small></td></tr>').join('')+'</tbody></table></div>';};
     card.querySelector('#upf61d').onchange=load;await load();});
-  /* 🔌 בבק אופיס ← 👀 מבקרים: כל ניסיון להתקין או לעדכן בכבל מהמחשב (js/101-usb.js) — מי, איזה טלפון, האם מסונן, ומה יצא */
+  /* 🔌 בבק אופיס ← 👀 מבקרים: כל ניסיון להתקין או לעדכן בכבל מהמחשב (js/102-usb.js) — מי, איזה טלפון, האם מסונן, ומה יצא */
   const USB61={ok:['✅','הצליח'],fail:['❌','ההתקנה נכשלה'],stopped:['⛔','נעצר באמצע (כבל / חיבור)'],cancel:['↩️','לא בחר טלפון בחלון'],busy:['🔒','תוכנה אחרת במחשב תפסה את הטלפון'],
     denied:['🚫','הדפדפן לא קיבל גישה לטלפון'],conn_fail:['🔌','החיבור נכשל (לא אישר בטלפון / ניפוי באגים כבוי)'],old_android:['📟','אנדרואיד ישן מדי'],no_webusb:['🌐','דפדפן שלא תומך (לא כרום/אדג׳ במחשב)'],in_app:['📱','פתח את ההתקנה בכבל בתוך האפליקציה']};
   const usbWhat61=r=>(r.step==='connect'&&r.result==='ok')?['🔗','התחבר לטלפון']:(USB61[r.result]||['❓',r.result]);

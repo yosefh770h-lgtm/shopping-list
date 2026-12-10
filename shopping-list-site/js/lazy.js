@@ -33,7 +33,7 @@
   window.openBO=later('openBO');
   window.boOpenUser23=later('boOpenUser23');
 
-  /* 🔌 ההתקנה בכבל מהמחשב (js/101-usb.js) — חלון בתוך האתר, נטען רק כשפותחים אותו.
+  /* 🔌 ההתקנה בכבל מהמחשב (js/102-usb.js) — חלון בתוך האתר, נטען רק כשפותחים אותו.
      כל כפתור/קישור עם data-usb101 (ריק = האפליקציה הרגילה, "off" = האופליין) פותח אותו. קישור ישיר: yamshopping.com/#usb או #usb-offline,
      והכתובת הישנה usb-update.html מפנה לשם */
   const usbStub=function(which){return lazyLoad('usb').then(()=>{if(window.openUsb101===usbStub)throw new Error('openUsb101 לא נמצא');return window.openUsb101(which);})

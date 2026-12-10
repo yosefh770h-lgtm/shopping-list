@@ -4,7 +4,7 @@
    ומוצרים / סניפים / מתכונים נשמרים בטלפון ב-IndexedDB (ראו cachedLoad ב-index.html). */
 /* v15 (נובמבר 2026): מוחק את כל מה שנשמר עד עכשיו, כולל עותקים ישנים של האתר, וטוען מחדש פעם אחת חלונות פתוחים */
 const CACHE = 'yam-shopping-v15';
-/* 🔌 ההתקנה בכבל מהמחשב (js/101-usb.js) שומרת כאן את הקוד שלה, רכיב החיבור ושתי האפליקציות העדכניות, כדי שאפשר להתקין בכבל גם כשהמחשב בלי אינטרנט.
+/* 🔌 ההתקנה בכבל מהמחשב (js/102-usb.js) שומרת כאן את הקוד שלה, רכיב החיבור ושתי האפליקציות העדכניות, כדי שאפשר להתקין בכבל גם כשהמחשב בלי אינטרנט.
    נפרד מ-CACHE: לא נמחק כשמחליפים גרסה של האתר */
 const USB_CACHE = 'yam-usb-offline';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/app-192.png', './icons/app-512.png', './privacy.html', './terms.html', './accessibility.html', './logo.png', './logo-2.svg', './vendor/fonts/fonts-2.css', './favicon.png', './cities-il.json'];

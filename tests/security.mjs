@@ -287,7 +287,7 @@ await test('יציאה: גם כשהשרת נכשל — החיבור והנתונ
   const { ctx, page } = await newPage();
   const r = await page.evaluate(async () => {
     const calls = [];
-    sb = __stub({}); sb.auth.signOut = (o) => { calls.push(o ? o.scope : 'global'); return Promise.resolve(o ? {} : { error: { message: 'network' } }); };
+    sb = __stub({}); sb.auth.signOut = (o) => { calls.push(o ? o.scope : 'global'); return Promise.resolve({ error: { message: 'network' } }); };
     authUser = { id: 'u1', email: 'a@b.c' };
     ['sb-x-auth-token', 'yam_myprod_v1', 'yam_geo_cache_v1', 'yam_inbox_seen', 'yamh_mid'].forEach((k) => localStorage.setItem(k, '{}'));
     myProd = { 'פרטי': {} };
@@ -295,7 +295,8 @@ await test('יציאה: גם כשהשרת נכשל — החיבור והנתונ
     const left = ['sb-x-auth-token', 'yam_myprod_v1', 'yam_geo_cache_v1', 'yam_inbox_seen', 'yamh_mid'].filter((k) => localStorage.getItem(k) !== null);
     return { calls, left, myProd: Object.keys(myProd).length };
   });
-  assert(r.calls.join(',') === 'global,local', 'לא נוסתה יציאה מקומית: ' + r.calls);
+  // יוצאים רק מהמכשיר הזה (שאר המכשירים נשארים מחוברים; לנתק אותם: "מכשירים מחוברים")
+  assert(r.calls.join(',') === 'local', 'היציאה לא הייתה רק מהמכשיר הזה: ' + r.calls);
   assert(!r.left.length && !r.myProd, 'נשארו נתונים: ' + r.left);
   await ctx.close();
 });

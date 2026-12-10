@@ -84,7 +84,7 @@ async function keepOffline() {
     /* הדף הנפרד הישן (usb-update.html והקוד שלו) כבר לא בשימוש — מוחקים את העותק שלו, וקוד ישן של החלון */
     for (const k of await c.keys()) {
       const u = new URL(k.url), p = u.pathname;
-      if (p === '/usb-update.html' || p.startsWith('/js/pages/') || (p === '/js/101-usb.js' && p + u.search !== me)) await c.delete(k);
+      if (p === '/usb-update.html' || p.startsWith('/js/pages/') || (p === '/js/102-usb.js' && p + u.search !== me)) await c.delete(k);
     }
     await Promise.all([me, TANGO].filter(Boolean).map((u) => get(u).then((r) => c.put(u, r)).catch(() => null)));
     let ver = '';
