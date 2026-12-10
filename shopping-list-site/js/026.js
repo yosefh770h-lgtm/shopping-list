@@ -81,10 +81,12 @@ window.errCtx=errCtx;
   document.addEventListener('securitypolicyviolation',e=>{const d=e.effectiveDirective||e.violatedDirective||'';if(!/^script-src/.test(d)||injected(e))return;
     post('🛡️ CSP: '+d+' '+(e.blockedURI||''),(e.sourceFile||'').replace(location.origin,'')+':'+(e.lineNumber||0)+' '+String(e.sample||'').slice(0,80));});
   /* 💥 אפליקציה מגרסה 2.2: אם האפליקציה עצמה קרסה (או שחלון האתר קרס) — בפתיחה הבאה זה נשלח ליומן התקלות, פעם אחת.
-     2.3: עד 5 שממתינות (גם "האפליקציה נתקעה" ו-native), לכן שואלים שוב עד שאין. גרסאות קודמות מחזירות אחת ואז "" */
-  setTimeout(()=>{try{const y=window.YamApp;if(!y||typeof y.lastCrash!=='function')return;
-    for(let i=0;i<5;i++){const c=y.lastCrash();if(!c)break;const o=JSON.parse(c);
-      post(String(o.msg||'💥 האפליקציה נסגרה בגלל תקלה'),'native · '+String(o.where||'')+(o.at?' · '+new Date(+o.at).toISOString().slice(0,16).replace('T',' '):''));}}catch(e){}},6000);
+     2.3: עד 5 שממתינות (גם "האפליקציה נתקעה" ו-native), לכן שואלים שוב עד שאין. גרסאות קודמות מחזירות אחת ואז "".
+     דצמבר 2026: קוראים אותן מיד בטעינה (window.__appCrashes) — js/102-restore.js בודק שם אם חלון האתר נסגר הרגע, כדי לחזור לאותו מסך. נשלחות אחרי 6 שניות כמו קודם */
+  const crashes=window.__appCrashes=[];
+  try{const y=window.YamApp;if(y&&typeof y.lastCrash==='function')for(let i=0;i<5;i++){const c=y.lastCrash();if(!c)break;crashes.push(JSON.parse(c));}}catch(e){}
+  if(crashes.length)setTimeout(()=>{crashes.forEach(o=>{try{
+      post(String(o.msg||'💥 האפליקציה נסגרה בגלל תקלה'),'native · '+String(o.where||'')+(o.at?' · '+new Date(+o.at).toISOString().slice(0,16).replace('T',' '):''));}catch(e){}});},6000);
   /* קובץ שלא נטען בלי תקלה אחריו — נרשם בסוף הטעינה. והמשתמש מקבל כפתור לטעון מחדש (אחרת חלק מהכפתורים פשוט לא עובדים) */
   const jsFailBar=()=>{const f=window.__jsFail;if(!f||!f.length||isBot||document.getElementById('jsFailBar'))return;jsFail();
     const tt=(he,en)=>typeof T==='function'?T(he,en):he;

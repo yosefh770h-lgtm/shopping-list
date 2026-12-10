@@ -77,11 +77,11 @@ document.addEventListener('keydown',e=>{const hd=e.target.closest&&e.target.clos
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#paneList [data-ixdrag]')){e.preventDefault();e.stopPropagation();}},true);
 
 /* ---------- תמונה ---------- */
-function ixShrink(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const img=new Image();img.onerror=rej;img.onload=()=>{
+async function ixShrink(file){const img=await picCanvas(file,360);
   let max=360,q=0.72,d='';for(let k=0;k<8;k++){const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));
-    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);c.width=c.height=0;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);d=c.toDataURL('image/jpeg',q);picFree(c);
     if(d.length<=60000)break;if(q>0.5)q-=0.1;else max=Math.round(max*0.8);}
-  d.length<=90000?res(d):rej(new Error('too big'));};img.src=fr.result;};fr.readAsDataURL(file);});}
+  picFree(img);if(d.length>90000)throw new Error('too big');return d;}
 function ixPhotoHtml(it){return '<div class="ixph" id="ixph"><span class="il">'+T('תמונה של המוצר (למשל האריזה שצריך לקנות)','Product photo')+'</span>'+
   '<div class="ixphrow">'+(it.img?'<img src="'+esc(it.img)+'" alt="'+T('התמונה של '+esc(it.n),'Photo')+'">':'')+
   '<label class="btn sec ixpick">🖼️ '+(it.img?T('החלפת התמונה','Change photo'):T('הוספת תמונה מהגלריה','Add a photo from the gallery'))+'<input type="file" accept="image/*" id="ixFile" hidden></label>'+
