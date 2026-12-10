@@ -728,7 +728,8 @@ async function checkGoogleEnabled(){
   const b=document.querySelector('#btnGoogle');if(b)b.classList.toggle('off',googleEnabled===false);
   return googleEnabled;
 }
-checkGoogleEnabled();
+/* 📴 באפליקציה האופליין אין אינטרנט ואין כניסה עם גוגל — לא פונים לשרת בכלל */
+if(!OFF_APP)checkGoogleEnabled();
 /* 🔵 כניסה עם גוגל באפליקציה (מגרסה 2.0): גוגל לא מרשה להיכנס מתוך חלון של אפליקציה, לכן הכניסה נפתחת בדפדפן של הטלפון.
    בטוח (PKCE): הדפדפן מקבל רק קוד חד-פעמי, והקוד עובד רק יחד עם הסוד שנשמר כאן באפליקציה — אפליקציה אחרת שתתפוס אותו לא תוכל להשתמש בו.
    הדפדפן חוזר לאפליקציה דרך app-login.html, והאפליקציה טוענת את האתר עם app_code */
