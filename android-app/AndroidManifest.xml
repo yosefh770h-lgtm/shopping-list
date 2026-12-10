@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- רשימה קולית: אומרים את המוצרים והם נכנסים לרשימה -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 2.4: בלי זה המיקרופון בתוך חלון האפליקציה (ההקלטה דרך האתר) לא נפתח — "Could not start audio source" (Xiaomi F22 Pro). הרשאה רגילה, בלי שאלה למשתמש -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- "קרוב אליי" ומבצעים לפי מיקום -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
