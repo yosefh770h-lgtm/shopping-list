@@ -9,6 +9,7 @@
       sel  — איפה לשים את התווית (CSS). אם יש שם <span> ראשון (כמו בשורת הגדרות) — התווית נכנסת אליו, ליד הטקסט
       hit  — (לא חובה) לחיצה איפה מסמנת "ראו". ברירת מחדל: sel
       via  — (לא חובה) הכפתורים שפותחים את המסך שבו זה נמצא — מקבלים נקודה
+      when — (לא חובה) פונקציה: מציגים רק כשהיא מחזירה true (למשל לא באפליקציה האופליין)
    התווית יורדת לבד 45 יום אחרי הגרסה (לפי התאריך שלה ב-CHANGELOG), ואז אפשר למחוק את השורה.
    גם משתמשים חדשים וגם ותיקים רואים אותה — כך כל מי שנכנס יודע מה נוסף לאחרונה. */
 (function(){
@@ -17,15 +18,15 @@ const NEW100=[
   {id:'yamitop97',v:34, sel:'[data-v97top]',  via:['#btnMenu','[data-v97open]']},
   {id:'sugg98',   v:36, sel:'[data-r2s="sugg"]', via:['#btnMenu']},
   {id:'upd95',    v:31, sel:'#upd95>h3', hit:'#upd95', via:['.tab[data-t="prices"]']},
-  {id:'usb53',    v:35, sel:'.usb53', via:['#btnMenu','#miApk53']},
-  {id:'apps150',  v:38, sel:'#r2s4>h4', hit:'#r2s4', via:['#btnMenu']}
+  {id:'usb53',    v:35, sel:'.usb53,[data-r2s="usb"]', via:['#btnMenu']},
+  {id:'apps150',  v:38, sel:'#r2s4>h4', hit:'#r2s4', via:['#btnMenu'], when:()=>!window.OFF_APP}
 ];
 const DAYS=45;
 const L=(he,en)=>typeof prefs!=='undefined'&&prefs.lang==='en'?en:he;
 /* מתי יצאה כל גרסה — מתוך CHANGELOG */
 const dayOf=v=>{const c=(typeof CHANGELOG!=='undefined'?CHANGELOG:[]).find(x=>+x[0]===v);const t=c?Date.parse(c[1]):NaN;return isNaN(t)?Date.now():t;};
 function st(){let s=prefs.nw100;if(!s||typeof s!=='object'||!Array.isArray(s.s))s=prefs.nw100={s:[]};return s;}
-const live=()=>{const s=st(),now=Date.now();return NEW100.filter(f=>s.s.indexOf(f.id)<0&&now-dayOf(f.v)<DAYS*864e5);};
+const live=()=>{const s=st(),now=Date.now();return NEW100.filter(f=>(!f.when||f.when())&&s.s.indexOf(f.id)<0&&now-dayOf(f.v)<DAYS*864e5);};
 /* כשמסנכרנים בין מכשירים: מה שנלחץ באחד — נלחץ בכולם */
 window.nw100Merge=(a,b)=>{const ok=x=>x&&typeof x==='object'&&Array.isArray(x.s);if(!ok(a))return b;if(!ok(b))return a;
   const ids=NEW100.map(f=>f.id);
