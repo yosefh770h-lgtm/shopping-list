@@ -53,6 +53,8 @@ async function newPage(opts = {}) {
   if (process.env.OLD_WEBVIEW) await ctx.addInitScript(OLD_WEBVIEW);
   if (opts.init) await ctx.addInitScript(opts.init);
   if (opts.adblock) await ctx.addInitScript(() => { new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.id && /^yb(Side|Pop|Top)$/.test(n.id)) n.remove(); }))).observe(document, { childList: true, subtree: true }); });
+  // zxDelay: קורא ה-QR נטען לאט (כמו בטלפון איטי / שרת בדיקות עמוס)
+  if (opts.zxDelay) await ctx.route(/vendor\/zxing/, async (r) => { await new Promise((ok) => setTimeout(ok, opts.zxDelay)); r.continue(); });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -3075,7 +3077,8 @@ await test('📷 סורק QR של הסנכרון: ריבוע מלא ורק QR �
   const OFFUA = 'Mozilla/5.0 (Linux; Android 11; Qin3Ultra) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36 YamShoppingApp/2.2 YamShoppingOffline/1.1';
   // A = נגן בלי מצלמה
   const A = await newPage({ userAgent: OFFUA, init: () => { if (navigator.mediaDevices) navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'audiooutput', deviceId: 'x', label: '', groupId: '' }]; } });
-  const B = await newPage();
+  // B: הקורא נטען לאט — התמונה נבחרת לפני שהוא מוכן, וצריכה לחכות לו ולא להיבלע
+  const B = await newPage({ zxDelay: 2500 });
   await A.page.evaluate(() => { addItem('חומוס', ''); addItem('טחינה', ''); });
   await A.page.evaluate(() => offSyncOpen('qr'));
   await A.page.waitForSelector('#offQr .offqr svg', { timeout: 8000 });
@@ -3087,8 +3090,10 @@ await test('📷 סורק QR של הסנכרון: ריבוע מלא ורק QR �
   await B.page.evaluate(() => { localStorage.setItem('yamScanPhoto', '1'); offQrScan(); });
   await B.page.waitForSelector('#offQs #offQsPh input', { state: 'attached', timeout: 8000 });
   await B.page.locator('#offQs #offQsPh input').setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: png });
-  await B.page.waitForFunction(() => !document.querySelector('#offQs'), null, { timeout: 8000 });
-  assert(await B.page.evaluate(() => { const n = state.lists.flatMap((l) => l.items.map((i) => i.n)); return n.includes('חומוס') && n.includes('טחינה'); }), 'הסריקה לא סנכרנה');
+  await B.page.waitForFunction(() => !document.querySelector('#offQs'), null, { timeout: 8000 }).catch(async (e) => { throw new Error(e.message + ' HINT=' + await B.page.evaluate(() => (document.querySelector('#offQsHint') || {}).textContent)); });
+  // החלון נסגר ברגע שהקוד נקרא; פתיחת החבילה והמיזוג ממשיכים אחריו (unzip אסינכרוני) — מחכים לתוצאה עצמה
+  const synced = await B.page.waitForFunction(() => { const n = state.lists.flatMap((l) => l.items.map((i) => i.n)); return n.includes('חומוס') && n.includes('טחינה') && !!document.querySelector('.offsync .offpeers'); }, null, { timeout: 5000 }).then(() => true, () => false);
+  assert(synced, 'הסריקה לא סנכרנה');
   // סריקה אחת וזהו — בלי "עכשיו לסרוק בחזרה"
   assert(!(await B.page.evaluate(() => document.body.innerText.includes('בחזרה'))), 'אחרי הסריקה ביקשו לסרוק גם בכיוון ההפוך');
   // 🔗 שורה קטנה: עם מי סונכרן (שם/מכשיר + אופליין + גרסה)
