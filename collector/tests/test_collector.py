@@ -1503,6 +1503,30 @@ def test_receipt_known_sites():
     assert R.to_receipt("weezmo", wz)["items"][0]["barcode"] == "123456"
 
 
+FAKE_RL = "https://digi.rami-levy.co.il/AbCdEf0123456789"
+
+
+def test_receipt_rami_levy():
+    """רמי לוי (DIGI): הדף נבנה רק בדפדפן — קוראים את ה-API. weight בגרמים, ההנחה ב-additional_info"""
+    from yam import receipts as R
+    assert R.api_for(FAKE_RL) == ("ramilevy", "https://digi-api.rami-levy.co.il/api/client/documents/AbCdEf0123456789")
+    for bad in ("http://digi.rami-levy.co.il/AbCdEf0123456789", "https://digi.rami-levy.co.il.evil.com/AbCdEf0123456789",
+                "https://digi.rami-levy.co.il/invoices/AbCdEf0123456789/print", "https://digi.rami-levy.co.il/../x",
+                "https://digi.rami-levy.co.il/"):
+        assert R.api_for(bad) is None, bad
+    rl = {"data": {"items": [{"name": "חלב 3%", "code": "7290004131074", "price": "6.50", "quantity": "2", "total": "13.00"},
+                             {"name": "עגבניות", "code": "1", "price": "10.00", "quantity": "0", "weight": "1500", "total": "15.00"},
+                             {"name": "במבה", "code": "7290000066318", "price": "5.00", "quantity": "6", "total": "30.00",
+                              "additional_info": [{"key": "6 ב 20", "value": "-10.00"}]}],
+                   "company": {"name": "רמי לוי שיווק השקמה"}, "branch": {"name": "סניף לדוגמה"},
+                   "created_at": "2026-12-09T22:30:00Z", "payments": {"total": "48.00"}}}
+    rc = R.to_receipt("ramilevy", rl)
+    assert rc["store"] == "רמי לוי" and rc["branch"] == "סניף לדוגמה" and rc["date"] == "2026-12-10"  # 00:30 בישראל
+    assert rc["items"][1]["qty"] == 1.5 and rc["items"][1]["unit"] == "ק״ג" and rc["items"][1]["total"] == 15
+    assert rc["items"][2]["total"] == 20 and rc["items"][2]["deal"] == "6 ב 20" and rc["items"][2]["discount"] == 10
+    assert rc["check"]["ok"] is True
+
+
 def test_receipt_any_link_guards(monkeypatch):
     """לא מעבר לרשת פנימית, לשרת הזה או לכתובת המטא-דאטה של הענן"""
     from urllib.parse import urlsplit
