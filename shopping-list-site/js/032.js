@@ -16,16 +16,20 @@
   document.body.appendChild(b);
   const mi=q('#miA11y');if(mi)mi.hidden=true;
   let pos=null;try{pos=JSON.parse(localStorage.getItem('a11yFabPos')||'null');}catch(e){}
+  /* .mv32 = המשתמש גרר את הכפתור: המיקום שלו גובר על מיקום ברירת המחדל של העיצוב (site.css) */
+  if(pos)b.classList.add('mv32');
   const place=()=>{const w=innerWidth,h=innerHeight;let x=pos?pos.x*w:w-58,y=pos?pos.y*h:h*0.45;
     x=Math.max(6,Math.min(w-52,x));y=Math.max(60,Math.min(h-120,y));b.style.left=x+'px';b.style.top=y+'px';};
   place();addEventListener('resize',place);
   let st=null,moved=false;
   b.addEventListener('pointerdown',e=>{st={x:e.clientX,y:e.clientY,l:b.offsetLeft,t:b.offsetTop};moved=false;b.setPointerCapture(e.pointerId);});
-  b.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!moved&&Math.hypot(dx,dy)<6)return;moved=true;b.classList.add('drag');
+  b.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!moved&&Math.hypot(dx,dy)<6)return;moved=true;b.classList.add('drag','mv32');
     b.style.left=Math.max(6,Math.min(innerWidth-52,st.l+dx))+'px';b.style.top=Math.max(60,Math.min(innerHeight-120,st.t+dy))+'px';});
   const end=()=>{if(!st)return;st=null;b.classList.remove('drag');if(moved){pos={x:b.offsetLeft/innerWidth,y:b.offsetTop/innerHeight};try{localStorage.setItem('a11yFabPos',JSON.stringify(pos));}catch(e){}}};
   b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
   b.addEventListener('click',e=>{if(moved){e.preventDefault();moved=false;return;}openA11y();});
+  window.a11yFabReset=()=>{pos=null;try{localStorage.removeItem('a11yFabPos');}catch(e){}b.classList.remove('mv32');place();};
+  window.a11yFabMoved=()=>b.classList.contains('mv32');
 })();
 
 /* ================= 💬 הודעות קופצות של יאמי — המנהל כותב, וזה קופץ לכולם או למשתמש אחד ================= */

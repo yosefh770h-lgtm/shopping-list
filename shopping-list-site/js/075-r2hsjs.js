@@ -11,7 +11,7 @@
   const back=m.querySelector('.r2sh [data-r2close]');if(back)back.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   /* ההגדרות של ההדמיה מיד אחרי צבע הלוגו; הכפתורים הנוספים (התקנה, עסק) נשארים במקומם תחת "עוד" */
   const tc=m.querySelector('.r2tc');
-  (tc||m.querySelector('.r2pc')).insertAdjacentHTML('afterend','<div class="r2st" id="r2s1"></div><div class="r2st" id="r2s2"></div><div class="r2st" id="r2s3"></div><div class="r2more">'+tt('עוד','More')+'</div>');
+  (tc||m.querySelector('.r2pc')).insertAdjacentHTML('afterend','<div class="r2st" id="r2s1"></div><div class="r2st" id="r2s2"></div><div class="r2st" id="r2s4" hidden></div><div class="r2st" id="r2s3"></div><div class="r2more">'+tt('עוד','More')+'</div>');
   /* "מצב כהה" שהועבר לתפריט — כבר מופיע למעלה */
   m.querySelectorAll('.mgbody>button').forEach(b=>{if(/^\s*(מצב כהה|Dark mode)/.test(b.textContent))b.classList.add('r2dup');});
   /* הקבוצות תחת "עוד" סגורות — מסך הגדרות נקי כמו בהדמיה */
@@ -28,8 +28,23 @@
     const n=nat();
     /* 🎯 דיוק מוצרים: דלוק — אחרי הוספת מוצר מציעים לבחור את המוצר המדויק; כבוי — המוצר נוסף בדיוק כמו שנכתב */
     const pkSw=typeof srvShown==='function'&&srvShown()?sw('pick',tt('דיוק מוצרים','Exact products'),!(typeof state!=='undefined'&&state.pick53off))+'<p class="r2hint">'+tt('דלוק: אחרי שמוסיפים מוצר מוצגת בחירה של המוצר המדויק. כבוי: המוצר נוסף בדיוק כמו שכתבתם.','On: after adding an item you pick the exact product. Off: the item is added exactly as typed.')+'</p>':'';
-    $('#r2s3').innerHTML=pkSw+row('city',tt('העיר שלי','My city'),city?(typeof cityName==='function'?cityName(city):city):tt('לבחירה','Choose'))+(inapp?row('about',tt('על האפליקציה','About the app'),n&&n.ver?tt('גרסה ','Version ')+n.ver:''):'')+
+    apps(n);
+    $('#r2s3').innerHTML=pkSw+row('city',tt('העיר שלי','My city'),city?(typeof cityName==='function'?cityName(city):city):tt('לבחירה','Choose'))+(inapp?row('about',tt('על האפליקציה','About the app')):'')+
       (signed||(typeof state!=='undefined'&&state.user&&!state.user.offline)?row('out',tt('יציאה מהחשבון','Sign out'),'','out'):'');}
+  /* 📲 כרטיס האפליקציה: עדכונים, האפליקציה האופליין והתקנה — במקום אחד, בלי לחפש בתוך "עוד" */
+  let latest='';
+  if(inapp&&window.apkVer57)apkVer57().then(v=>{latest=v&&v.version||'';if(m.classList.contains('open'))draw();}).catch(()=>{});
+  const older=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x<y;}return false;};
+  function apps(n){const box=$('#r2s4');if(!box)return;if(window.OFF_APP){box.hidden=true;return;}
+    const off=row('offapp','📴 '+tt('האפליקציה האופליין','The offline app'),tt('בלי אינטרנט','No internet'));let h;
+    if(inapp){const cur=n&&n.ver||((navigator.userAgent||'').match(/YamShoppingApp\/([0-9.]+)/)||[])[1]||'',upd=latest&&cur&&older(cur,latest);
+      h='<h4>'+tt('האפליקציה','The app')+'</h4>'+'<button type="button" class="r2row" data-r2s="upd"><span>🔄 '+esc(tt('עדכוני האפליקציה','App updates'))+'</span>'+
+        (upd?'<span class="r2v r2new">'+esc(tt('יש גרסה ','New: ')+latest)+'</span>':'<span class="r2v">'+esc(cur?tt('גרסה ','Version ')+cur:'')+'</span>')+'</button>'+off;}
+    else{const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent||''),pwa=$('#miInstall');
+      h='<h4>'+tt('התקנת האפליקציה','Install the app')+'</h4>'+row('apk','🤖 '+tt('האפליקציה לאנדרואיד','The Android app'),tt('הורדה','Download'))+off+
+        (pwa&&!pwa.hidden?row('pwa','📲 '+(mob?tt('הוספה למסך הבית','Add to home screen'):tt('התקנה במחשב','Install on this computer')),''):'')+
+        (!mob&&'usb' in navigator?row('usb','🔌 '+tt('התקנה בכבל לטלפון','Install on a phone by cable'),tt('גם בלי אינטרנט בטלפון','Even with no internet on the phone')):'');}
+    box.innerHTML=h;box.hidden=false;}
   async function loadMail(){if(inapp||typeof sb==='undefined'||!sb||typeof authUser==='undefined'||!authUser)return;try{const {data,error}=await sb.rpc('email_weekly_get');if(!error){mailOn=!!data;draw();}}catch(e){}}
   m.addEventListener('click',async e=>{
     const pc=e.target.closest('.r2pc');if(pc){e.stopPropagation();if(e.target.closest('.r2pro'))click('miPro2');else click('miMe');return;}
@@ -46,6 +61,11 @@
     else if(k==='city'){if(typeof openMe==='function'){openMe('info');setTimeout(()=>{const c=$('#meCity');if(c){c.scrollIntoView({block:'center'});c.focus();}},350);}}
     else if(k==='sugg'){if(typeof openSugg98==='function')openSugg98();}
     else if(k==='about'){click('miAbout');}
+    else if(k==='upd'){m.classList.remove('open');if(window.openAppUpd66)openAppUpd66();}
+    else if(k==='offapp'){m.classList.remove('open');if(window.offDlSheet)offDlSheet();}
+    else if(k==='apk'){m.classList.remove('open');if(window.openApk53)openApk53('menu');}
+    else if(k==='pwa'){click('miInstall');}
+    else if(k==='usb'){m.classList.remove('open');window.open('/usb-update.html','_blank','noopener');}
     else if(k==='lang'){if(typeof openLang==='function')openLang();}
     else if(k==='out'){click('miLogout');}
   },true);

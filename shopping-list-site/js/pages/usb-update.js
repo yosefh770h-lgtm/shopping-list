@@ -2,8 +2,12 @@
    עובד בכרום/אדג' (גם בטלפון עם OTG). צריך "ניפוי באגים ב-USB" בטלפון, ואישור של המשתמש בדף ובטלפון.
    מכשיר מנוהל (Device Owner, למשל סינון): מציינים את זה ומשאירים את ההחלטה למשתמש. ההתקנה היא pm install רגיל,
    כך שמה שהסינון חוסם נשאר חסום — לא עוקפים שום חסימה. */
-const PKG = 'com.yamshopping.app';
-const APK = '/download/yamshopping.apk';
+/* שתי האפליקציות: הרגילה, והאפליקציה האופליין (בלי אינטרנט). ?app=offline בוחר מראש את האופליין */
+const APPS = {
+  reg: { pkg: 'com.yamshopping.app', apk: '/download/yamshopping.apk', ver: '/download/app-version.json', tag: '' },
+  off: { pkg: 'com.yamshopping.offline', apk: '/download/yamshopping-offline.apk', ver: '/download/offline-version.json', tag: 'אופליין ' },
+};
+const app = () => APPS[(document.querySelector('input[name="app"]:checked') || {}).value] || APPS.reg;
 const TMP = '/data/local/tmp/yamshopping-update.apk';
 const $ = (s) => document.querySelector(s);
 const st = (txt, cls) => { const e = $('#st'); e.textContent = txt || ''; e.className = cls || ''; };
@@ -44,7 +48,7 @@ function send(body) {
 function log(step, result, err) {
   try {
     const body = { p_step: step, p_result: result, p_device: info.device, p_android: info.android, p_managed: owner,
-      p_had: info.had, p_new: info.now, p_err: String(err || '').slice(0, 200), p_browser: browser(), p_at: new Date().toISOString() };
+      p_had: info.had && app().tag + info.had, p_new: info.now && app().tag + info.now, p_err: String(err || '').slice(0, 200), p_browser: browser(), p_at: new Date().toISOString() };
     send(body).then((ok) => { if (!ok) setQueue(queue().concat(body)); });
   } catch (e) {}
 }
@@ -80,12 +84,14 @@ async function keepOffline() {
     await c.put('/usb-update.html', page);
     await Promise.all(files.slice(1).map((u) => get(u).then((r) => c.put(u, r)).catch(() => null)));
     for (const k of await c.keys()) { const u = new URL(k.url); if (u.pathname === '/js/pages/usb-update.js' && u.pathname + u.search !== me) await c.delete(k); }
-    const vr = await get('/download/app-version.json'), ver = String((await vr.clone().json()).version || '');
-    if (ver && (ver !== await savedVer() || !(await c.match('/download/yamshopping.apk')))) {
-      await c.put('/download/yamshopping.apk', await get(APK));
-      await c.put('/__usb-ver', new Response(ver));
+    let ver = '';
+    for (const a of Object.values(APPS)) {
+      const vr = await get(a.ver), v = String((await vr.clone().json()).version || ''), key = '/__usb-ver' + (a.tag ? '-off' : '');
+      const had = await c.match(key);
+      if (v && (!had || v !== await had.text() || !(await c.match(a.apk)))) { await c.put(a.apk, await get(a.apk)); await c.put(key, new Response(v)); }
+      await c.put(a.ver, vr);
+      if (!a.tag) ver = v;
     }
-    await c.put('/download/app-version.json', vr);
     note.textContent = '💾 הדף והאפליקציה (גרסה ' + ver + ') שמורים במחשב הזה. בפעם הבאה אפשר לפתוח את הדף ולהתקין גם בלי אינטרנט.';
     note.hidden = false;
   } catch (e) {}
@@ -132,14 +138,48 @@ async function managedBy() {
 
 async function installedVersion() {
   try {
-    const out = await sh(['dumpsys', 'package', PKG]);
+    const out = await sh(['dumpsys', 'package', app().pkg]);
     const m = out.match(/versionName=([^\s]+)/);
     return m ? m[1] : '';
   } catch (e) { return ''; }
 }
 
 async function latest() {
-  try { const r = await fetch('/download/app-version.json', { cache: 'no-cache' }); return (await r.json()).version || ''; } catch (e) { return ''; }
+  try { const r = await fetch(app().ver, { cache: 'no-cache' }); return (await r.json()).version || ''; } catch (e) { return ''; }
+}
+
+/* 🪟 לפני שהדפדפן מציג את רשימת המכשירים שלו — הסבר קצר בתוך הדף, ורק אחרי "המשך" נפתחת הרשימה.
+   את הרשימה עצמה אי אפשר להחליף או לדלג עליה (כך הדפדפן מגן על המשתמש), אבל היא מופיעה רק בפעם הראשונה */
+function askFirst() {
+  return new Promise((done) => {
+    const box = $('#pre'), go = $('#preGo'), no = $('#preNo');
+    const end = (ok) => { box.hidden = true; go.onclick = no.onclick = box.onclick = null; document.removeEventListener('keydown', esc); done(ok); };
+    const esc = (e) => { if (e.key === 'Escape') end(false); };
+    go.onclick = () => end(true); no.onclick = () => end(false);
+    box.onclick = (e) => { if (e.target === box) end(false); };
+    document.addEventListener('keydown', esc);
+    box.hidden = false; go.focus();
+  });
+}
+
+/* מה מותקן בטלפון לעומת מה שבאתר — לפי האפליקציה שנבחרה (מתעדכן גם כשמחליפים בחירה אחרי החיבור) */
+async function versions() {
+  const [have, now] = await Promise.all([installedVersion(), latest()]);
+  info.had = have || ''; info.now = now || '';
+  $('#devHave').textContent = have || 'לא מותקנת';
+  $('#devNew').textContent = now || '?';
+  const btn = $('#install');
+  if (have && now && cmpVer(have, now) >= 0) {
+    $('#devMsg').textContent = '✅ בטלפון כבר יש את הגרסה העדכנית. אפשר להתקין שוב אם משהו לא עובד.';
+    btn.textContent = '🔁 להתקין שוב את אותה גרסה';
+  } else {
+    $('#devMsg').textContent = have ? 'יש גרסה חדשה. הרשימה והחשבון נשארים כמו שהם.' : 'האפליקציה עוד לא מותקנת בטלפון הזה.';
+    btn.textContent = have ? '⬆️ לעדכן לגרסה ' + now : '⬇️ להתקין את האפליקציה';
+  }
+  if (owner) $('#devMsg').textContent += ' 🛡️ המכשיר מנוהל על ידי תוכנה (' + owner + '), ולכן ההתקנה תצליח רק אם היא מאפשרת אותה.';
+  show('#install', true);
+  show('#openApp', !!have);
+  show('#done', true);
 }
 
 async function connect() {
@@ -152,8 +192,14 @@ async function connect() {
     M = M || await import('/vendor/tango-adb-2.6.4/tango-adb.min.js');
     const mgr = M.AdbDaemonWebUsbDeviceManager.BROWSER;
     if (!mgr) { log('connect', 'no_webusb'); fail('הדפדפן לא תומך בחיבור בכבל', 'פתחו את הדף במחשב, בכרום או באדג׳.'); return; }
-    st('בוחרים את הטלפון בחלון של הדפדפן…');
-    const dev = await mgr.requestDevice();
+    /* טלפון שכבר אושר במחשב הזה — מתחברים ישר, בלי שום חלון */
+    let dev = (await mgr.getDevices().catch(() => []))[0];
+    if (!dev) {
+      st('');
+      if (!(await askFirst())) { log('connect', 'cancel', 'pre'); return; }
+      st('בוחרים את הטלפון ברשימה של הדפדפן ולוחצים ״התחברות״…');
+      dev = await mgr.requestDevice();
+    }
     if (!dev) { log('connect', 'cancel'); st('לא נבחר טלפון. אם הוא לא מופיע ברשימה, בדקו ש״ניפוי באגים ב-USB״ דולק ושהכבל מעביר נתונים.', 'warn'); return; }
     let conn;
     try { conn = await dev.connect(); } catch (e) {
@@ -172,24 +218,9 @@ async function connect() {
     info.device = [brand, model].filter(Boolean).join(' '); info.android = release || '';
     show('#devBox', true);
     if (+sdk && +sdk < 24) { log('connect', 'old_android'); fail('גרסת האנדרואיד ישנה מדי', 'האפליקציה צריכה אנדרואיד 7 ומעלה.'); return disconnect(); }
-    let have, now;
-    [owner, have, now] = await Promise.all([managedBy(), installedVersion(), latest()]);
-    info.had = have || ''; info.now = now || '';
+    owner = await managedBy();
+    await versions();
     log('connect', 'ok');
-    $('#devHave').textContent = have || 'לא מותקנת';
-    $('#devNew').textContent = now || '?';
-    const btn = $('#install');
-    if (have && now && cmpVer(have, now) >= 0) {
-      $('#devMsg').textContent = '✅ בטלפון כבר יש את הגרסה העדכנית. אפשר להתקין שוב אם משהו לא עובד.';
-      btn.textContent = '🔁 להתקין שוב את אותה גרסה';
-    } else {
-      $('#devMsg').textContent = have ? 'יש גרסה חדשה. הרשימה והחשבון נשארים כמו שהם.' : 'האפליקציה עוד לא מותקנת בטלפון הזה.';
-      btn.textContent = have ? '⬆️ לעדכן לגרסה ' + now : '⬇️ להתקין את האפליקציה';
-    }
-    if (owner) $('#devMsg').textContent += ' 🛡️ המכשיר מנוהל על ידי תוכנה (' + owner + '), ולכן ההתקנה תצליח רק אם היא מאפשרת אותה.';
-    show('#install', true);
-    show('#openApp', !!have);
-    show('#done', true);
     st('');
   } catch (e) {
     const msg = String(e && (e.message || e));
@@ -212,7 +243,7 @@ async function install() {
   try {
     st('מורידים את האפליקציה מהאתר…');
     prog.value = 0; show('#prog', true);
-    const r = await fetch(APK, { cache: 'no-cache' });
+    const r = await fetch(app().apk, { cache: 'no-cache' });
     if (!r.ok) throw new Error('download ' + r.status);
     const total = +r.headers.get('content-length') || 0;
     const reader = r.body.getReader();
@@ -255,7 +286,7 @@ async function install() {
 
 async function openApp() {
   if (!adb) return;
-  try { await sh(['monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1']); st('▶️ האפליקציה נפתחה בטלפון.', 'ok'); } catch (e) { st('לא הצלחנו לפתוח. פתחו אותה בטלפון.', 'warn'); }
+  try { await sh(['monkey', '-p', app().pkg, '-c', 'android.intent.category.LAUNCHER', '1']); st('▶️ האפליקציה נפתחה בטלפון.', 'ok'); } catch (e) { st('לא הצלחנו לפתוח. פתחו אותה בטלפון.', 'warn'); }
 }
 
 async function disconnect(quiet) {
@@ -275,6 +306,12 @@ async function disconnect(quiet) {
     $('#agree').disabled = true;
     return;
   }
+  if (/[?&]app=off/i.test(location.search)) document.querySelector('input[name="app"][value="off"]').checked = true;
+  const mark = () => document.querySelectorAll('label.app').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
+  mark();
+  document.querySelectorAll('input[name="app"]').forEach((r) => r.addEventListener('change', () => { mark(); show('#errBox', false); if (adb) versions().catch(() => {}); }));
+  /* רכיב החיבור נטען מראש, כדי שרשימת המכשירים של הדפדפן תיפתח מיד אחרי "המשך" */
+  import('/vendor/tango-adb-2.6.4/tango-adb.min.js').then((m) => { M = M || m; }).catch(() => {});
   keepOffline();
   flushQueue();
   window.addEventListener('online', flushQueue);

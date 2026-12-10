@@ -916,9 +916,13 @@ await test('📦 2.3: קובץ העדכון נשמר באפליקציה — לה
   // לא היה קובץ — אין תיבה; בהגדרה "רק להוריד" הכפתור מוריד בלי להתקין
   await page.evaluate(() => openNatUpd66());
   assert(await page.locator('.saved66').isHidden(), 'אין קובץ — לא צריך תיבה');
-  await page.evaluate(() => document.querySelector('.mode66').scrollIntoView({ block: 'center' }));
-  await shot('1-חלון-העדכון-עם-הבחירה');
-  await page.locator('input[name="updMode66"][value="keep"]').check();
+  // ⚙️ הגדרות ← האפליקציה ← עדכוני האפליקציה: בוחרים "רק להוריד את הקובץ"
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#btnMenu').click(); }); await page.waitForTimeout(300);
+  await page.locator('#r2s4 [data-r2s="upd"]').click(); await page.waitForTimeout(300);
+  assert(await page.locator('input[name="updWay66"]').count() === 3, 'בהגדרות לא מופיעות 3 הדרכים לעדכן (רגיל, מסך אנדרואיד, רק להוריד)');
+  await shot('1-הגדרות-איך-לעדכן');
+  await page.locator('input[name="updWay66"][value="keep"]').check();
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); openNatUpd66(); });
   assert(/להוריד את הקובץ/.test(await page.locator('#nuGo66').innerText()), 'הכפתור לא השתנה ל"להוריד את הקובץ"');
   await page.locator('#nuGo66').click();
   assert((await page.evaluate(() => __calls)).includes('keep'), 'לא ביקש רק להוריד');
@@ -929,17 +933,17 @@ await test('📦 2.3: קובץ העדכון נשמר באפליקציה — לה
   await shot('2-הקובץ-ירד-ונשמר');
   for (const w of ['install', 'share', 'downloads']) await page.locator('[data-sv66="' + w + '"]').click();
   // טלפון עם סינון: ההתקנה נכשלה, הקובץ נשאר
-  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); prefs.updMode66 = 'install'; openNatUpd66(); yamNat66('update', 'install', 100, '2.3'); yamNat66('update', 'error', 0, 'install_2: INSTALL_FAILED_USER_RESTRICTED'); });
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); prefs.updWay66 = 'auto'; openNatUpd66(); yamNat66('update', 'install', 100, '2.3'); yamNat66('update', 'error', 0, 'install_2: INSTALL_FAILED_USER_RESTRICTED'); });
   assert(await page.locator('.saved66').isVisible() && await page.locator('#nuAlt66').isHidden(), 'אחרי כישלון — הקובץ השמור לא מוצג (או שמופיע שוב "להוריד בדפדפן")');
   await page.evaluate(() => document.querySelector('#nuSt66').scrollIntoView({ block: 'start' }));
   await shot('3-הטלפון-לא-התקין-הקובץ-שמור');
   // ⚙️ ← עדכוני האפליקציה
-  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); });
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); openAppUpd66(); });
   assert(await page.locator('.saved66').isVisible(), 'בהגדרות — הקובץ השמור לא מוצג');
   await shot('4-הגדרות-עדכוני-האפליקציה');
   await page.locator('[data-sv66="delete"]').click(); await page.locator('[data-sv66="delete"]').click();
   assert(await page.locator('.saved66').isHidden(), 'אחרי מחיקה — התיבה נשארה');
-  if (process.env.SHOTS) { await page.evaluate(() => { document.body.classList.add('dark'); __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); }); await shot('5-מצב-כהה'); }
+  if (process.env.SHOTS) { await page.evaluate(() => { document.body.classList.add('dark'); __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); document.querySelector('.sheet-close, [data-close]')?.click(); openAppUpd66(); }); await shot('5-מצב-כהה'); }
   const calls = await page.evaluate(() => __calls);
   assert(['do:install', 'do:share', 'do:downloads', 'do:delete'].every((c) => calls.includes(c)), 'פעולות חסרות: ' + calls);
   assert(!errors.length, errors.join(' | '));
@@ -3213,7 +3217,9 @@ await test('🎤🏠🔔 אפליקציה 2.2: כמה מוצרים בקול בל
 await test('📴 הורדת האפליקציה האופליין מתוך האפליקציה הרגילה: נשמרת ישר בתיקיית ההורדות (בלי דפדפן)', async () => {
   const init = () => { window.__saved = []; window.YamApp = { appInfo: () => '{"ver":"2.2"}', saveFile: (n, t, b) => window.__saved.push([n, t, b.length]) }; };
   const { ctx, page, errors } = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 YamShoppingApp/2.2', init });
-  assert(await page.evaluate(() => !!document.querySelector('#miOffApk')), 'אין "הורדת האפליקציה האופליין" בתפריט של האפליקציה');
+  await page.evaluate(() => document.querySelector('#btnMenu').click()); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => !!document.querySelector('#r2s4 [data-r2s="offapp"]')), 'אין "האפליקציה האופליין" בכרטיס האפליקציה בהגדרות');
+  await page.evaluate(() => document.querySelector('#hMenu').classList.remove('open'));
   await page.evaluate(() => offDlSheet()); await page.waitForTimeout(300);
   await page.click('#offDl');
   await page.waitForFunction(() => window.__saved.length > 0, null, { timeout: 15000 });
@@ -3863,6 +3869,39 @@ await test('📍 מבצעים בסניפים הקרובים: כתובת שנבח
   await page.waitForFunction(() => document.querySelector('#nmBody') && document.querySelector('#nmBody').textContent.includes('לא מדויק'), null, { timeout: 15000 });
   await shot('3-מיקום-לא-מדויק-הצעה-לתקן');
   await page.click('[data-nm="home"]'); await page.waitForFunction(() => document.querySelector('#ndBox .ndh').textContent.includes('יפו 100'), null, { timeout: 8000 });
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('♿ כפתור הנגישות הצף נגרר בטלפון (העיצוב החדש לא מקבע אותו), נשמר, וחוזר למקום מחלון הנגישות', async () => {
+  const { ctx, page, errors } = await newPage();
+  const box = async () => page.evaluate(() => { const r = document.querySelector('#a11yFab').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; });
+  const a = await box();
+  await page.mouse.move(a.x + 20, a.y + 20); await page.mouse.down(); await page.mouse.move(a.x - 120, a.y - 200, { steps: 8 }); await page.mouse.up();
+  const b = await box();
+  assert(Math.abs(b.x - a.x) > 80 && Math.abs(b.y - a.y) > 120, 'הכפתור לא זז: ' + JSON.stringify([a, b]));
+  await page.reload(); await page.waitForTimeout(1500);
+  const c = await box();
+  assert(Math.abs(c.x - b.x) < 6 && Math.abs(c.y - b.y) < 6, 'המיקום לא נשמר: ' + JSON.stringify([b, c]));
+  await page.evaluate(() => openA11y()); await page.waitForTimeout(300);
+  await page.click('[data-a11yfab]');
+  const d = await box();
+  assert(Math.abs(d.x - a.x) < 6 && Math.abs(d.y - a.y) < 6, 'לא חזר למקום: ' + JSON.stringify([a, d]));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🔌 התקנה בכבל: בוחרים גם את האפליקציה האופליין, ולפני חלון הדפדפן מופיע הסבר שלנו בדף', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1366, height: 860 }, init: () => {
+    window.__req = 0; Object.defineProperty(navigator, 'usb', { value: { getDevices: async () => [], requestDevice: async () => { window.__req++; throw new Error('NotFoundError: No device selected'); }, addEventListener() {} } }); } });
+  await page.goto(BASE.replace('index.html', 'usb-update.html?app=offline')); await page.waitForTimeout(800);
+  assert(await page.isChecked('input[name="app"][value="off"]'), '?app=offline לא בחר את האפליקציה האופליין');
+  await page.check('#agree'); await page.click('#connect'); await page.waitForSelector('#pre:not([hidden])', { timeout: 8000 });
+  assert(await page.evaluate(() => window.__req === 0), 'חלון הדפדפן נפתח לפני ההסבר שלנו');
+  await page.click('#preNo'); await page.waitForTimeout(200);
+  assert(await page.evaluate(() => document.querySelector('#pre').hidden && window.__req === 0), 'ביטול לא סגר את ההסבר, או שנפתח חלון הדפדפן');
+  await page.click('#connect'); await page.waitForSelector('#pre:not([hidden])'); await page.click('#preGo'); await page.waitForTimeout(500);
+  assert(await page.evaluate(() => window.__req === 1), 'אחרי "המשך" חלון הדפדפן לא נפתח');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
