@@ -3131,3 +3131,8 @@ body.dark .s98o[aria-checked="true"]{border-color:#8fb3e0;box-shadow:0 0 0 2px #
 .upd95mv li s{opacity:.8}
 body.dark .upd95k .dn b,body.dark .upd95brd i.dn{color:#8be0a8}body.dark .upd95k .up b,body.dark .upd95brd i.up{color:#ffaaaa}
 @media (max-width:420px){.upd95mvs{grid-template-columns:1fr}}
+/* 🆕 תווית "חדש" ונקודה על מה שפותח אותה (js/100-newtag.js) */
+.nw100{display:inline-block;margin-inline-start:8px;padding:0 7px;border-radius:999px;background:var(--accent,#1e3a5f);color:var(--panel,#fff);font-size:11px;font-weight:700;line-height:17px;letter-spacing:.2px;vertical-align:2px;white-space:nowrap;text-decoration:none}
+.nw100d{position:absolute;top:6px;inset-inline-end:6px;width:8px;height:8px;border-radius:50%;background:var(--pink,#ec8aa8);box-shadow:0 0 0 2px var(--hbg,#fff);pointer-events:none;font-style:normal}
+.nw100d.in{position:static;display:inline-block;vertical-align:middle;margin-inline-start:8px;box-shadow:none}
+.tab .nw100d{top:6px;inset-inline-end:calc(50% - 18px)}
