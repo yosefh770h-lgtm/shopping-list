@@ -958,6 +958,32 @@ await test('💥 קריסה ותקיעה של האפליקציה (YamApp.lastCra
   await ctx.close();
 });
 
+await test('🎤 הקלטה דרך האתר: מיקרופון ששולח שקט מוחלט (שיאומי) — מתחיל מחדש בלי סינון רעשים ומצליח', async () => {
+  const APP = 'Mozilla/5.0 (Linux; Android 12; F22 Pro Build/SP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.3';
+  const { ctx, page, errors } = await newPage({ userAgent: APP, init: () => {
+    window.YamApp = { appInfo: () => '{"ver":"2.3"}', speechStart: (id) => setTimeout(() => window.__yamSR(id, 'error', 'service-not-allowed'), 50), speechStop() {}, speechAbort() {} };
+    window.__gum = [];
+    navigator.mediaDevices.getUserMedia = async (c) => { window.__gum.push(c.audio && c.audio.echoCancellation);
+      const ac = new AudioContext(), dst = ac.createMediaStreamDestination();
+      if (c.audio && c.audio.echoCancellation === false) { const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(dst); o.start(); o.stop(ac.currentTime + 1); }
+      return dst.stream; };
+  } });
+  const r = await page.evaluate(async () => {
+    const calls = []; sb = { rpc: (n, a) => { if (n === 'log_client_error') calls.push(a.p_msg); return Promise.resolve({}); }, functions: { invoke: (n, o) => Promise.resolve({ data: { transcript: 'חלב לחם' }, error: null }) } };
+    authUser = { id: 'u1', email: 'u@example.com' };
+    const rec = new webkitSpeechRecognition(); let text = '', err = '';
+    rec.onresult = (e) => { text = e.results[0][0].transcript; }; rec.onerror = (e) => { err = e.error; };
+    rec.start();
+    for (let k = 0; k < 120 && !text && !err; k++) await new Promise((res) => setTimeout(res, 100));
+    return { text, err, gum: window.__gum, raw: localStorage.getItem('yam_sr_raw'), calls };
+  });
+  assert(r.text === 'חלב לחם', 'לא הגיע תמלול: ' + JSON.stringify(r));
+  assert(r.gum.length === 2 && r.gum[0] === true && r.gum[1] === false && r.raw === '1', 'לא ניסה שוב בלי סינון: ' + JSON.stringify(r));
+  assert(r.calls.some((m) => /שקט מוחלט/.test(m)) && r.calls.some((m) => /עובד בלי סינון/.test(m)), 'לא נרשם ביומן: ' + JSON.stringify(r.calls));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('הצהרת נגישות קיימת ומקושרת', async () => {
   const { ctx, page } = await newPage();
   const r = await page.evaluate(async () => ({ link: !!document.querySelector('a[href="accessibility.html"]'), page: (await fetch('accessibility.html')).ok }));
