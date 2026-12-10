@@ -36,7 +36,8 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
       if(!r._got){go('no-answer');return;}r._wd=setTimeout(function(){if(cur===r&&!r._c&&!r._heard)go('hang');},r.interimResults?4000:8000);},4000);
     function go(code){var old=r._id;try{A.speechAbort(old);}catch(e){}diag(code,Date.now()-r._t0);cloudRemember(code);var f=!r._got;r._id=++seq;var nid=r._id;setTimeout(function(){if(cur===r&&r._id===nid)cloud(r,f);},500);}}
   /* כל תקלה של זיהוי הדיבור בטלפון נרשמת ביומן התקלות (עד 5 ביום מכל טלפון), כדי שנדע מה קרה בדגם הזה */
-  function diag(code,ms){try{var k='yam_sr_diag',d=new Date().toDateString(),o=JSON.parse(localStorage.getItem(k)||'{}');if(o.d!==d)o={d:d,n:0};if(o.n>=5)return;o.n++;localStorage.setItem(k,JSON.stringify(o));
+  /* דצמבר 2026: להקלטה דרך האתר מונה נפרד (15 ביום) — ב-F22 Pro חמש התקלות של שירות הדיבור מילאו את המכסה, וממה שקרה בהקלטה עצמה לא נרשם כלום */
+  function diag(code,ms){try{var site=/^דרך האתר/.test(String(code)),k=site?'yam_sr_diag2':'yam_sr_diag',d=new Date().toDateString(),o=JSON.parse(localStorage.getItem(k)||'{}');if(o.d!==d)o={d:d,n:0};if(o.n>=(site?15:5))return;o.n++;localStorage.setItem(k,JSON.stringify(o));
     var c=SB();if(c)c.rpc('log_client_error',Object.assign({p_msg:'🎤 זיהוי דיבור בטלפון: '+code+' אחרי '+Math.round(ms/100)/10+' שניות',p_src:'speech',p_ua:navigator.userAgent.slice(0,200),p_ver:String(typeof APP_VERSION!=='undefined'?APP_VERSION:'')},window.errCtx?errCtx():{})).then(function(){},function(){});}catch(e){}}
   function cloudOn(){try{return Number(localStorage.getItem('yam_sr_cloud'))>Date.now();}catch(e){return false;}}
   function cloudRemember(code){try{localStorage.setItem('yam_sr_cloud',String(Date.now()+7*864e5));}catch(e){}}
@@ -46,7 +47,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
   function cloud(r,fresh){var id=r._id,dead=false,stream=null,ctx=null,chunks=[],rate=16000,heard=false,quiet=0,total=0,floor=1,blocks=0,ended=false,peak=0;
     var c=r._c={done:function(){if(!dead&&!ended)finish();},kill:function(){dead=true;cleanup();}};
     function live(){return !dead&&cur===r&&r._id===id;}
-    function cleanup(){try{stream&&stream.getTracks().forEach(function(t){t.stop();});}catch(e){}try{ctx&&ctx.close();}catch(e){}stream=ctx=null;}
+    function cleanup(){clearTimeout(wd);try{pr&&(pr.onaudioprocess=null);src&&src.disconnect();pr&&pr.disconnect();}catch(e){}try{stream&&stream.getTracks().forEach(function(t){t.stop();});}catch(e){}try{ctx&&ctx.close();}catch(e){}stream=ctx=pr=src=null;}
     /* גם תקלה בהקלטה דרך האתר נרשמת ביומן (בלי 'לא דיברו') — אחרת לא נדע למה זה לא עבד */
     function fail(code,why){cleanup();if(!live())return;if(code!=='no-speech'||why)diag('דרך האתר: '+code+(why?' · '+String(why).slice(0,200):''),Date.now()-r._t0);cur=null;fire(r,'error',{error:code});fire(r,'end',{});}
     if(fresh){fire(r,'start',{});fire(r,'audiostart',{});}
@@ -57,19 +58,30 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
           else say('🎤 כדי להקליט בטלפון הזה צריך להתחבר לחשבון','🎤 Please sign in to use voice on this phone');}catch(e){}},0);return;}
     try{if(!localStorage.getItem('yam_sr_cloud_tip')){localStorage.setItem('yam_sr_cloud_tip','1');say('🎤 בטלפון הזה ההקלטה נשלחת לפענוח בבינה המלאכותית ולא נשמרת','🎤 On this phone the recording is sent to AI for transcription and is not stored');}}catch(e){}
     /* המיקרופון עוד תפוס (שירות הדיבור של הטלפון שבוטל רגע לפני עוד לא שחרר אותו): מנסים שוב עד 3 פעמים, כל פעם אחרי 0.7 שניות */
-    var tries=0;function mic(){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).catch(function(e){
+    /* 🎤 דצמבר 2026: בחלק מהשיאומי (F22 Pro) "סינון רעשים" גורם למיקרופון לשלוח שקט מוחלט. אם בשנייה וחצי הראשונות אין שום צליל —
+       מתחילים מחדש בלי הסינון, וזוכרים את זה בטלפון (yam_sr_raw) */
+    var raw=false;try{raw=localStorage.getItem('yam_sr_raw')==='1';}catch(e){}var rawTried=raw,frames=0,pr=null,src=null,wd=0;
+    function why(){var t=stream&&stream.getAudioTracks()[0];return ' · ctx='+(ctx?ctx.state:'-')+' · track='+(t?t.readyState+(t.muted?'/muted':'')+(t.enabled?'':'/off'):'-')+' · עוצמה '+peak.toFixed(4)+(raw?' · בלי סינון':'');}
+    var tries=0;function mic(){return navigator.mediaDevices.getUserMedia({audio:raw?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).catch(function(e){
       if(e&&(e.name==='NotReadableError'||e.name==='AbortError')&&++tries<=3&&live())return new Promise(function(ok){setTimeout(ok,700);}).then(mic);throw e;});}
-    mic().then(function(s){
+    function go(){mic().then(function(s){
       stream=s;if(!live()){cleanup();return;}
-      ctx=new (window.AudioContext||window.webkitAudioContext)();var src=ctx.createMediaStreamSource(s),pr=ctx.createScriptProcessor(4096,1,1),sec=4096/ctx.sampleRate,step=ctx.sampleRate/rate;
-      pr.onaudioprocess=function(ev){if(!live()||ended)return;var d=ev.inputBuffer.getChannelData(0),n=Math.floor(d.length/step),o=new Float32Array(n),sum=0,i;
+      ctx=new (window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaStreamSource(s);pr=ctx.createScriptProcessor(4096,1,1);var sec=4096/ctx.sampleRate,step=ctx.sampleRate/rate;
+      try{if(ctx.state==='suspended')ctx.resume();}catch(e){}
+      /* אין בכלל צליל מהמיקרופון (העיבוד לא רץ) — מנסים להעיר, ואחרי 5 שניות עוצרים ורושמים למה (קודם זה נתקע בלי סוף) */
+      clearTimeout(wd);wd=setTimeout(function(){if(!live()||ended||frames)return;try{ctx&&ctx.resume();}catch(e){}
+        wd=setTimeout(function(){if(live()&&!ended&&!frames){ended=true;fail('audio-capture','אין קול מהמיקרופון'+why());}},2500);},2500);
+      pr.onaudioprocess=function(ev){if(!live()||ended)return;frames++;var d=ev.inputBuffer.getChannelData(0),n=Math.floor(d.length/step),o=new Float32Array(n),sum=0,i;
         for(i=0;i<d.length;i++)sum+=d[i]*d[i];for(i=0;i<n;i++)o[i]=d[Math.floor(i*step)];chunks.push(o);
-        var rms=Math.sqrt(sum/d.length);peak=Math.max(peak,rms);blocks++;if(blocks<=4)floor=Math.min(floor,rms);var thr=Math.max(0.012,floor*3);
+        var rms=Math.sqrt(sum/d.length);peak=Math.max(peak,rms);blocks++;if(blocks<=4)floor=Math.min(floor,rms);var thr=Math.max(0.012,Math.min(floor,0.02)*3); /* מי שמתחיל לדבר מיד — ה"רעש" של ההתחלה הוא כבר דיבור, אז לא מעל 0.06 */
         total+=sec;if(rms>thr){heard=true;quiet=0;}else quiet+=sec;
+        if(!rawTried&&total>=1.5&&peak<0.0001){rawTried=raw=true;diag('דרך האתר: המיקרופון שלח שקט מוחלט — מנסה בלי סינון רעשים'+why(),Date.now()-r._t0);
+          try{localStorage.setItem('yam_sr_raw','1');}catch(e){}chunks=[];total=0;quiet=0;blocks=0;floor=1;peak=0;frames=0;cleanup();if(live())go();return;}
         /* נעצרים: 2.5 שניות שקט אחרי דיבור, 7 שניות בלי דיבור בכלל, או חצי דקה */
-        if(heard&&quiet>2.5||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות · עוצמה מרבית '+peak.toFixed(4)+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
+        if(heard&&quiet>2.5||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
       src.connect(pr);pr.connect(ctx.destination);
-    }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')));});
+    }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')));});}
+    go();
     function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard){fail('no-speech');return;}
       var len=0;pcm.forEach(function(a){len+=a.length;});var buf=new DataView(new ArrayBuffer(44+len*2)),p=44;
       function w(o,str){for(var i=0;i<str.length;i++)buf.setUint8(o+i,str.charCodeAt(i));}
@@ -79,7 +91,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
       var fr=new FileReader();fr.onload=function(){if(!live())return;
         SB().functions.invoke('ai-chat',{body:{transcribe:{audio:fr.result,lang:String(r.lang||'he-IL')}}}).then(function(res){var d=res&&res.data;
           if(!live())return;
-          if(d&&d.transcript){r._heard=true;var alt={transcript:d.transcript,confidence:0.9},rs=[alt];rs.isFinal=true;rs.item=function(i){return this[i];};var l=[rs];l.item=function(i){return this[i];};
+          if(d&&d.transcript){try{if(raw&&!localStorage.getItem('yam_sr_rawok')){localStorage.setItem('yam_sr_rawok','1');diag('דרך האתר: עובד בלי סינון רעשים ✅',Date.now()-r._t0);}}catch(e){}r._heard=true;var alt={transcript:d.transcript,confidence:0.9},rs=[alt];rs.isFinal=true;rs.item=function(i){return this[i];};var l=[rs];l.item=function(i){return this[i];};
             cur=null;fire(r,'result',{resultIndex:0,results:l});fire(r,'end',{});return;}
           if(d&&(d.limited||d.disabled||d.banned))say(d.text||'🎤 ההקלטה לא זמינה כרגע','🎤 Voice is not available right now');
           else if(d&&d.transcript==='')return fail('no-speech');
