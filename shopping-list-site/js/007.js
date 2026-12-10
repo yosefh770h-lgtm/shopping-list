@@ -305,6 +305,8 @@ function size18(name){
   return {q:n,u:'unit'};
 }
 const UNIT18={kg:['לק"ג','/kg'],l:['לליטר','/L'],unit:['ליחידה','/unit']};
+/* 🥚 ביצים: השרת מחזיר pack — כמה ביצים, איזו מידה ומחיר לביצה (גם כשהרשת לא כתבה מידה בשם) */
+function eggTag(p,cur){if(!p||!p.eggs)return '';return '<small class="up18">🥚 '+p.eggs+' '+T('ביצים','eggs')+' · '+(p.size?T('מידה ','size ')+esc(p.size):T('מידה לא כתובה','size not stated'))+(p.per_egg?' · '+fmtPrice(p.per_egg,cur)+' '+T('לביצה','/egg'):'')+'</small>';}
 function unitTag18(name,price,cur,pre){const z=size18(name);if(!z||!(Number(price)>0))return '';if(z.q===1)return '';
   return (pre||'')+'<small class="up18" title="'+T('מחיר ליחידה, לפי הגודל שבשם המוצר','Unit price, from the size in the product name')+'">'+fmtPrice(rnd2(price/z.q),cur)+' '+T(UNIT18[z.u][0],UNIT18[z.u][1])+'</small>';}
 /* לשונית המחירים: השוואת סל מלא + מחשבון מחיר ליחידה, כל אחד בתיבה משלו */
@@ -477,7 +479,7 @@ function srvBasketMount(box,itemsArg){
     res.innerHTML=(fair?fair18Html(fair,T('החנויות','stores'),nm,cur,d.items.map((w,i)=>fair.common.includes(String(i))?'':w.q).filter(q=>!(d.missing||[]).includes(q))):'')+st.map((s,i)=>{const save=Math.round((s.regular-s.total)*100)/100;
       return '<details class="srvSt"><summary class="rkrow"><span class="rkn">'+(MED[i]||(i+1))+'</span><span><b>'+(s.online?'🌐 ':'')+esc(s.chain_name)+(s.brand?' · '+esc(s.brand):'')+'</b> '+esc(s.name||'')+'<small> · '+esc(srvAddr(s))+(s.km!=null&&!s.online?' · '+s.km+T(' ק"מ',' km'):'')+'</small></span>'+
         '<span class="amt">'+(save>0?'<s class="was18">'+fmtPrice(s.regular,cur)+'</s> ':'')+fmtPrice(s.total,cur)+'</span><small>'+(d.items.length===1?(s.lines[0]&&s.lines[0].found?thumb53(s.lines[0].code,s.lines[0].name,s.lines[0].q,'xs')+esc(s.lines[0].name)+(s.lines[0].deal?' · 🔥 '+esc(s.lines[0].deal.text||''):''):T('אין בחנות','not in this store')):T('יש מחיר ל-'+s.found+' מתוך '+d.items.length+' מוצרים',s.found+' of '+d.items.length+' items'))+(save>0?' · 🔥 '+T('חוסכים ','save ')+fmtPrice(save,cur):'')+'</small></summary>'+
-        s.lines.map(l=>'<div class="merow">'+(l.found&&thumb53(l.code)?thumb53(l.code,l.name,l.q):'<span>'+(l.found?'▫️':'🤷')+'</span>')+'<span class="grow">'+esc(l.q)+(l.qty>1?' ×'+l.qty:'')+(l.found?'<small>'+esc(l.name)+(l.deal?' · 🔥 '+esc(l.deal.text||T('מבצע','deal')):'')+'</small>'+(window.weighLine?weighLine(l,s):''):'<small>'+T('אין בחנות','not in this store')+'</small>')+'</span><b>'+(l.found?(l.deal&&l.cost<l.regular?'<s class="was18">'+fmtPrice(l.regular,cur)+'</s> ':'')+fmtPrice(l.cost,cur):'—')+'</b></div>').join('')+'</details>';}).join('')+
+        s.lines.map(l=>'<div class="merow">'+(l.found&&thumb53(l.code)?thumb53(l.code,l.name,l.q):'<span>'+(l.found?'▫️':'🤷')+'</span>')+'<span class="grow">'+esc(l.q)+(l.qty>1?' ×'+l.qty:'')+(l.found?'<small>'+esc(l.name)+(l.deal?' · 🔥 '+esc(l.deal.text||T('מבצע','deal')):'')+'</small>'+eggTag(l.pack,cur)+(window.weighLine?weighLine(l,s):''):'<small>'+T('אין בחנות','not in this store')+'</small>')+'</span><b>'+(l.found?(l.deal&&l.cost<l.regular?'<s class="was18">'+fmtPrice(l.regular,cur)+'</s> ':'')+fmtPrice(l.cost,cur):'—')+'</b></div>').join('')+'</details>';}).join('')+
       (d.missing&&d.missing.length?'<p class="muted-note">🤷 '+T('לא נמצאו: ','Not found: ')+d.missing.map(esc).join(', ')+'</p>':'')+
       '<button type="button" class="srvShare" data-srvshare="1">📤 '+T('לשתף כמה תעלה הקנייה','Share what the shopping will cost')+'</button>';
     res._share=()=>srvShareText(d,st,where);};

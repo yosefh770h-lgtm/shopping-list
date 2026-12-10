@@ -649,6 +649,75 @@ def closest_to(c, code, q, stores, pool=None, k=12):
     return [cd for _, cd in sorted(enumerate(found), key=score, reverse=True)][:k]
 
 
+# ביצים: "ביצים" בלי מספר = תבנית של 30 — מה שמשפחה קונה. בקבצים התבניות של 12/18 הכי נפוצות (ברקוד אחד לכל הרשתות),
+# ולכל רשת ברקוד משלה ל-30, אז בלי זה יצא "ביצים 18 M" ו"הכי זול" השווה 18 ביצים מול 30.
+# מה שהלקוח כותב קובע: "12 ביצים", "ביצים M", "ביצים 18 L".
+EGG_QWORDS = {"ביצים", "ביצה", "ביצי", "תבנית", "תבניות", "טריות", "טריים", "ארוזות", "ארוז", "משק", "יח", "יחידות", "של", "רגילות",
+              "l", "m", "s", "xl", "גדולות", "גדול", "בינוניות", "בינוני", "קטנות", "קטן", "ענק", "לארג", "מדיום"}
+EGG_COUNTS = (6, 10, 12, 15, 18, 20, 24, 30)
+EGG_DEFAULT = 30
+EGG_JUNK = re.compile(r"(סלט|אטרי|איטרי|נודלס|קינדר|שוקולד|פסטה|מיונז|ממרח|הפתעה|חביתה|אבקת|מקושקש|קשות|מבושל|קרם|עוגה|עוגי|ביסקוו|חלה|לחמני|ספגטי|פתיתים|"
+                      r"לביבות|קציצ|ביצי דג|קפוא|פסחא|צבע|מחזיק|קופסת|מתקן|קרטון ריק|שליו|אווז|ברווז|הודו|דגים|ממולא|במילוי|תבנית אפיה|תבנית לאפיה|סיליקון|מאפין|עגול|מלבנ)")
+EGG_KIND = re.compile(r"(אורגני|אומגה|חופש|כפרי|ביולוג|מועשר|שמש|דיאט|ללא כלוב)")
+
+
+def egg_want(q):
+    """אם הבקשה היא ביצים רגילות — (כמה ביצים, מידה או ""). אחרת None (גם "סלט ביצים", "ביצים אורגניות")."""
+    words = [SIZE_WORDS.get(w, w) for w in re.findall(r"\w+", norm(q).lower())]
+    if not any(w.startswith("ביצ") for w in words) or not all(w in EGG_QWORDS or w.isdigit() or w in ("l", "m", "s", "xl") for w in words):
+        return None
+    nums = [int(w) for w in words if w.isdigit() and int(w) in EGG_COUNTS]
+    size = next((w for w in words if w in ("l", "m", "s", "xl")), "")
+    return (nums[0] if nums else EGG_DEFAULT, size)
+
+
+def egg_pack(name, qty=None):
+    """תבנית ביצים לפי השם בסניף: (כמה ביצים, מידה, סוג אחר?) — או None כשזה לא ביצים לקנייה ("סלט ביצים", "אטריות ביצים")."""
+    n = norm(name).lower()
+    if not ("ביצ" in n or "תבנית" in n) or EGG_JUNK.search(n) or GRAMS.search(n):
+        return None
+    marks = _marks(n)[1]
+    nums = {int(x) for x in re.findall(r"(?<![\d.])\d{1,2}(?![\d.])", n) if int(x) in EGG_COUNTS}  # "30יח", "18יח'" — המספר צמוד למילה
+    count = nums.pop() if len(nums) == 1 else (int(qty) if qty and int(qty) in EGG_COUNTS and qty == int(qty) else 0)
+    size = next((m for m in ("xl", "l", "m", "s") if m in marks), "")
+    if "ביצ" not in n and not (count and size):  # "תבנית 30 L" כן; "תבנית קפיץ 30" (כלי אפייה) לא
+        return None
+    return count, size, bool(EGG_KIND.search(n))
+
+
+def egg_label(pack, price):
+    """מה מציגים ליד השם: כמה ביצים, איזו מידה (גם כשהרשת לא כתבה), ומחיר לביצה — להשוות 12 מול 30."""
+    count, size, _ = pack
+    if not count:
+        return None
+    return {"eggs": count, "size": size.upper(), "per_egg": round(price / count, 2) if price else None}
+
+
+def egg_candidates(c, want, stores, k=40):
+    """כל תבניות הביצים שנמכרות בסניפים, מסודרות: קודם הכמות שביקשו (30 כברירת מחדל), אחר כך המידה שביקשו
+    (ובלי מידה — L ואז M), רגילות לפני אורגניות/אומגה, ושם שכתוב בו המידה לפני שם בלי מידה.
+    מחזיר (בכמות שביקשו, כל השאר)."""
+    count, size = want
+    rows = []
+    for m in ('"ביצ"*', '"תבנית"*'):
+        rows += _fts_in(c, m, stores, limit=1500) if stores else _fts(c, m)
+    info = {r["code"]: r for r in c.execute(f"select code, name, qty from items where code in ({','.join('?' * len(rows))})",
+                                            [r["code"] for r in rows])} if rows else {}
+    pop = {r["code"]: r["pop"] for r in rows}
+    exact, other = [], []
+    for code in dict.fromkeys(r["code"] for r in rows):
+        r = info.get(code)
+        pk = r and egg_pack(r["name"], r["qty"])
+        if not pk or len(code) < 7:
+            continue
+        n, sz, kind = pk
+        score = (3 if size and sz == size else 0) - (2 if size and sz and sz != size else 0) \
+            + (0 if size else {"l": 1.5, "m": 1.0, "xl": 0.5}.get(sz, 0)) - 4 * kind + math.log1p(pop.get(code, 0)) / 3
+        (exact if n == count else other).append((score - abs(n - count) / 6 if n else score - 5, code))
+    by = lambda xs: [cd for _, cd in sorted(xs, reverse=True)]
+    return by(exact)[:k], by(other)[:k]
+
+
 def assumed_per_kg(name, price, pk, weighted):
     """פרי/ירק בלי נתון משקל בקובץ ("מלפפון" 7.90, בלי גרם/יחידות בשם) — ברשתות המחיר הזה הוא לק"ג. מסומן כהערכה."""
     if pk:
@@ -884,7 +953,15 @@ def prices(store: str = Query(..., max_length=40), items: str = Query(..., max_l
         similar = False
         codes = [it["code"]] if it.get("code") else []
         rows = find(codes)
-        if not rows:  # בלי מוצר מדויק, או שהמוצר שנבחר לא נמכר בסניף הזה — ההתאמות הקרובות
+        egg = None if codes or it.get("kg") else egg_want(it["q"])
+        if egg:  # "ביצים" = תבנית 30; כשאין בסניף בכמות שביקשו — רק הצעה (similar), לא נכנס לסכום
+            exact, other = egg_candidates(c, egg, [s["id"]])
+            codes = exact
+            rows = find(exact)
+            if not rows:
+                similar, codes = True, other
+                rows = find(other)
+        elif not rows:  # בלי מוצר מדויק, או שהמוצר שנבחר לא נמכר בסניף הזה — ההתאמות הקרובות
             pool = fresh_candidates if it.get("kg") else candidates
             if codes:
                 similar = True
@@ -917,6 +994,9 @@ def prices(store: str = Query(..., max_length=40), items: str = Query(..., max_l
                 x["similar"] = True
             if guess:
                 x["per_kg_guess"] = True
+            pack = egg and egg_pack(r["name"], r["qty"])
+            if pack and egg_label(pack, x["cost"] / max(1, it["qty"])):
+                x["pack"] = egg_label(pack, x["cost"] / max(1, it["qty"]))
             found.append(x)
         if it.get("kg"):  # מה שידוע המחיר שלו לק"ג קודם
             found.sort(key=lambda m: 0 if m.get("per_kg") else 1)
@@ -941,6 +1021,8 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
     for w in wanted:
         if w.get("code"):  # מוצר שנבחר מדויק — רק הוא, בכל הסניפים
             codes = [w["code"]]
+        elif not w.get("kg") and egg_want(w["q"]):  # ביצים: רק בכמות שביקשו (30), שלא ישווה 18 ביצים מול 30
+            codes = egg_candidates(c, egg_want(w["q"]), sid, k=80)[0]
         else:  # לפי משקל: יותר אפשרויות, כי לכל רשת קוד פנימי משלה לעגבניה בשקילה (ומה שחסר — בסניף עצמו, למטה)
             codes = fresh_candidates(c, w["q"], k=60, stores=sid) if w.get("kg") else candidates(c, w["q"], stores=sid)
         per_item.append(codes)
@@ -959,7 +1041,7 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
             if not pk and r["code"] in kg_codes:  # פרי/ירק בלי נתון משקל — המחיר לק"ג (הערכה)
                 pk, guess = assumed_per_kg(r["name"], r["price"], None, r["weighted"])
                 wtd = wtd or guess
-            have.setdefault(r["store"], {})[r["code"]] = (r["name"], r["price"], pk, wtd)
+            have.setdefault(r["store"], {})[r["code"]] = (r["name"], r["price"], pk, wtd, r["qty"])
 
     def pick(s, n, codes):
         by_kg = bool(wanted[n].get("kg"))
@@ -997,7 +1079,7 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
             if not code:
                 lines.append({"q": w["q"], "qty": w["qty"], "found": False})
                 continue
-            name, price, pk, wtd = have[r["id"]][code]
+            name, price, pk, wtd, pq = have[r["id"]][code]
             line = {"q": w["q"], "qty": w["qty"], "found": True, "code": code, "name": name, "price": price}
             if w.get("kg"):
                 t, reg, deal, pkgs = kg_cost(price, w["kg"], pk, wtd, promos.get((r["id"], code)))
@@ -1008,6 +1090,9 @@ def compare(items: str = Query(..., max_length=4000), city: str = Query("", max_
                 t, reg, deal = cost(price, w["qty"], promos.get((r["id"], code)))
                 if pk and wtd:
                     line["per_kg"] = pk
+                pack = egg_want(w["q"]) and egg_pack(name, pq)
+                if pack and egg_label(pack, t / max(1, w["qty"])):
+                    line["pack"] = egg_label(pack, t / max(1, w["qty"]))
             total, regular = total + t, regular + reg
             line.update(cost=t, regular=reg, deal=deal)
             lines.append(line)
