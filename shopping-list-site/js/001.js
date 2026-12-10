@@ -77,8 +77,8 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
         total+=sec;if(rms>thr){heard=true;quiet=0;}else quiet+=sec;
         if(!rawTried&&total>=1.5&&peak<0.0001){rawTried=raw=true;diag('דרך האתר: המיקרופון שלח שקט מוחלט — מנסה בלי סינון רעשים'+why(),Date.now()-r._t0);
           try{localStorage.setItem('yam_sr_raw','1');}catch(e){}chunks=[];total=0;quiet=0;blocks=0;floor=1;peak=0;frames=0;cleanup();if(live())go();return;}
-        /* נעצרים: 2.5 שניות שקט אחרי דיבור, 7 שניות בלי דיבור בכלל, או חצי דקה */
-        if(heard&&quiet>2.5||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
+        /* נעצרים: 1.6 שניות שקט אחרי דיבור (דצמבר 2026: היה 2.5 — הרגיש איטי), 7 שניות בלי דיבור בכלל, או חצי דקה */
+        if(heard&&quiet>1.6||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
       src.connect(pr);pr.connect(ctx.destination);
     }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')));});}
     go();
