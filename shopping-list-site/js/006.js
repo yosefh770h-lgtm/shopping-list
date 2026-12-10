@@ -1889,11 +1889,18 @@ storesPane.addEventListener('change',async e=>{
   if(e.target.id==='spImg'){const f=e.target.files[0];if(!f)return;try{postImg=await shrinkPic(f);flash(T('🖼️ התמונה צורפה','🖼️ Image attached'));}catch(err){flash('⚠️');}}
 });
 storesPane.addEventListener('input',e=>{if(e.target.id==='brCity'){brCity=e.target.value;renderBranchList();}});
-function shrinkPic(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();
-  img.onload=()=>{const max=900;let w=img.naturalWidth,h=img.naturalHeight;if(w>max){h=Math.round(h*max/w);w=max;}
-    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
-    let q=0.85,d=c.toDataURL('image/jpeg',q);while(d.length>1400000&&q>0.4){q-=0.1;d=c.toDataURL('image/jpeg',q);}res(d);};
-  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('bad image'));};img.src=url;});}
+/* 📉 תמונה מהמצלמה/מהגלריה → קנבס קטן (עד max פיקסלים בצד הארוך). בטלפון חלש צילום של 12-50 מגה-פיקסל תופס הרבה זיכרון,
+   ואנדרואיד סוגר את חלון האתר (נרשם ביומן התקלות "חסר זיכרון"). לכן: קישור זמני לקובץ ולא קריאה שלו לטקסט ארוך (base64),
+   ומיד אחרי הציור משחררים את התמונה המקורית. כל מקטיני התמונות באתר עוברים דרך כאן. picFree(c) משחרר את הקנבס כשגמרנו */
+function picCanvas(file,max,byWidth){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();
+  const end=()=>{URL.revokeObjectURL(url);img.onload=img.onerror=null;img.removeAttribute('src');};
+  img.onload=()=>{try{const w0=img.naturalWidth,h0=img.naturalHeight;if(!w0||!h0)throw new Error('bad image');
+      const sc=Math.min(1,max/(byWidth?w0:Math.max(w0,h0)));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w0*sc));c.height=Math.max(1,Math.round(h0*sc));
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);end();res(c);}catch(e){end();rej(e);}};
+  img.onerror=()=>{end();rej(new Error('bad image'));};img.src=url;});}
+function picFree(c){try{c.width=c.height=0;}catch(e){}}
+async function shrinkPic(file){const c=await picCanvas(file,900,true);
+  let q=0.85,d=c.toDataURL('image/jpeg',q);while(d.length>1400000&&q>0.4){q-=0.1;d=c.toDataURL('image/jpeg',q);}picFree(c);return d;}
 
 /* ================= עדכונים לאתר — מוצגים פעם אחת, מאשרים אחרי שקוראים הכל ================= */
 async function checkUpdates(){

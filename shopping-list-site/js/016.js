@@ -370,7 +370,7 @@ VIEWS.ads=async function(){
   const goSync=()=>{const act=adAction($('#adLink').value.trim());$('#adGo').value=act||($('#adLink').value.trim()?'url':'');$('#adLinkBox').hidden=$('#adGo').value!=='url';};
   $('#adGo').onchange=()=>{const g=$('#adGo').value;$('#adLink').value=g==='url'?(adAction($('#adLink').value.trim())?'':$('#adLink').value):g?'https://www.yamshopping.com/?a='+g:'';$('#adLinkBox').hidden=g!=='url';preview();if(g==='url')$('#adLink').focus();};
   $('#adTpl').onclick=e=>{const b=e.target.closest('[data-tpl]');if(!b)return;const t=AD_TPL[+b.dataset.tpl];$('#adTitle').value=t.title;$('#adBody').value=t.body;$('#adEmoji').value=t.emoji;$('#adTheme').value=t.theme;imgData='';$('#adImgUrl').value='';$('#adFile').value='';preview();};
-  $('#adFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{imgData=await shrinkImage(f);$('#adImgUrl').value='';preview();flash('🖼️ התמונה נטענה ('+Math.round(imgData.length/1024)+'KB)');}catch(err){flash('⚠️ לא הצלחתי לקרוא את התמונה');}};
+  $('#adFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{imgData=await shrinkPic(f);$('#adImgUrl').value='';preview();flash('🖼️ התמונה נטענה ('+Math.round(imgData.length/1024)+'KB)');}catch(err){flash('⚠️ לא הצלחתי לקרוא את התמונה');}};
   $('#adImgClear').onclick=()=>{imgData='';$('#adImgUrl').value='';$('#adFile').value='';preview();};
   /* 🎬 הסרטון עולה ל-Supabase Storage (דלי clips), ובפרסומת נשמרת רק הכתובת */
   $('#adVidFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
@@ -418,13 +418,6 @@ VIEWS.ads=async function(){
     if(b.dataset.act==='del'&&(await uiConfirm('למחוק את הפרסומת?'))&&await ok(sb.from('ads').delete().eq('id',id),'🗑️ נמחקה')){
       const v=safeVideo(a.video);if(v&&!ads.some(x=>x.id!==id&&x.video===v))sb.storage.from(v.includes('/public/clips/')?'clips':'ad-videos').remove([v.split('/').pop()]).then(()=>{},()=>{});show('ads');}};
 };
-/* מקטין תמונה לפני השמירה (עד 900 פיקסלים רוחב) כדי שתיטען מהר גם בטלפון */
-function shrinkImage(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();
-  img.onload=()=>{const max=900;let w=img.naturalWidth,h=img.naturalHeight;if(w>max){h=Math.round(h*max/w);w=max;}
-    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
-    let q=0.85,d=c.toDataURL('image/jpeg',q);while(d.length>1400000&&q>0.4){q-=0.1;d=c.toDataURL('image/jpeg',q);}res(d);};
-  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('bad image'));};img.src=url;});}
-
 VIEWS.updates=async function(){
   const {data}=await sb.from('site_updates').select('*').order('created_at',{ascending:false}).limit(100);
   const ups=data||[];
