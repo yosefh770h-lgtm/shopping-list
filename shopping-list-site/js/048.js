@@ -42,7 +42,7 @@ function myStDrawOne(d){const cur=myCurrency();const s=d.store||{};
   let h='<div class="mystres1"><p class="muted-note">🏪 <b>'+esc(myStLabel(s))+'</b>'+(myStAddr(s)?' · '+esc(myStAddr(s)):'')+'</p>';
   (d.items||[]).forEach(it=>{
     h+=(d.items.length>1?'<h4 class="mysth">'+esc(it.q)+(it.qty>1?' ×'+it.qty:'')+'</h4>':'');
-    h+=it.matches&&it.matches.length?it.matches.map((m,i)=>'<div class="merow"><span>'+(i===0?'✅':'▫️')+'</span>'+thumb53(m.code,m.name,it.q)+'<span class="grow">'+esc(m.name)+'<small>'+(m.deal?'🔥 '+esc(m.deal.text||T('מבצע','deal'))+(m.deal.until?' · '+T('עד ','until ')+esc(m.deal.until):''):'')+unitTag18(m.name,m.price,cur,m.deal?' · ':'')+'</small></span><b>'+(m.deal&&m.cost<m.regular?'<s class="was18">'+fmtPrice(m.regular,cur)+'</s> ':'')+fmtPrice(m.cost,cur)+'</b></div>').join(''):'<p class="muted-note">🤷 '+T('לא נמצא בחנות הזו','Not found in this store')+'</p>';});
+    h+=it.matches&&it.matches.length?it.matches.map((m,i)=>'<div class="merow"><span>'+(i===0?'✅':'▫️')+'</span>'+thumb53(m.code,m.name,it.q)+'<span class="grow">'+esc(m.name)+'<small>'+(m.deal?'🔥 '+esc(m.deal.text||T('מבצע','deal'))+(m.deal.until?' · '+T('עד ','until ')+esc(m.deal.until):''):'')+(m.pack?eggTag(m.pack,cur):unitTag18(m.name,m.price,cur,m.deal?' · ':''))+'</small></span><b>'+(m.deal&&m.cost<m.regular?'<s class="was18">'+fmtPrice(m.regular,cur)+'</s> ':'')+fmtPrice(m.cost,cur)+'</b></div>').join(''):'<p class="muted-note">🤷 '+T('לא נמצא בחנות הזו','Not found in this store')+'</p>';});
   return h+'</div>';}
 /* תוצאה: כמה סניפים — דירוג, ולרשימה גם טבלה מוצר מול סניף */
 function myStDrawMany(d){const cur=myCurrency();const MED=['🥇','🥈','🥉'];const st=(d.stores||[]);const n=(d.items||[]).length;
