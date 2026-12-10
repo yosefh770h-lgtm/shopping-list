@@ -172,7 +172,7 @@ function ways66(n){const w=Array.isArray(n.installWays)?n.installWays:[];
     (w.includes('root')?row('root','🔑','התקנה דרך רוט','Install with root','רק לטלפון עם רוט: אפליקציית הרוט תשאל אם לאשר. מתאים למשל לשיאומי שבו רק זה עובד. האפליקציה תיסגר ותתעדכן.','Rooted phones only: your root app will ask to allow it. The app closes and updates.'):'')+
     '<a class="apkdl53" href="'+APK66+'" download="yamshopping.apk">🌐 '+T('להוריד בדפדפן ולהתקין','Download in the browser and install')+'</a>'+
     '<p class="muted-note">'+T('הקובץ יורד בדפדפן של הטלפון. פותחים אותו מההורדות ולוחצים "עדכון". עובד גם כשכל השאר לא.','The file downloads in the phone browser. Open it from downloads and tap "Update".')+'</p>'+
-    '<p class="muted-note">🔌 '+T('או מהמחשב בכבל: פותחים במחשב את yamshopping.com/usb-update.html ומחברים את הטלפון (צריך "ניפוי באגים ב-USB").','Or from a computer by cable: open yamshopping.com/usb-update.html on the computer and connect the phone (needs USB debugging).')+'</p></details>';}
+    '<p class="muted-note">🔌 '+T('או מהמחשב בכבל: פותחים את האתר במחשב, ⚙️ הגדרות ← האפליקציה ← 🔌 התקנה בכבל, ומחברים את הטלפון (צריך "ניפוי באגים ב-USB").','Or from a computer by cable: open the site on the computer, ⚙️ Settings → The app → 🔌 Install by cable, and connect the phone (needs USB debugging).')+'</p></details>';}
 window.openNatUpd66=openNatUpd66;
 /* ---------- 📦 2.3: קובץ העדכון שנשמר באפליקציה ----------
    טלפון שיכול להתקין — מתעדכן ישר כמו תמיד. טלפון שלא (סינון שמנהל את הטלפון, לא אישרו "ממקור זה", ההתקנה נכשלה) —
@@ -212,7 +212,7 @@ function openAppUpd66(){const n=nat()||{},cur=n.ver||((navigator.userAgent||'').
     (ws.length>1?'<h4 class="auh66">'+T('איך לעדכן','How to update')+'</h4><div class="auw66" role="radiogroup">'+
       ws.map(([k,ic,he,en,nh,ne])=>'<label class="auo66"><input type="radio" name="updWay66" value="'+k+'"'+(k===w?' checked':'')+'><span><b>'+ic+' '+T(he,en)+'</b><small>'+T(nh,ne)+'</small></span></label>').join('')+'</div>'+
       '<p class="muted-note">'+T('נשמר במכשיר הזה.','Saved on this device.')+'</p>':'')+
-    '<div class="aul66"><a href="'+APK66+'" download="yamshopping.apk">🌐 '+T('להוריד בדפדפן','Download in the browser')+'</a><a href="/usb-update.html" target="_blank" rel="noopener">🔌 '+T('בכבל מהמחשב','By cable from a computer')+'</a></div></div>');
+    '<div class="aul66"><a href="'+APK66+'" download="yamshopping.apk">🌐 '+T('להוריד בדפדפן','Download in the browser')+'</a><a href="/#usb" data-usb101="reg">🔌 '+T('בכבל מהמחשב','By cable from a computer')+'</a></div></div>');
   savedBoxes66();
   (window.apkVer57?apkVer57():Promise.resolve(null)).then(v=>{const nw=$66('#auNew66'),go=$66('#auGo66');if(!nw||!go)return;const lv=v&&v.version||'';nw.textContent=lv||cur;
     const newer=lv&&cur&&cmp66(cur,lv)<0;$66('#auOk66').hidden=!!newer||!lv;go.hidden=!newer;if(!newer)return;nw.classList.add('new66');

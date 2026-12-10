@@ -513,7 +513,7 @@ function dlSheet(){
     '<li>'+T('אם הטלפון שבו תשתמשו בלי אינטרנט: מעבירים אליו את הקובץ בכבל USB, בכרטיס זיכרון או בבלוטות\'.','For a phone without internet: copy the file over by USB cable, memory card or Bluetooth.')+'</li>'+
     '<li>'+T('פותחים את הקובץ בטלפון. אם הוא שואל — מאשרים "התקנה ממקור זה", ואז "התקנה".','Open the file. If asked, allow "Install from this source", then Install.')+'</li>'+
     '<li>'+T('פותחים את "רשימת קניות אופליין", כותבים שם — ונכנסים.','Open the app, type a name, and you are in.')+'</li></ol>'+
-    (!/YamShoppingApp\/|Android|iPhone|iPad/i.test(navigator.userAgent||'')?'<a class="apkdl53 usb53" href="/usb-update.html?app=offline" target="_blank" rel="noopener">🔌 '+T('להתקין ישר לטלפון בכבל מהמחשב','Install straight to the phone by cable')+'</a>'+
+    (!/YamShoppingApp\/|Android|iPhone|iPad/i.test(navigator.userAgent||'')?'<a class="apkdl53 usb53" href="/#usb-offline" data-usb101="off">🔌 '+T('להתקין ישר לטלפון בכבל מהמחשב','Install straight to the phone by cable')+'</a>'+
       '<p class="muted-note">'+T('מחברים את הטלפון או הנגן בכבל, והאתר מתקין בעצמו. בלי להעביר קבצים, וגם לטלפון בלי אינטרנט.','Connect the phone or player by cable and the site installs it. No file copying, even with no internet on the phone.')+'</p>':'')+
     '<p class="muted-note">🔗 '+T('לשלוח למישהו: ','To share: ')+'<span dir="ltr">yamshopping.com/#offapk</span></p></div>');}
 window.offDlSheet=dlSheet;

@@ -32,4 +32,16 @@
     return stub;};
   window.openBO=later('openBO');
   window.boOpenUser23=later('boOpenUser23');
+
+  /* 🔌 ההתקנה בכבל מהמחשב (js/101-usb.js) — חלון בתוך האתר, נטען רק כשפותחים אותו.
+     כל כפתור/קישור עם data-usb101 (ריק = האפליקציה הרגילה, "off" = האופליין) פותח אותו. קישור ישיר: yamshopping.com/#usb או #usb-offline,
+     והכתובת הישנה usb-update.html מפנה לשם */
+  const usbStub=function(which){return lazyLoad('usb').then(()=>{if(window.openUsb101===usbStub)throw new Error('openUsb101 לא נמצא');return window.openUsb101(which);})
+    .catch(e=>{console.warn('lazy usb',e);if(typeof flash==='function')flash('⚠️ ההתקנה בכבל לא נטענה — בודקים את החיבור ומנסים שוב');});};
+  window.openUsb101=usbStub;
+  document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('[data-usb101]');if(!a)return;e.preventDefault();window.openUsb101(a.dataset.usb101||'reg');});
+  const usbLink=d=>{const h=location.hash,q=d?'':location.search;
+    if(/^#usb(-off(line)?)?$/i.test(h)||/[?&]usb(=|&|$)/i.test(q)||(!d&&location.pathname==='/usb-update.html'))
+      setTimeout(()=>window.openUsb101(/off/i.test(h+q)?'off':'reg'),d||600);};
+  addEventListener('load',()=>usbLink(0));addEventListener('hashchange',()=>usbLink(1));
 })();

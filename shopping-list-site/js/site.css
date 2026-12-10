@@ -3157,3 +3157,62 @@ body.dark .upd95k .dn b,body.dark .upd95brd i.dn{color:#8be0a8}body.dark .upd95k
 .nw100d{position:absolute;top:6px;inset-inline-end:6px;width:8px;height:8px;border-radius:50%;background:var(--pink,#ec8aa8);box-shadow:0 0 0 2px var(--hbg,#fff);pointer-events:none;font-style:normal}
 .nw100d.in{position:static;display:inline-block;vertical-align:middle;margin-inline-start:8px;box-shadow:none}
 .tab .nw100d{top:6px;inset-inline-end:calc(50% - 18px)}
+/* 🔌 התקנה בכבל מהמחשב — חלון בתוך האתר (js/101-usb.js, דצמבר 2026) */
+#usb101{position:fixed;z-index:60}
+#usb101 [hidden]{display:none!important}
+#usb101 .u1panel{max-width:640px}
+#usb101 .u1body{flex:1;min-height:0;overflow-y:auto;padding:4px 18px 18px;color:var(--text);line-height:1.6;font-size:15px}
+#usb101 .u1lead{margin:0 0 10px;font-size:16px}
+#usb101 .u1h{margin:16px 0 6px;font-size:15px;color:var(--hdr2,#1e3a5f)}
+body.dark #usb101 .u1h{color:#9cc3ef}
+#usb101 .u1p{margin:4px 0 8px}
+#usb101 .u1m{margin:6px 0;font-size:13px;color:var(--muted)}
+#usb101 a{color:var(--hdr2,#1e3a5f)}
+body.dark #usb101 a{color:#9cc3ef}
+#usb101 .u1apps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){#usb101 .u1apps{grid-template-columns:1fr}}
+#usb101 label.u1app{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:11px 13px;cursor:pointer;background:var(--panel)}
+#usb101 label.u1app input{width:18px;height:18px;margin:3px 0 0;flex:none;accent-color:#1e3a5f}
+#usb101 label.u1app b{display:block;font-size:15px}
+#usb101 label.u1app small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45}
+#usb101 label.u1app.on{border-color:#1e3a5f;background:rgba(30,58,95,.06)}
+body.dark #usb101 label.u1app.on{border-color:#9cc3ef;background:rgba(156,195,239,.08)}
+#usb101 details{margin:6px 0}
+#usb101 summary{cursor:pointer;font-weight:700;color:var(--hdr2,#1e3a5f);padding:4px 0}
+body.dark #usb101 summary{color:#9cc3ef}
+#usb101 .u1brands details{border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin:6px 0}
+#usb101 .u1brands summary{font-weight:600;color:var(--text)}
+#usb101 .u1brands ol{margin:6px 0 4px;padding-inline-start:20px}
+#usb101 .u1brands li{margin:4px 0;font-size:14px}
+#usb101 label.u1agree{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin:14px 0 4px}
+#usb101 label.u1agree input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:#1e3a5f}
+#usb101 .u1go,#usb101 .u1sec{font:inherit;font-weight:700;font-size:15px;border-radius:12px;padding:12px 18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#usb101 .u1go{background:#1e3a5f;color:#fff;border:0}
+#usb101 #u1Conn{width:100%;margin-top:10px;padding:14px;font-size:16px}
+body.dark #usb101 .u1go{background:#2c4f7c}
+#usb101 .u1go[disabled]{opacity:.45;cursor:not-allowed}
+#usb101 .u1sec{background:transparent;color:var(--text);border:1.5px solid var(--line)}
+#usb101 .u1row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+#usb101 .u1box{border:1px solid var(--line);border-radius:12px;padding:10px 13px;margin:10px 0;background:rgba(30,58,95,.05)}
+body.dark #usb101 .u1box{background:rgba(156,195,239,.06)}
+#usb101 .u1box p{margin:4px 0}
+#usb101 .u1box.warn{border-color:#c98a1b}
+#usb101 .u1box.bad{border-color:#b23b3b}
+#usb101 .u1box.ok{border-color:#2e7d32}
+#usb101 ol.u1steps,#usb101 ol.u1fix{list-style:none;padding:0;margin:4px 0 10px;counter-reset:s}
+#usb101 ol.u1steps li,#usb101 ol.u1fix li{counter-increment:s;position:relative;padding:9px 40px 9px 0;border-top:1px solid var(--line)}
+#usb101 ol.u1steps li:first-child,#usb101 ol.u1fix li:first-child{border-top:0}
+#usb101 ol.u1steps li::before,#usb101 ol.u1fix li::before{content:counter(s);position:absolute;right:0;top:10px;width:27px;height:27px;border-radius:50%;background:#1e3a5f;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+body.dark #usb101 ol.u1steps li::before,body.dark #usb101 ol.u1fix li::before{background:#2c4f7c}
+#usb101 ol.u1steps li>b,#usb101 ol.u1fix li>b{display:block}
+#usb101 ol.u1steps li>span,#usb101 ol.u1fix li>span{display:block;color:var(--muted);font-size:13.5px}
+#usb101 .u1dev{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:6px 0}
+#usb101 .u1devh{font-size:17px;margin-bottom:6px}
+#usb101 .u1dev dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:0 0 6px}
+#usb101 .u1dev dt{color:var(--muted)}
+#usb101 .u1dev dd{margin:0;font-weight:700}
+#usb101 progress{width:100%;height:12px;margin:10px 0 2px;accent-color:#1e3a5f}
+#usb101 .u1st{min-height:1.4em;font-weight:700;margin:6px 0}
+#usb101 .u1st.ok{color:#2e7d32}#usb101 .u1st.warn{color:#9a5b00}
+body.dark #usb101 .u1st.ok{color:#7ddba7}body.dark #usb101 .u1st.warn{color:#e6b35c}
+#usb101 .u1foot{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
