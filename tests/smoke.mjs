@@ -4028,6 +4028,35 @@ await test('↩️ "חזור" בהגדרות חוזר צעד אחד: מסך מה
   } finally { await web.ctx.close(); }
 });
 
+await test('📱 מכשירים מחוברים: בהגדרות, "המכשיר הזה", ניתוק באישור בלחיצה שנייה, ויציאה רק מהמכשיר הזה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => {
+    const now = Date.now(), iso = (m) => new Date(now - m * 60e3).toISOString();
+    window.__rpc = []; sb = window.__stub({ 'rpc:my_devices': [
+      { id: 's1', kind: 'site', label: 'מחשב · Windows · Chrome', ua: '', first_at: iso(9000), last_at: iso(1), current: true },
+      { id: 's2', kind: 'app', label: 'SM-A546E · Android', ua: '', first_at: iso(30000), last_at: iso(200), current: false },
+      { id: 's3', kind: '', label: '', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1', first_at: iso(90000), last_at: iso(5000), current: false }],
+      'rpc:my_device_off': 1 });
+    const rpc = sb.rpc; sb.rpc = (n, a) => { window.__rpc.push(n); return rpc(n, a); };
+    authUser = { id: 'tester', email: 't@example.com' };
+    document.querySelector('#btnMenu').click();
+  });
+  await page.waitForTimeout(300);
+  assert(await page.evaluate(() => !!document.querySelector('#r2s3 [data-r2s="devs"] .nw100')), 'אין שורת "מכשירים מחוברים" עם "חדש" בהגדרות');
+  await page.click('#r2s3 [data-r2s="devs"]'); await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({ rows: document.querySelectorAll('.dv101').length, cur: document.querySelectorAll('.dv101.cur .dvme').length, offs: document.querySelectorAll('.dv101 [data-off]').length,
+    app: /באפליקציה/.test(document.querySelector('[data-dv="s2"]').textContent), ios: /iOS · Safari/.test(document.querySelector('[data-dv="s3"]').textContent), all: !!document.querySelector('[data-offall]') }));
+  assert(r.rows === 3 && r.cur === 1 && r.offs === 2 && r.app && r.ios && r.all, 'הרשימה לא נכונה: ' + JSON.stringify(r));
+  await page.click('[data-off="s2"]'); await page.waitForTimeout(100);
+  assert(await page.evaluate(() => !window.__rpc.includes('my_device_off')), 'ניתק בלחיצה הראשונה, בלי אישור');
+  await page.click('[data-off="s2"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => window.__rpc.includes('my_device_off') && /נותק/.test(document.querySelector('#flash').textContent)), 'הניתוק לא נשלח');
+  const out = await page.evaluate(async () => { let scope = 'none'; sb.auth.signOut = (o) => { scope = o && o.scope; return Promise.resolve({}); }; await safeSignOut(); return scope; });
+  assert(out === 'local', '"יציאה מהחשבון" לא יוצאת רק מהמכשיר הזה: ' + out);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();

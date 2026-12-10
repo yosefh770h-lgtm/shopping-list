@@ -30,6 +30,7 @@
     const pkSw=typeof srvShown==='function'&&srvShown()?sw('pick',tt('דיוק מוצרים','Exact products'),!(typeof state!=='undefined'&&state.pick53off))+'<p class="r2hint">'+tt('דלוק: אחרי שמוסיפים מוצר מוצגת בחירה של המוצר המדויק. כבוי: המוצר נוסף בדיוק כמו שכתבתם.','On: after adding an item you pick the exact product. Off: the item is added exactly as typed.')+'</p>':'';
     apps(n);
     $('#r2s3').innerHTML=pkSw+row('city',tt('העיר שלי','My city'),city?(typeof cityName==='function'?cityName(city):city):tt('לבחירה','Choose'))+(inapp?row('about',tt('על האפליקציה','About the app')):'')+
+      (signed&&!window.OFF_APP?row('devs','📱 '+tt('מכשירים מחוברים','Signed-in devices'),tt('לראות ולנתק','See & sign out')):'')+
       (signed||(typeof state!=='undefined'&&state.user&&!state.user.offline)?row('out',tt('יציאה מהחשבון','Sign out'),'','out'):'');}
   /* 📲 כרטיס האפליקציה: עדכונים, האפליקציה האופליין והתקנה — במקום אחד, בלי לחפש בתוך "עוד" */
   let latest='';
@@ -67,6 +68,7 @@
     else if(k==='pwa'){click('miInstall');}
     else if(k==='usb'){m.classList.remove('open');window.open('/usb-update.html','_blank','noopener');}
     else if(k==='lang'){if(typeof openLang==='function')openLang();}
+    else if(k==='devs'){if(window.openDevices101)openDevices101();}
     else if(k==='out'){click('miLogout');}
   },true);
   /* הפרופיל: לחיצה פותחת את האזור האישי, ו-PRO פותח את מסך הפרו (גם למי שעוד לא פרו) */
