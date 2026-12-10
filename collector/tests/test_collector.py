@@ -1825,3 +1825,47 @@ def test_geocode_cities_settlement_only_and_fixes_old_wrong_coords(tmp_path, mon
     assert calls[0]["city"] == "אריאל" and calls[0]["countrycodes"] == "il"
     n = len(calls)
     assert geo.geocode_cities(con) == 0 and len(calls) == n  # כבר בגרסה החדשה — לא נבדק שוב
+
+
+def test_plain_eggs_mean_tray_of_30(built):
+    """"ביצים" בלי מספר = תבנית 30 (לא 18 M רק כי הכי נפוצה), עם מידה ומחיר לביצה; "12 ביצים" / "ביצים M" — מה שכתבו.
+    סניף בלי תבנית 30 — רק הצעה (similar), לא נכנס לסכום. "סלט ביצים" / "אטריות ביצים" אף פעם לא."""
+    con, api = built
+    from fastapi.testclient import TestClient
+
+    def add(chain, xml):
+        cid, sid, items = xmlparse.parse_prices(xml.encode())
+        db.save_prices(con, db.ItemCache(con, chain), db.store_id_for(con, chain, cid, sid), items, full=False)
+    add("SHUFERSAL", """<?xml version="1.0" encoding="utf-8"?><root><ChainId>7290027600007</ChainId><StoreId>202</StoreId><Items>
+<Item><ItemCode>7290001201589</ItemCode><ItemName>12 ביצי משק טריות L לסר</ItemName><ItemPrice>14.54</ItemPrice></Item>
+<Item><ItemCode>7290001201619</ItemCode><ItemName>ביצים ארוזות 18יח M</ItemName><ItemPrice>20.10</ItemPrice></Item>
+<Item><ItemCode>7290006666628</ItemCode><ItemName>סלט ביצים 300 גרם</ItemName><ItemPrice>9.90</ItemPrice></Item>
+<Item><ItemCode>7290000000111</ItemCode><ItemName>איטריות ביצים מזרח ומערב</ItemName><ItemPrice>5.90</ItemPrice></Item>
+<Item><ItemCode>7290005271632</ItemCode><ItemName>ביצים 30 יח L אומגה 3</ItemName><ItemPrice>46.90</ItemPrice></Item>
+<Item><ItemCode>742259241949</ItemCode><ItemName>ביצים 30יח בינוני M</ItemName><ItemPrice>33.49</ItemPrice></Item>
+<Item><ItemCode>742259241956</ItemCode><ItemName>ביצים 30יח גדול L</ItemName><ItemPrice>36.34</ItemPrice></Item>
+</Items></root>""")
+    add("RAMI_LEVY", """<?xml version="1.0" encoding="utf-8"?><prices><chainid>7290058140886</chainid><storeid>039</storeid><products>
+<product><itemcode>7290001201589</itemcode><itemname>ביצים 12 יח גדול L</itemname><itemprice>14.20</itemprice></product>
+<product><itemcode>7290001201602</itemcode><itemname>ביצים 18יח גדול L</itemname><itemprice>21.70</itemprice></product>
+</products></prices>""")
+    con.commit()
+    db.rebuild_popularity(con)
+    c = TestClient(api.app)
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "ביצים"}).json()["items"][0]["matches"]
+    assert m[0]["code"] == "742259241956" and not m[0].get("similar")
+    assert m[0]["pack"] == {"eggs": 30, "size": "L", "per_egg": 1.21}
+    assert {x["code"] for x in m} <= {"742259241956", "742259241949", "7290005271632"}  # רק תבניות 30, בלי סלט/אטריות
+    assert m[-1]["code"] == "7290005271632"  # אומגה אחרונה
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "ביצים M"}).json()["items"][0]["matches"]
+    assert m[0]["code"] == "742259241949"
+    m = c.get("/prices", params={"store": "7290027600007:202", "items": "12 ביצים"}).json()["items"][0]["matches"]
+    assert [x["code"] for x in m] == ["7290001201589"]
+    # רמי לוי בלי תבנית 30: מציעים, לא סופרים
+    m = c.get("/prices", params={"store": "7290058140886:39", "items": "ביצים"}).json()["items"][0]["matches"]
+    assert m and all(x.get("similar") for x in m)
+    body = c.get("/compare", params={"items": "ביצים", "city": "בני ברק", "online": 0}).json()
+    by = {s["chain"]: s["lines"][0] for s in body["stores"]}
+    assert by["SHUFERSAL"]["code"] == "742259241956" and by["SHUFERSAL"]["pack"]["eggs"] == 30
+    assert by["RAMI_LEVY"]["found"] is False  # לא משווים 18 ביצים מול 30
+    assert api.egg_want("סלט ביצים") is None and api.egg_want("ביצים 18 גדולות") == (18, "l")
