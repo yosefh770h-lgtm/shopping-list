@@ -106,7 +106,9 @@ async function load(more){const u=U(),p=u.p;const o=apiParams(p);if(more)o.offse
   const key=JSON.stringify(o);if(!more){V={items:[],chains:[],total:0,capped:false,loading:true,err:'',key};draw();}else V.loading=true;
   try{const d=await priceApi('/updates',o);if(V.key!==key&&!more)return;
     V.items=more?V.items.concat(d.items||[]):(d.items||[]);V.chains=d.chains||[];V.total=d.total||0;V.capped=!!d.capped;V.err='';
-    if(!p.chain)allChains=V.chains;}
+    if(!p.chain)allChains=V.chains;
+    /* "עוד": רק מוסיפים את השורות החדשות לסוף. בלי לבנות מחדש את כל הרשימה (מאות שורות עם תמונות) — בטלפון חלש זה מה שסוגר את חלון האתר */
+    if(more&&appendRows(d.items||[])){V.loading=false;return;}}
   catch(e){V.err=e.message||'';}
   V.loading=false;draw();
   if(p.chain&&!more&&!V.err)loadChains();
@@ -121,6 +123,9 @@ function checkStale(){const p=U().p;if(!p.chain||!allChains.length)return;
   /* כל סופר בשם שלו: בלי שם, או עם שם ישן, כשיש לרשת כמה שמות — לא מערבבים אותם, חוזרים לכל הרשתות */
   const same=allChains.filter(c=>c.chain===p.chain);if(!same.length||same.some(c=>c.name===p.cname))return;
   setP(same.length===1?{cname:same[0].name}:{chain:'',cname:''});}
+function appendRows(items){const L=$u('#u95Out .upd95list'),c=$u('#u95Out .upd95cnt span');if(!L||!c)return false;
+  L.insertAdjacentHTML('beforeend',items.map(rowHtml).join(''));c.textContent=T(V.total+' שינויים'+(V.capped?' (האחרונים)':''),V.total+' changes'+(V.capped?' (latest)':''));
+  const m=$u('#u95More');if(m&&V.items.length>=V.total)m.remove();return true;}
 function draw(){const o=$u('#u95Out');if(o)o.innerHTML=outHtml();const c=$u('#u95Chains');if(c)c.innerHTML=chainsHtml();const b=$u('#u95Board');if(b)b.innerHTML=boardHtml();if(V.key&&!V.loading&&!V.err)loadBoard();}
 function mount(noLoad){const box=$u('#upd95');if(box)box.outerHTML=boxHtml();else storesPane.insertAdjacentHTML('beforeend',boxHtml());
   const k=JSON.stringify(apiParams(U().p));if(!noLoad&&V.key!==k&&!V.loading)load();}

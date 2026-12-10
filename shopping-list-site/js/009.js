@@ -105,7 +105,7 @@ $9('#btnSend').onclick=()=>sendCurrent();
 
 /* ---------- העלאת קבלה / רשימת קניות (תמונות או טקסט) ---------- */
 let upImgs=[],upMode='receipt',upResult=null;
-function shrinkImage(file,max){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const img=new Image();img.onerror=rej;img.onload=()=>{const sc=Math.min(1,(max||1600)/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.82));};img.src=fr.result;};fr.readAsDataURL(file);});}
+async function shrinkImage(file,max){const c=await picCanvas(file,max||1600);const d=c.toDataURL('image/jpeg',0.82);picFree(c);return d;}
 function openUpload(mode){
   upMode=mode||upMode;upResult=null;
   const b=openSheet(upMode==='receipt'?'🧾 '+T('העלאת קבלה','Upload a receipt'):'📝 '+T('העלאת רשימת קניות','Upload a shopping list'),

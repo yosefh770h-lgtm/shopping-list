@@ -4074,6 +4074,31 @@ await test('📱 מכשירים מחוברים: בהגדרות, "המכשיר ה
   await ctx.close();
 });
 
+// 📉 טלפון חלש: אנדרואיד סגר את חלון האתר (חסר זיכרון) והאפליקציה טענה מחדש — חוזרים לאותו מסך (js/102-restore.js). בפתיחה רגילה — לא
+await test('📉 אחרי שחלון האתר נסגר מחוסר זיכרון חוזרים לאותו מסך, ותמונה גדולה מוקטנת', async () => {
+  const place = (sv) => `localStorage.setItem('yam_place102',JSON.stringify({t:Date.now(),tab:'stores',sv:'${sv}',list:'',y:0,py:0}));`;
+  const crash = `window.YamApp={lastCrash:(()=>{let q=[JSON.stringify({msg:'x',where:'onRenderProcessGone',at:Date.now()-3000})];return()=>q.shift()||'';})()};`;
+  const a = await newPage({ init: place('dir') });
+  try {
+    const v = await a.page.evaluate(() => [tab, storesView]);
+    assert(v[1] !== 'dir' || v[0] !== 'stores', 'בפתיחה רגילה (בלי סגירה) המסך השתנה: ' + v);
+  } finally { await a.ctx.close(); }
+  const b = await newPage({ init: place('dir') + crash });
+  try {
+    await b.page.waitForFunction(() => tab === 'stores' && storesView === 'dir', null, { timeout: 8000 }).catch(() => {});
+    const v = await b.page.evaluate(() => [tab, storesView]);
+    assert(v[0] === 'stores' && v[1] === 'dir', 'לא חזרנו לחנויות ← החנויות: ' + v);
+    const r = await b.page.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; c.getContext('2d').fillRect(0, 0, 50, 50);
+      const f = new File([await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9))], 'a.jpg', { type: 'image/jpeg' });
+      const dim = (d) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im.width + 'x' + im.height); im.src = d; });
+      return [await dim(await shrinkImage(f, 1280)), await dim(await shrinkPic(f)), await dim(await fileToImage(f, 420, 150000))];
+    });
+    assert(r.join() === '1280x853,900x600,420x280', 'גודל התמונה אחרי ההקטנה: ' + r);
+    assert(!b.errors.length, b.errors.join(' | '));
+  } finally { await b.ctx.close(); }
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
