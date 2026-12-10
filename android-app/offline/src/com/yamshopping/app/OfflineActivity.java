@@ -33,7 +33,7 @@ import java.io.ByteArrayInputStream;
  * האתר מזהה אותה לפי YamShoppingOffline/ ב-User-Agent: בלי ענן, בלי מחירים, ועם 📡 סנכרון — QR, בלוטות' (Bt.java) וקוד שיתוף.
  */
 public class OfflineActivity extends Activity implements Bt.Out {
-    static final String VER = "1.5";
+    static final String VER = "1.6";
     static final String HOME = "https://www.yamshopping.com/";
     static final int REQ_CAM = 7401, REQ_FILE = 7402, REQ_SYNCFILE = 7403;
 
@@ -179,6 +179,46 @@ public class OfflineActivity extends Activity implements Bt.Out {
         }
     }
 
+    /** WebView נפרד שלא מוצג: טוען את דף ההדפסה (בלי שום פנייה החוצה) ואז פותח את מסך ההדפסה של המערכת */
+    private WebView printWeb;
+
+    void print(String job, String html) {
+        try {
+            final WebView w = new WebView(this);
+            printWeb = w;
+            w.getSettings().setJavaScriptEnabled(false);
+            w.getSettings().setAllowFileAccess(false);
+            w.getSettings().setAllowContentAccess(false);
+            w.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                    WebResourceResponse r = Offline.serve(OfflineActivity.this, req.getUrl());
+                    return r != null ? r : new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                    return true;
+                }
+
+                @Override
+                public void onPageFinished(WebView v, String url) {
+                    if (printWeb != v || v.getTag() != null) return;
+                    v.setTag(Boolean.TRUE);
+                    try {
+                        android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                        if (pm != null) pm.print(job, v.createPrintDocumentAdapter(job), new android.print.PrintAttributes.Builder().build());
+                    } catch (Exception e) {
+                        Toast.makeText(OfflineActivity.this, "אין בטלפון אפשרות הדפסה", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+            w.loadDataWithBaseURL(HOME, html, "text/html", "UTF-8", null);
+        } catch (Exception e) {
+            Toast.makeText(this, "אין בטלפון אפשרות הדפסה", Toast.LENGTH_LONG).show();
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         if (code == REQ_CAM) {
@@ -291,6 +331,15 @@ public class OfflineActivity extends Activity implements Bt.Out {
                     Toast.makeText(OfflineActivity.this, "אין בטלפון אפליקציה לשליחה", Toast.LENGTH_SHORT).show();
                 }
             });
+        }
+
+        /** 🖨️ 1.6: הדפסת הרשימה דרך מסך ההדפסה של אנדרואיד (מדפסת בבית, או "שמירה כ-PDF" בטלפון — בלי אינטרנט).
+         *  באתר זה נעשה ב-window.open, שבאפליקציה היה מחליף את הרשימה עצמה בדף ההדפסה */
+        @JavascriptInterface
+        public void printHtml(String title, String html) {
+            if (html == null || html.isEmpty() || html.length() > 2000000) return;
+            final String job = "רשימת קניות" + (title == null || title.trim().isEmpty() ? "" : " - " + title.trim().replaceAll("[\\r\\n]+", " "));
+            runOnUiThread(() -> print(job.length() > 80 ? job.substring(0, 80) : job, html));
         }
 
         @JavascriptInterface

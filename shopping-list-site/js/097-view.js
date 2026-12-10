@@ -31,15 +31,18 @@ const ITEMS=[
   ['list',tt('ברשימה','In the list'),[['cal',tt('לוח שנה, זמנים ופרשה מעל הרשימה','Hebrew calendar above the list')],['favs',tt('שורת המוצרים הקבועים','Favorite items row')],['sel',tt('כפתור "בחירה" של כמה מוצרים','"Select" button')]]],
   ['top',tt('למעלה במסך','Top of the screen'),[['sharesite',tt('שיתוף האתר','Share the site')],['off',tt('סנכרון בלי אינטרנט','Offline sync')],['chat',tt('צ\'אט עם הצוות','Chat with us')]]],
   ['help',tt('עזרה','Help'),[['yami',tt('יאמי, העוזר החכם','Yami, the smart helper')],['tips',tt('טיפים קופצים של יאמי','Yami pop-up tips')]]]];
+/* 📴 באפליקציה האופליין: בלי מה שדורש אינטרנט — שיתוף האתר, צ'אט, יאמי והטיפים שלה, ואשף ההגדרה (הצילומים שלו מהאפליקציה הרגילה) */
+const OFF97=typeof OFF_APP!=='undefined'&&OFF_APP;
+if(OFF97){ITEMS.splice(2,1);ITEMS[1][2]=ITEMS[1][2].filter(it=>it[0]==='off');}
 const MODES={simple:tt('פשוט','Simple'),full:tt('מלא','Full'),custom:tt('שלי','Mine')};
 const label=()=>MODES[V.get().m]||MODES.full;
 function body(){const v=V.get(),h=V.hidden(v);
   return '<div class="v97seg" role="group" aria-label="'+tt('סוג תצוגה','View')+'">'+['simple','full','custom'].map(m=>'<button type="button" data-v97m="'+m+'" aria-pressed="'+(v.m===m)+'">'+MODES[m]+'</button>').join('')+'</div>'+
     '<p class="v97note">'+tt('בוחרים מה מוצג במסך. מה שמכבים לא נמחק: הוא נשאר בתפריט, ואפשר להחזיר אותו בכל רגע.','Choose what shows on screen. Nothing is deleted: hidden items stay in the menu and can come back any time.')+'</p>'+
     ITEMS.map(g=>'<div class="r2st"><h4>'+g[1]+'</h4>'+g[2].map(it=>'<button type="button" class="r2row" role="switch" data-v97k="'+it[0]+'" aria-checked="'+(h.indexOf(it[0])<0)+'"><span>'+it[1]+'</span><span class="r2sw2" aria-hidden="true"></span></button>').join('')+'</div>').join('')+
-    '<div class="r2st"><h4>'+tt('מקום של יאמי','Where Yami sits')+'</h4><button type="button" class="r2row" role="switch" data-v97top="1" aria-checked="'+!!v.top+'"><span>'+tt('יאמי בשורה העליונה, ליד הפעמון','Yami in the top bar, next to the bell')+'</span><span class="r2sw2" aria-hidden="true"></span></button>'+
+    (OFF97?'':'<div class="r2st"><h4>'+tt('מקום של יאמי','Where Yami sits')+'</h4><button type="button" class="r2row" role="switch" data-v97top="1" aria-checked="'+!!v.top+'"><span>'+tt('יאמי בשורה העליונה, ליד הפעמון','Yami in the top bar, next to the bell')+'</span><span class="r2sw2" aria-hidden="true"></span></button>'+
     '<p class="r2hint">'+tt('כבוי: יאמי בעיגול למטה בצד, כמו היום.','Off: Yami stays as the round button at the bottom.')+'</p></div>'+
-    '<button type="button" class="linkbtn v97wiz" data-v97wiz="1">🪄 '+tt('לעבור שוב על אשף ההגדרה','Run the setup wizard again')+'</button>'+
+    '<button type="button" class="linkbtn v97wiz" data-v97wiz="1">🪄 '+tt('לעבור שוב על אשף ההגדרה','Run the setup wizard again')+'</button>')+
     '<p class="v97a11y">'+tt('כפתור הנגישות מוצג תמיד.','The accessibility button always shows.')+'</p>';}
 function openView(){if(typeof openSheet!=='function')return;openSheet(tt('מה יופיע אצלי','What I see'),body());}
 window.openView97=openView;

@@ -36,6 +36,8 @@ const STUB = `window.__stub=function(D){const mk=k=>{const c=new Proxy(function(
   return{from:n=>mk(n),rpc:n=>mk('rpc:'+n),functions:{invoke:()=>Promise.resolve({data:{},error:null})},channel:()=>({on(){return this;},subscribe(){return this;}}),removeChannel(){},
   auth:{getSession:()=>Promise.resolve({data:{session:null}}),onAuthStateChange(){return{data:{subscription:{unsubscribe(){}}}};},signOut:()=>Promise.resolve({})},storage:{from:()=>({getPublicUrl:()=>({data:{publicUrl:''}})})}};};`;
 
+const OLD_WEBVIEW = `(function(){var A=Array.prototype;['at','findLast','findLastIndex','toSorted','toReversed','toSpliced','with'].forEach(function(k){try{delete A[k];}catch(e){}});
+  try{delete String.prototype.at;delete String.prototype.isWellFormed;delete Object.hasOwn;delete Object.groupBy;delete window.structuredClone;delete AbortSignal.timeout;delete AbortSignal.any;delete Promise.withResolvers;delete Array.fromAsync;}catch(e){}})();`;
 async function newPage(opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 390, height: 844 }, deviceScaleFactor: opts.scale || 1, locale: 'he-IL', permissions: opts.camera ? ['camera'] : [], userAgent: opts.userAgent });
   await ctx.route(/supabase\.(co|js)/, (r) => r.abort());
@@ -47,8 +49,12 @@ async function newPage(opts = {}) {
   }
   await ctx.addInitScript((st) => { if (!localStorage.getItem('yamh_app_v1')) localStorage.setItem('yamh_app_v1', JSON.stringify(st)); localStorage.setItem('yam_tour165', '1'); }, { user: { name: 'בודק', email: '', offline: true } });
   await ctx.addInitScript(STUB);
+  // OLD_WEBVIEW=1 node smoke.mjs — כמו חלון האפליקציה בטלפון ישן (Qin 3 Ultra, כרום 91): בלי פונקציות שנוספו לדפדפן אחרי כרום 91
+  if (process.env.OLD_WEBVIEW) await ctx.addInitScript(OLD_WEBVIEW);
   if (opts.init) await ctx.addInitScript(opts.init);
   if (opts.adblock) await ctx.addInitScript(() => { new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.id && /^yb(Side|Pop|Top)$/.test(n.id)) n.remove(); }))).observe(document, { childList: true, subtree: true }); });
+  // zxDelay: קורא ה-QR נטען לאט (כמו בטלפון איטי / שרת בדיקות עמוס)
+  if (opts.zxDelay) await ctx.route(/vendor\/zxing/, async (r) => { await new Promise((ok) => setTimeout(ok, opts.zxDelay)); r.continue(); });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -916,9 +922,13 @@ await test('📦 2.3: קובץ העדכון נשמר באפליקציה — לה
   // לא היה קובץ — אין תיבה; בהגדרה "רק להוריד" הכפתור מוריד בלי להתקין
   await page.evaluate(() => openNatUpd66());
   assert(await page.locator('.saved66').isHidden(), 'אין קובץ — לא צריך תיבה');
-  await page.evaluate(() => document.querySelector('.mode66').scrollIntoView({ block: 'center' }));
-  await shot('1-חלון-העדכון-עם-הבחירה');
-  await page.locator('input[name="updMode66"][value="keep"]').check();
+  // ⚙️ הגדרות ← האפליקציה ← עדכוני האפליקציה: בוחרים "רק להוריד את הקובץ"
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#btnMenu').click(); }); await page.waitForTimeout(300);
+  await page.locator('#r2s4 [data-r2s="upd"]').click(); await page.waitForTimeout(300);
+  assert(await page.locator('input[name="updWay66"]').count() === 3, 'בהגדרות לא מופיעות 3 הדרכים לעדכן (רגיל, מסך אנדרואיד, רק להוריד)');
+  await shot('1-הגדרות-איך-לעדכן');
+  await page.locator('input[name="updWay66"][value="keep"]').check();
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); openNatUpd66(); });
   assert(/להוריד את הקובץ/.test(await page.locator('#nuGo66').innerText()), 'הכפתור לא השתנה ל"להוריד את הקובץ"');
   await page.locator('#nuGo66').click();
   assert((await page.evaluate(() => __calls)).includes('keep'), 'לא ביקש רק להוריד');
@@ -929,17 +939,17 @@ await test('📦 2.3: קובץ העדכון נשמר באפליקציה — לה
   await shot('2-הקובץ-ירד-ונשמר');
   for (const w of ['install', 'share', 'downloads']) await page.locator('[data-sv66="' + w + '"]').click();
   // טלפון עם סינון: ההתקנה נכשלה, הקובץ נשאר
-  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); prefs.updMode66 = 'install'; openNatUpd66(); yamNat66('update', 'install', 100, '2.3'); yamNat66('update', 'error', 0, 'install_2: INSTALL_FAILED_USER_RESTRICTED'); });
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); prefs.updWay66 = 'auto'; openNatUpd66(); yamNat66('update', 'install', 100, '2.3'); yamNat66('update', 'error', 0, 'install_2: INSTALL_FAILED_USER_RESTRICTED'); });
   assert(await page.locator('.saved66').isVisible() && await page.locator('#nuAlt66').isHidden(), 'אחרי כישלון — הקובץ השמור לא מוצג (או שמופיע שוב "להוריד בדפדפן")');
   await page.evaluate(() => document.querySelector('#nuSt66').scrollIntoView({ block: 'start' }));
   await shot('3-הטלפון-לא-התקין-הקובץ-שמור');
   // ⚙️ ← עדכוני האפליקציה
-  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); });
+  await page.evaluate(() => { document.querySelector('.sheet-close, [data-close]')?.click(); openAppUpd66(); });
   assert(await page.locator('.saved66').isVisible(), 'בהגדרות — הקובץ השמור לא מוצג');
   await shot('4-הגדרות-עדכוני-האפליקציה');
   await page.locator('[data-sv66="delete"]').click(); await page.locator('[data-sv66="delete"]').click();
   assert(await page.locator('.saved66').isHidden(), 'אחרי מחיקה — התיבה נשארה');
-  if (process.env.SHOTS) { await page.evaluate(() => { document.body.classList.add('dark'); __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); document.querySelector('.sheet-close, [data-close]')?.click(); document.querySelector('#miUpd66').click(); }); await shot('5-מצב-כהה'); }
+  if (process.env.SHOTS) { await page.evaluate(() => { document.body.classList.add('dark'); __file = JSON.stringify({ ver: '2.3', code: 14, size: 2202009, time: Date.now() }); document.querySelector('.sheet-close, [data-close]')?.click(); openAppUpd66(); }); await shot('5-מצב-כהה'); }
   const calls = await page.evaluate(() => __calls);
   assert(['do:install', 'do:share', 'do:downloads', 'do:delete'].every((c) => calls.includes(c)), 'פעולות חסרות: ' + calls);
   assert(!errors.length, errors.join(' | '));
@@ -980,6 +990,59 @@ await test('🎤 הקלטה דרך האתר: מיקרופון ששולח שקט 
   assert(r.text === 'חלב לחם', 'לא הגיע תמלול: ' + JSON.stringify(r));
   assert(r.gum.length === 2 && r.gum[0] === true && r.gum[1] === false && r.raw === '1', 'לא ניסה שוב בלי סינון: ' + JSON.stringify(r));
   assert(r.calls.some((m) => /שקט מוחלט/.test(m)) && r.calls.some((m) => /עובד בלי סינון/.test(m)), 'לא נרשם ביומן: ' + JSON.stringify(r.calls));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🎤 הקלטה דרך האתר: דיבור חלש (F22 Pro, 2.3.1) נשלח לפענוח ומוגבר, וה"בלי סינון" הישן מתאפס פעם אחת', async () => {
+  const APP = 'Mozilla/5.0 (Linux; Android 12; F22 Pro Build/SP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36 YamShoppingApp/2.3.1';
+  const { ctx, page, errors } = await newPage({ userAgent: APP, init: () => {
+    localStorage.setItem('yam_sr_raw', '1');
+    window.YamApp = { appInfo: () => '{"ver":"2.3.1"}', speechStart: (id) => setTimeout(() => window.__yamSR(id, 'error', 'service-not-allowed'), 50), speechStop() {}, speechAbort() {} };
+    window.__gum = [];
+    // שקט בהתחלה, ואז "דיבור" חלש מאוד (עוצמה ~0.007, מתחת לסף הרגיל 0.012) — כמו במיקרופון בלי הגברה
+    navigator.mediaDevices.getUserMedia = async (c) => { window.__gum.push(c.audio && c.audio.echoCancellation);
+      const ac = new AudioContext(), dst = ac.createMediaStreamDestination(), o = ac.createOscillator(), g = ac.createGain();
+      g.gain.value = 0.01; o.connect(g); g.connect(dst); o.start(ac.currentTime + 0.8); o.stop(ac.currentTime + 2.5); return dst.stream; };
+  } });
+  const r = await page.evaluate(async () => {
+    const calls = []; let mx = 0;
+    sb = { rpc: (n, a) => { if (n === 'log_client_error') calls.push(a.p_msg); return Promise.resolve({}); }, functions: { invoke: (n, o) => {
+      const b = atob(o.body.transcribe.audio.split(',')[1]); for (let i = 44; i + 1 < b.length; i += 2) { let v = b.charCodeAt(i) | (b.charCodeAt(i + 1) << 8); if (v > 32767) v -= 65536; mx = Math.max(mx, Math.abs(v)); }
+      return Promise.resolve({ data: { transcript: 'קילו מלפפון' }, error: null }); } } };
+    authUser = { id: 'u1', email: 'u@example.com' };
+    const rec = new webkitSpeechRecognition(); let text = '', err = '';
+    rec.onresult = (e) => { text = e.results[0][0].transcript; }; rec.onerror = (e) => { err = e.error; };
+    rec.start();
+    for (let k = 0; k < 140 && !text && !err; k++) await new Promise((res) => setTimeout(res, 100));
+    return { text, err, gum: window.__gum, raw: localStorage.getItem('yam_sr_raw'), reset: localStorage.getItem('yam_sr_raw231'), mx, calls };
+  });
+  assert(r.text === 'קילו מלפפון', 'דיבור חלש לא נשלח לפענוח: ' + JSON.stringify(r));
+  assert(r.gum[0] === true && r.raw === null && r.reset === '1', 'ה"בלי סינון" הישן לא התאפס: ' + JSON.stringify(r));
+  assert(r.mx > 8000, 'ההקלטה לא הוגברה לפני השליחה: ' + r.mx);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('⚖️ "קילו מלפפון", "חצי קילו עגבניות", "קילו וחצי", "300 גרם" — נכנס כמוצר + משקל (בהקלדה ובקול), ופריט ישן מתוקן', async () => {
+  const { ctx, page, errors } = await newPage();
+  const said = async (t) => page.evaluate(async (t) => { curList().items = []; document.querySelector('#inText').value = t; sendCurrent(); await new Promise((r) => setTimeout(r, 300)); return curList().items.map((i) => i.n + '×' + i.q).join('|'); }, t);
+  const voice = (t) => page.evaluate((t) => voiceItems45(t).map((i) => i.name + '×' + i.qty).join('|'), t);
+  const want = {
+    'קילו מלפפון': 'מלפפונים×1 ק״ג', 'חצי קילו מלפפונים': 'מלפפונים×0.5 ק״ג', 'מלפפונים חצי קילו': 'מלפפונים×0.5 ק״ג', 'קילו וחצי בננות': 'בננות×1.5 ק״ג',
+    'שני קילו תפוחי אדמה': 'תפוחי אדמה×2 ק״ג', 'רבע קילו בשר טחון': 'בשר טחון×0.25 ק״ג', 'שניים וחצי קילו תפוזים': 'תפוזים×2.5 ק״ג', 'ק"ג מלפפון': 'מלפפונים×1 ק״ג',
+    '300 גרם גבינה צהובה': 'גבינה צהובה×300 גרם', 'שלוש מאות גרם פסטרמה': 'פסטרמה×300 גרם', 'קילו עגבניות וחצי קילו מלפפונים': 'עגבניות×1 ק״ג|מלפפונים×0.5 ק״ג',
+    'חלב, קילו מלפפון, לחם': 'חלב×|מלפפונים×1 ק״ג|לחם×', '3 מלפפונים': 'מלפפונים×3', 'חצי עוף': 'חצי עוף×',
+  };
+  for (const [t, w] of Object.entries(want)) { const r = await said(t); assert(r === w, 'הקלדה "' + t + '": ' + r); }
+  let v = await voice('קילו מלפפון חצי קילו עגבניות חלב');
+  assert(/מלפפונים×1 ק״ג/.test(v) && /עגבניות×0\.5 ק״ג/.test(v) && /חלב×/.test(v), 'בקול: ' + v);
+  // הכמות מחושבת לפי משקל (המחיר בסל): 0.5 ק״ג = חצי קילו
+  const kp = await page.evaluate(() => [weighParam({ n: 'מלפפונים', q: '0.5 ק״ג' }), weighParam({ n: 'עגבניות', q: '1.5 ק״ג' })]);
+  assert(kp[0] === '*0.5k' && kp[1] === '*1.5k', 'המשקל לא נשלח לחישוב המחיר: ' + kp);
+  // פריט שנכנס לפני התיקון בשם "קילו מלפפון" — מתוקן לשם המוצר + 1 ק״ג
+  const fixed = await page.evaluate(() => { curList().items = [{ id: 'x1', n: 'קילו מלפפון', q: '', c: 'אחר', e: '', done: false, ts: 1 }, { id: 'x2', n: 'חצי קילו עגבניות', q: '', c: 'אחר', e: '', done: false, ts: 1 }]; fixWeighNames(); return curList().items.map((i) => i.n + '×' + i.q + (i.ts > 1 ? '✓' : '')).join('|'); });
+  assert(fixed === 'מלפפונים×1 ק״ג✓|עגבניות×0.5 ק״ג✓', 'פריט ישן לא תוקן: ' + fixed);
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
@@ -1801,7 +1864,7 @@ await test('📅 מעקב תוקף · 🥇 הכשרים · 🎤 רשימה קו�
   assert(r.soon === 'יוגורט,חלב', 'תוקף: ' + r.soon);
   assert(r.sheet, 'חלון מעקב התוקף לא מציג פג / פג מחר');
   assert(r.k[0] === true && r.k[1] === 0, 'הכשרים: ' + JSON.stringify(r.k));
-  assert(r.v === 'חלב,לחם,ביצים,עגבניות×2 קילו', 'רשימה קולית: ' + r.v);
+  assert(r.v === 'חלב,לחם,ביצים,עגבניות×2 ק״ג', 'רשימה קולית: ' + r.v);
   assert(r.one <= 1, 'פקודה קולית התפרקה לכמה מוצרים');
   assert(r.shb && r.left === r.total - 1, 'ערב שבת: ' + JSON.stringify(r));
   assert(!errors.length, errors.join(' | '));
@@ -2336,7 +2399,7 @@ await test('📴 מצב לא מקוון: בלי קליטה מסמנים ומוס
   assert(await page.evaluate(() => JSON.parse(localStorage.getItem('yamh_app_v1')).lists.some((l) => l.items.some((i) => i.n === 'גבינה'))), 'לא נשמר בטלפון');
   await shot(page, '1-בחנות-בלי-קליטה');
   await ctx.setOffline(false); await page.waitForTimeout(1800);
-  const on = await page.evaluate(() => ({ ups: window.__ups.length, pend: offPending, bar: document.querySelector('#offBar').textContent, pushed: (window.__ups.at(-1) || { data: {} }).data.lists, has: curList().items.map((i) => i.n + (i.done ? '✓' : '')) }));
+  const on = await page.evaluate(() => ({ ups: window.__ups.length, pend: offPending, bar: document.querySelector('#offBar').textContent, pushed: (window.__ups[window.__ups.length - 1] || { data: {} }).data.lists, has: curList().items.map((i) => i.n + (i.done ? '✓' : '')) }));
   assert(on.ups >= 1 && on.pend === 0, 'כשהקליטה חזרה לא נשלח לענן');
   const names = on.pushed[0].items.map((i) => i.n + (i.done ? '✓' : ''));
   assert(names.includes('לחם✓') && names.includes('גבינה') && names.includes('קפה'), 'המיזוג לא נכון: ' + names);
@@ -2862,7 +2925,9 @@ await test('📡 סנכרון בלי אינטרנט: אפליקציה אופלי
   // מה שכולו אינטרנט לא מופיע באופליין: חנויות/מבצעים/"מוצר אחד"/ביגוד, PRO וצבעי לוגו, התראות וירידות מחיר, מוניטין, נעילה וסיור
   assert(await A.page.evaluate(() => { setTab('stores'); const t = tab; setTab('list'); return t === 'list'; }), 'לשונית החנויות נפתחת באופליין');
   assert(await A.page.evaluate(() => { const hid = (s) => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none'; };
-    return ['.r2tile[data-r2tile="2"]', '#r2s2', '.r2tc', '.pro2tag', '#miTour', '#miLock51', 'details.mgrp[data-g="acct"]'].every(hid); }), 'נשאר באופליין משהו שדורש אינטרנט');
+    return ['.r2tile[data-r2tile="2"]', '#r2s2', '.r2tc', '.pro2tag', '#miTour', '#miLock51', 'details.mgrp[data-g="acct"]', '#miSal26', '#btnMic', '#miVoice45'].every(hid); }), 'נשאר באופליין משהו שדורש אינטרנט');
+  // 🖨️ 1.6: הדפסה באופליין עוברת להדפסה של אנדרואיד (YamApp.printHtml) ולא פותחת חלון שמחליף את האפליקציה
+  assert(await A.page.evaluate(() => { let got = null; YamApp.printHtml = (t, h) => { got = [t, h]; }; printList(); return got && /<table|הרשימה ריקה/.test(got[1]); }), 'ההדפסה באופליין לא עברה לאנדרואיד');
   assert(await A.page.locator('.offpill').isVisible(), 'אין פס סנכרון באופליין');
   // 📴 אין פרסומת בצד באופליין (גם לא "המבצע שלכם כאן"), ובאתר הרגיל היא נשארת
   assert(await A.page.evaluate(() => { setTab('list'); renderSideAd(); const s = document.querySelector('#ybSide'); return !s || (s.hidden && !s.textContent); }), 'יש פרסומת בצד באופליין');
@@ -3012,7 +3077,8 @@ await test('📷 סורק QR של הסנכרון: ריבוע מלא ורק QR �
   const OFFUA = 'Mozilla/5.0 (Linux; Android 11; Qin3Ultra) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36 YamShoppingApp/2.2 YamShoppingOffline/1.1';
   // A = נגן בלי מצלמה
   const A = await newPage({ userAgent: OFFUA, init: () => { if (navigator.mediaDevices) navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'audiooutput', deviceId: 'x', label: '', groupId: '' }]; } });
-  const B = await newPage();
+  // B: הקורא נטען לאט — התמונה נבחרת לפני שהוא מוכן, וצריכה לחכות לו ולא להיבלע
+  const B = await newPage({ zxDelay: 2500 });
   await A.page.evaluate(() => { addItem('חומוס', ''); addItem('טחינה', ''); });
   await A.page.evaluate(() => offSyncOpen('qr'));
   await A.page.waitForSelector('#offQr .offqr svg', { timeout: 8000 });
@@ -3024,8 +3090,10 @@ await test('📷 סורק QR של הסנכרון: ריבוע מלא ורק QR �
   await B.page.evaluate(() => { localStorage.setItem('yamScanPhoto', '1'); offQrScan(); });
   await B.page.waitForSelector('#offQs #offQsPh input', { state: 'attached', timeout: 8000 });
   await B.page.locator('#offQs #offQsPh input').setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: png });
-  await B.page.waitForFunction(() => !document.querySelector('#offQs'), null, { timeout: 8000 });
-  assert(await B.page.evaluate(() => { const n = state.lists.flatMap((l) => l.items.map((i) => i.n)); return n.includes('חומוס') && n.includes('טחינה'); }), 'הסריקה לא סנכרנה');
+  await B.page.waitForFunction(() => !document.querySelector('#offQs'), null, { timeout: 8000 }).catch(async (e) => { throw new Error(e.message + ' HINT=' + await B.page.evaluate(() => (document.querySelector('#offQsHint') || {}).textContent)); });
+  // החלון נסגר ברגע שהקוד נקרא; פתיחת החבילה והמיזוג ממשיכים אחריו (unzip אסינכרוני) — מחכים לתוצאה עצמה
+  const synced = await B.page.waitForFunction(() => { const n = state.lists.flatMap((l) => l.items.map((i) => i.n)); return n.includes('חומוס') && n.includes('טחינה') && !!document.querySelector('.offsync .offpeers'); }, null, { timeout: 5000 }).then(() => true, () => false);
+  assert(synced, 'הסריקה לא סנכרנה');
   // סריקה אחת וזהו — בלי "עכשיו לסרוק בחזרה"
   assert(!(await B.page.evaluate(() => document.body.innerText.includes('בחזרה'))), 'אחרי הסריקה ביקשו לסרוק גם בכיוון ההפוך');
   // 🔗 שורה קטנה: עם מי סונכרן (שם/מכשיר + אופליין + גרסה)
@@ -3213,7 +3281,9 @@ await test('🎤🏠🔔 אפליקציה 2.2: כמה מוצרים בקול בל
 await test('📴 הורדת האפליקציה האופליין מתוך האפליקציה הרגילה: נשמרת ישר בתיקיית ההורדות (בלי דפדפן)', async () => {
   const init = () => { window.__saved = []; window.YamApp = { appInfo: () => '{"ver":"2.2"}', saveFile: (n, t, b) => window.__saved.push([n, t, b.length]) }; };
   const { ctx, page, errors } = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36 YamShoppingApp/2.2', init });
-  assert(await page.evaluate(() => !!document.querySelector('#miOffApk')), 'אין "הורדת האפליקציה האופליין" בתפריט של האפליקציה');
+  await page.evaluate(() => document.querySelector('#btnMenu').click()); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => !!document.querySelector('#r2s4 [data-r2s="offapp"]')), 'אין "האפליקציה האופליין" בכרטיס האפליקציה בהגדרות');
+  await page.evaluate(() => document.querySelector('#hMenu').classList.remove('open'));
   await page.evaluate(() => offDlSheet()); await page.waitForTimeout(300);
   await page.click('#offDl');
   await page.waitForFunction(() => window.__saved.length > 0, null, { timeout: 15000 });
@@ -3439,8 +3509,9 @@ await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינ�
   const G = [{ chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290004131074', name: 'חלב תנובה 3% 1 ליטר', old: 7.1, new: 6.5, pct: -8.5, at: now - 600, stores: 12, cities: ['בני ברק'] },
     { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '7290000066318', name: 'במבה 80 גרם', old: 4.9, new: 5.4, pct: 10.2, at: now - 4000, stores: 1, store: { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'השומר', city: 'בני ברק' } },
     { chain: 'SUPER_SAPIR', chain_name: 'סופר ספיר', code: '7290000171340', name: 'אורז פרסי סוגת 1 ק״ג', old: 11.9, new: 9.9, pct: -16.8, at: now - 5200, stores: 3, cities: ['בני ברק'] },
-    { chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290000042411', name: 'שמן קנולה 1 ליטר', old: 10.5, new: 11.9, pct: 13.3, at: now - 7000, stores: 8, cities: ['בני ברק'] }];
-  const CH = [{ chain: 'SHUFERSAL', name: 'שופרסל דיל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 },
+    { chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290000042411', name: 'שמן קנולה 1 ליטר', old: 10.5, new: 11.9, pct: 13.3, at: now - 7000, stores: 8, cities: ['בני ברק'] },
+    { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '90162602', name: 'משקה אנרגיה מארז ארבע פחיות 250 מ"ל בטעם מקורי', old: 2.5, new: 5.4, pct: 116, at: now - 7100, stores: 1, kinds: 3, store: { store: '1:2', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'מרלוג אינטרנט', online: true, city: '' } }];
+  let CH = [{ chain: 'SHUFERSAL', name: 'שופרסל דיל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 },
     { chain: 'SUPER_SAPIR', name: 'סופר ספיר', changes: 29, up: 9, down: 20, last: now - 5200, updated: now - 5000 }];
   const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
     const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
@@ -3449,8 +3520,12 @@ await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינ�
       const items = G.filter((g) => (d === 'down' ? g.new < g.old : d === 'up' ? g.new > g.old : true) && (!ch || g.chain === ch) && (!cn || g.chain_name === cn));
       return json({ since: now - 86400, total: items.length, capped: false, items, chains: CH.filter((c) => !ch || c.chain === ch) }); }
     return json([]); };
-  for (const [vp, dark, shot] of [[{ width: 390, height: 844 }, false, '1-טלפון'], [{ width: 1280, height: 900 }, false, '2-מחשב'], [{ width: 390, height: 844 }, true, '3-טלפון-מצב-כהה']]) {
+  for (const [vp, dark, shot] of [[{ width: 390, height: 844 }, false, '1-טלפון'], [{ width: 1280, height: 900 }, false, '2-מחשב'], [{ width: 390, height: 844 }, true, '3-טלפון-מצב-כהה'], [{ width: 360, height: 780 }, false, '4-טלפון-צר-לוח-פרו'], [{ width: 428, height: 900 }, false, '5-טלפון-428-לוח-פרו'], [{ width: 540, height: 900 }, false, '6-מסך-540-לוח-פרו']]) {
+    const narrow = shot.includes('לוח-פרו');
+    // טלפון צר עם לוח המחירים של פרו: אחוזים ושמות ארוכים לא בורחים מהכרטיס (דווח 12.2026: "116%▲" יצא מחוץ למסך)
+    if (narrow && CH.length === 3) CH = CH.concat([{ chain: 'NETIV_HASED', name: 'נתיב החסד אקספרס ירושלים מרכז העיר', changes: 9, up: 8, down: 1, last: now - 6000, updated: now - 6000 }]);
     const { ctx, page, errors } = await newPage({ priceApi, viewport: vp, scale: process.env.SHOTS ? 2 : 1 });
+    if (narrow) await page.evaluate(() => window.pro2.__test({ pro: true }));
     await page.evaluate((dark) => { applyConfig('collector', { public: true }); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); if (dark) document.body.classList.add('dark'); storesView = 'upd'; setTab('stores'); }, dark);
     await page.waitForSelector('#u95Out .upd95r');
     if (shot === '1-טלפון') {
@@ -3491,6 +3566,14 @@ await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינ�
     } else {
       await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, follow: [{ id: 'fx', chain: 'RAMI_LEVY', name: 'רמי לוי', place: 'city', city: 'בני ברק', seen: 1, n: 4 }] }; renderStores(); });
       await page.waitForSelector('#u95Out .upd95r');
+    }
+    if (narrow) {
+      await page.waitForSelector('#u95Board .upd95mv li');
+      const out = await page.evaluate(() => { const box = document.querySelector('.upd95brd').getBoundingClientRect();
+        return [...document.querySelectorAll('.upd95brd *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < box.left - 1 || r.right > box.right + 1); }).map((e) => e.className + ':' + e.textContent.slice(0, 20)); });
+      assert(!out.length, 'בלוח המחירים יש דברים שבורחים מהכרטיס: ' + out.join(' | '));
+      assert(/3 סוגים/.test(await page.locator('#u95Out').innerText()), 'מספר הסוגים לא מוצג');
+      await page.evaluate(() => document.querySelector('#u95Board').scrollIntoView());
     }
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert(wide <= 1, 'גלילה הצידה במסך ' + vp.width + ': ' + wide);
@@ -3865,6 +3948,143 @@ await test('📍 מבצעים בסניפים הקרובים: כתובת שנבח
   await page.click('[data-nm="home"]'); await page.waitForFunction(() => document.querySelector('#ndBox .ndh').textContent.includes('יפו 100'), null, { timeout: 8000 });
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
+});
+
+await test('♿ כפתור הנגישות הצף נגרר בטלפון (העיצוב החדש לא מקבע אותו), נשמר, וחוזר למקום מחלון הנגישות', async () => {
+  const { ctx, page, errors } = await newPage();
+  const box = async () => page.evaluate(() => { const r = document.querySelector('#a11yFab').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top) }; });
+  const a = await box();
+  await page.mouse.move(a.x + 20, a.y + 20); await page.mouse.down(); await page.mouse.move(a.x - 120, a.y - 200, { steps: 8 }); await page.mouse.up();
+  const b = await box();
+  assert(Math.abs(b.x - a.x) > 80 && Math.abs(b.y - a.y) > 120, 'הכפתור לא זז: ' + JSON.stringify([a, b]));
+  await page.reload(); await page.waitForTimeout(1500);
+  const c = await box();
+  assert(Math.abs(c.x - b.x) < 6 && Math.abs(c.y - b.y) < 6, 'המיקום לא נשמר: ' + JSON.stringify([b, c]));
+  await page.evaluate(() => openA11y()); await page.waitForTimeout(300);
+  await page.click('[data-a11yfab]');
+  const d = await box();
+  assert(Math.abs(d.x - a.x) < 6 && Math.abs(d.y - a.y) < 6, 'לא חזר למקום: ' + JSON.stringify([a, d]));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🔌 התקנה בכבל: בוחרים גם את האפליקציה האופליין, ולפני חלון הדפדפן מופיע הסבר שלנו בדף', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 1366, height: 860 }, init: () => {
+    window.__req = 0; Object.defineProperty(navigator, 'usb', { value: { getDevices: async () => [], requestDevice: async () => { window.__req++; throw new Error('NotFoundError: No device selected'); }, addEventListener() {} } }); } });
+  await page.goto(BASE.replace('index.html', 'usb-update.html?app=offline')); await page.waitForTimeout(800);
+  assert(await page.isChecked('input[name="app"][value="off"]'), '?app=offline לא בחר את האפליקציה האופליין');
+  await page.check('#agree'); await page.click('#connect'); await page.waitForSelector('#pre:not([hidden])', { timeout: 8000 });
+  assert(await page.evaluate(() => window.__req === 0), 'חלון הדפדפן נפתח לפני ההסבר שלנו');
+  await page.click('#preNo'); await page.waitForTimeout(200);
+  assert(await page.evaluate(() => document.querySelector('#pre').hidden && window.__req === 0), 'ביטול לא סגר את ההסבר, או שנפתח חלון הדפדפן');
+  await page.click('#connect'); await page.waitForSelector('#pre:not([hidden])'); await page.click('#preGo'); await page.waitForTimeout(500);
+  assert(await page.evaluate(() => window.__req === 1), 'אחרי "המשך" חלון הדפדפן לא נפתח');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('🆕 תווית "חדש": מופיעה בהגדרות (גם למשתמש חדש), נקודה על ⚙️, ונעלמת אחרי לחיצה אחת — גם אחרי טעינה מחדש', async () => {
+  const { ctx, page, errors } = await newPage({ init: () => { if (!sessionStorage.getItem('nw')) { sessionStorage.setItem('nw', '1'); localStorage.removeItem('yamh_prefs'); } } });
+  assert(await page.locator('#btnMenu .nw100d').count() === 1, 'אין נקודה על כפתור ההגדרות');
+  await page.click('#btnMenu'); await page.waitForTimeout(500);
+  assert(await page.locator('[data-r2s="sugg"] .nw100').count() === 1, 'אין "חדש" על ההצעות של יאמי');
+  await page.click('[data-r2s="sugg"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => prefs.nw100.s.includes('sugg98')), 'הלחיצה לא נשמרה');
+  await page.reload(); await page.waitForTimeout(2000); await page.click('#btnMenu'); await page.waitForTimeout(500);
+  assert(await page.locator('[data-r2s="sugg"] .nw100').count() === 0, 'התווית חזרה אחרי טעינה');
+  assert(await page.locator('[data-v97open] .nw100').count() === 1, 'תווית אחרת נעלמה בלי לחיצה');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('↩️ "חזור" בהגדרות חוזר צעד אחד: מסך מההגדרות → ההגדרות → הרשימה (באפליקציה ובדפדפן)', async () => {
+  const st = (page) => page.evaluate(() => ({ menu: document.querySelector('#hMenu').classList.contains('open'), sheet: document.querySelector('#v8Sheet').classList.contains('open'), lang: document.querySelector('#lang2ov').classList.contains('open') }));
+  const openSize = async (page) => { await page.click('#btnMenu'); await page.waitForTimeout(300); await page.click('[data-r2s="size"]'); await page.waitForTimeout(300); };
+  // באפליקציה: "חזור" של הטלפון שולח Esc (Place.BACK_JS)
+  const app = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 11) Chrome/120 Mobile YamShoppingApp/2.3' });
+  try {
+    const { page } = app;
+    await openSize(page); let s = await st(page); assert(s.sheet && !s.menu, 'גודל כתב לא נפתח: ' + JSON.stringify(s));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.sheet && s.menu, 'חזור ממסך גודל כתב לא החזיר להגדרות: ' + JSON.stringify(s));
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.menu && !s.sheet, 'חזור מההגדרות לא חזר לרשימה: ' + JSON.stringify(s));
+    // שפה נפתחת מעל ההגדרות: חזור סוגר רק את השפה
+    await page.click('#btnMenu'); await page.waitForTimeout(300); await page.click('[data-r2s="lang"]'); await page.waitForTimeout(300);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.lang && s.menu, 'חזור מבחירת שפה סגר גם את ההגדרות: ' + JSON.stringify(s));
+    // סגירה בכפתור ✕ לא מחזירה להגדרות
+    await page.keyboard.press('Escape'); await openSize(page); await page.click('#btnCloseSheet'); await page.waitForTimeout(200); s = await st(page);
+    assert(!s.sheet && !s.menu, 'סגירה ב-✕ פתחה שוב את ההגדרות: ' + JSON.stringify(s));
+  } finally { await app.ctx.close(); }
+  // בדפדפן: כפתור "חזור" של הדפדפן
+  const web = await newPage();
+  try {
+    const { page, errors } = web;
+    await openSize(page); await page.waitForTimeout(150);
+    await page.goBack({ waitUntil: 'commit' }); await page.waitForTimeout(300); let s = await st(page);
+    assert(!s.sheet && s.menu && page.url().includes('index.html'), 'חזור בדפדפן לא החזיר להגדרות: ' + JSON.stringify(s) + ' ' + page.url());
+    await page.goBack({ waitUntil: 'commit' }); await page.waitForTimeout(300); s = await st(page);
+    assert(!s.sheet && !s.menu && page.url().includes('index.html'), 'חזור בדפדפן מההגדרות לא חזר לרשימה: ' + JSON.stringify(s) + ' ' + page.url());
+    // חלון שנסגר בכפתור לא משאיר צעד ריק בהיסטוריה
+    await page.click('#btnMenu'); await page.waitForTimeout(200); await page.evaluate(() => document.querySelector('#hMenu [data-r2close]').click()); await page.waitForTimeout(400);
+    assert(await page.evaluate(() => !(history.state && history.state.yb)), 'נשאר צעד ריק בהיסטוריה אחרי סגירת ההגדרות');
+    assert(!errors.length, errors.join(' | '));
+  } finally { await web.ctx.close(); }
+});
+
+await test('📱 מכשירים מחוברים: בהגדרות, "המכשיר הזה", ניתוק באישור בלחיצה שנייה, ויציאה רק מהמכשיר הזה', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => {
+    const now = Date.now(), iso = (m) => new Date(now - m * 60e3).toISOString();
+    window.__rpc = []; sb = window.__stub({ 'rpc:my_devices': [
+      { id: 's1', kind: 'site', label: 'מחשב · Windows · Chrome', ua: '', first_at: iso(9000), last_at: iso(1), current: true },
+      { id: 's2', kind: 'app', label: 'SM-A546E · Android', ua: '', first_at: iso(30000), last_at: iso(200), current: false },
+      { id: 's3', kind: '', label: '', ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1', first_at: iso(90000), last_at: iso(5000), current: false }],
+      'rpc:my_device_off': 1 });
+    const rpc = sb.rpc; sb.rpc = (n, a) => { window.__rpc.push(n); return rpc(n, a); };
+    authUser = { id: 'tester', email: 't@example.com' };
+    document.querySelector('#btnMenu').click();
+  });
+  await page.waitForTimeout(300);
+  assert(await page.evaluate(() => !!document.querySelector('#r2s3 [data-r2s="devs"] .nw100')), 'אין שורת "מכשירים מחוברים" עם "חדש" בהגדרות');
+  await page.click('#r2s3 [data-r2s="devs"]'); await page.waitForTimeout(400);
+  const r = await page.evaluate(() => ({ rows: document.querySelectorAll('.dv101').length, cur: document.querySelectorAll('.dv101.cur .dvme').length, offs: document.querySelectorAll('.dv101 [data-off]').length,
+    app: /באפליקציה/.test(document.querySelector('[data-dv="s2"]').textContent), ios: /iOS · Safari/.test(document.querySelector('[data-dv="s3"]').textContent), all: !!document.querySelector('[data-offall]') }));
+  assert(r.rows === 3 && r.cur === 1 && r.offs === 2 && r.app && r.ios && r.all, 'הרשימה לא נכונה: ' + JSON.stringify(r));
+  await page.click('[data-off="s2"]'); await page.waitForTimeout(100);
+  assert(await page.evaluate(() => !window.__rpc.includes('my_device_off')), 'ניתק בלחיצה הראשונה, בלי אישור');
+  await page.click('[data-off="s2"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => window.__rpc.includes('my_device_off') && /נותק/.test(document.querySelector('#flash').textContent)), 'הניתוק לא נשלח');
+  const out = await page.evaluate(async () => { let scope = 'none'; sb.auth.signOut = (o) => { scope = o && o.scope; return Promise.resolve({}); }; await safeSignOut(); return scope; });
+  assert(out === 'local', '"יציאה מהחשבון" לא יוצאת רק מהמכשיר הזה: ' + out);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+// 📉 טלפון חלש: אנדרואיד סגר את חלון האתר (חסר זיכרון) והאפליקציה טענה מחדש — חוזרים לאותו מסך (js/102-restore.js). בפתיחה רגילה — לא
+await test('📉 אחרי שחלון האתר נסגר מחוסר זיכרון חוזרים לאותו מסך, ותמונה גדולה מוקטנת', async () => {
+  const place = (sv) => `localStorage.setItem('yam_place102',JSON.stringify({t:Date.now(),tab:'stores',sv:'${sv}',list:'',y:0,py:0}));`;
+  const crash = `window.YamApp={lastCrash:(()=>{let q=[JSON.stringify({msg:'x',where:'onRenderProcessGone',at:Date.now()-3000})];return()=>q.shift()||'';})()};`;
+  const a = await newPage({ init: place('dir') });
+  try {
+    const v = await a.page.evaluate(() => [tab, storesView]);
+    assert(v[1] !== 'dir' || v[0] !== 'stores', 'בפתיחה רגילה (בלי סגירה) המסך השתנה: ' + v);
+  } finally { await a.ctx.close(); }
+  const b = await newPage({ init: place('dir') + crash });
+  try {
+    await b.page.waitForFunction(() => tab === 'stores' && storesView === 'dir', null, { timeout: 8000 }).catch(() => {});
+    const v = await b.page.evaluate(() => [tab, storesView]);
+    assert(v[0] === 'stores' && v[1] === 'dir', 'לא חזרנו לחנויות ← החנויות: ' + v);
+    const r = await b.page.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; c.getContext('2d').fillRect(0, 0, 50, 50);
+      const f = new File([await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.9))], 'a.jpg', { type: 'image/jpeg' });
+      const dim = (d) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im.width + 'x' + im.height); im.src = d; });
+      return [await dim(await shrinkImage(f, 1280)), await dim(await shrinkPic(f)), await dim(await fileToImage(f, 420, 150000))];
+    });
+    assert(r.join() === '1280x853,900x600,420x280', 'גודל התמונה אחרי ההקטנה: ' + r);
+    assert(!b.errors.length, b.errors.join(' | '));
+  } finally { await b.ctx.close(); }
 });
 
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });

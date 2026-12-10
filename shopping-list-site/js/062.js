@@ -47,11 +47,8 @@ const hmM=d=>d?new Date(d).toLocaleTimeString('he-IL',{timeZone:'Asia/Jerusalem'
 const pct=(a,b)=>b?' ('+Math.round(a*100/b)+'%)':'';
 
 /* מקטין צילום מסך לפני ההעלאה (עד 1200 פיקסלים רוחב) */
-function shrinkM(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();
-  img.onload=()=>{const max=1200;let w=img.naturalWidth,h=img.naturalHeight;if(w>max){h=Math.round(h*max/w);w=max;}
-    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
-    let q=0.86;const go=()=>c.toBlob(b=>{if(!b)return rej(new Error('bad image'));if(b.size>1500000&&q>0.45){q-=0.1;go();}else res(b);},'image/jpeg',q);go();};
-  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('bad image'));};img.src=url;});}
+async function shrinkM(file){const c=await picCanvas(file,1200,true);
+  return new Promise((res,rej)=>{let q=0.86;const go=()=>c.toBlob(b=>{if(!b){picFree(c);return rej(new Error('bad image'));}if(b.size>1500000&&q>0.45){q-=0.1;go();}else{picFree(c);res(b);}},'image/jpeg',q);go();});}
 
 async function viewMail(){
   const m=$m('#boMain');if(!m)return;

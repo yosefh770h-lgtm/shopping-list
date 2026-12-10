@@ -23,12 +23,12 @@ function yamMaint(){if(window.__yamMaint)return;window.__yamMaint=1;
   d.innerHTML='<div style="max-width:420px"><div style="font-size:56px" aria-hidden="true">🚧</div><h1 id="yamMaintH" style="margin:8px 0;color:var(--hdr,#2e7d5b)">האתר בשיפוצים</h1><p style="font-size:17px;line-height:1.6">אנחנו עושים עבודות תחזוקה. <b>נתראה בקרוב!</b></p><p style="opacity:.75;font-size:14px">הרשימות שלכם שמורות. כשהאתר יחזור הוא ייפתח מעצמו.</p></div>';
   (document.body||document.documentElement).appendChild(d);
   const t=setInterval(()=>{if(!navigator.onLine||!sb)return;sb.rpc('site_lock_status').then(({data})=>{if(data&&data.locked===false){clearInterval(t);location.reload();}}).catch(()=>{});},60000);}
-/* 🔌 החשבון נותק ע"י הבעלים (חשד לפריצה): מתנתקים מיד בטלפון / בדפדפן הזה */
-function yamKicked(){if(window.__yamKicked)return;window.__yamKicked=1;try{if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});}catch(e){}
+/* 🔌 החשבון נותק ע"י הבעלים (חשד לפריצה), או שהמכשיר הזה נותק מהמסך "מכשירים מחוברים" במכשיר אחר: מתנתקים מיד בטלפון / בדפדפן הזה */
+function yamKicked(msg){if(window.__yamKicked)return;window.__yamKicked=1;try{if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});}catch(e){}
   try{localStorage.removeItem('sb-'+new URL(SB_URL).hostname.split('.')[0]+'-auth-token');}catch(e){}
-  if(typeof flash==='function')flash('🔌 החיבור נותק. צריך להיכנס מחדש');setTimeout(()=>location.reload(),2500);}
+  if(typeof flash==='function')flash(msg||'🔌 החיבור נותק. צריך להיכנס מחדש');setTimeout(()=>location.reload(),msg?4000:2500);}
 const yamFetch=(u,o)=>fetch(u,o).then(r=>{if((r.status===503||r.status===401)&&!window.__yamMaint&&/\/rest\/v1\//.test(String(u&&u.url||u)))
-  r.clone().json().then(j=>{if(j&&(j.details==='maintenance'||j.code==='PT503'))yamMaint();else if(j&&(j.details==='kicked'||j.code==='PT401'))yamKicked();}).catch(()=>{});return r;});
+  r.clone().json().then(j=>{if(j&&(j.details==='maintenance'||j.code==='PT503'))yamMaint();else if(j&&j.details==='device_off')yamKicked('🔌 המכשיר הזה נותק מהחשבון ממכשיר אחר. אפשר להיכנס שוב');else if(j&&(j.details==='kicked'||j.code==='PT401'))yamKicked();}).catch(()=>{});return r;});
 try{if(!OFF_APP&&window.supabase&&window.supabase.createClient)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:yamFetch}});}catch(e){console.error('supabase init failed',e);}
 let authUser=null; /* המשתמש המחובר מ-Supabase */
 /* תפקידים: בעלים (המייל שלך) · מנהל נוסף · צוות פיקוח — נקבעים בשרת, כאן רק מחליטים מה להציג */
@@ -728,7 +728,8 @@ async function checkGoogleEnabled(){
   const b=document.querySelector('#btnGoogle');if(b)b.classList.toggle('off',googleEnabled===false);
   return googleEnabled;
 }
-checkGoogleEnabled();
+/* 📴 באפליקציה האופליין אין אינטרנט ואין כניסה עם גוגל — לא פונים לשרת בכלל */
+if(!OFF_APP)checkGoogleEnabled();
 /* 🔵 כניסה עם גוגל באפליקציה (מגרסה 2.0): גוגל לא מרשה להיכנס מתוך חלון של אפליקציה, לכן הכניסה נפתחת בדפדפן של הטלפון.
    בטוח (PKCE): הדפדפן מקבל רק קוד חד-פעמי, והקוד עובד רק יחד עם הסוד שנשמר כאן באפליקציה — אפליקציה אחרת שתתפוס אותו לא תוכל להשתמש בו.
    הדפדפן חוזר לאפליקציה דרך app-login.html, והאפליקציה טוענת את האתר עם app_code */
@@ -798,13 +799,13 @@ function dailyGreet(){const k=dayKey(new Date());if(state.lastGreet===k)return;s
   const tod=h<6?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב';
   const hs=holidaysOn(d).map(heName);
   botSay(tod+' '+(state.user?state.user.name:'')+'! '+DAYG[dow]+(hs.length?'\n🎉 '+hs.join(', '):'')+(!state.noPlans&&state.plans[dow]&&state.plans[dow].length?'\n📋 יש תוכנית להיום — ראו בבאנר':''));save();}
-/* יציאה בטוחה: מכבים התראות למכשיר (כל עוד יש הרשאה למחוק את המנוי), יוצאים בשרת,
-   ואם זה נכשל — לפחות מוחקים את החיבור מהמכשיר, כדי שהבא בתור לא יישאר מחובר בחשבון שלך */
+/* יציאה בטוחה: מכבים התראות למכשיר (כל עוד יש הרשאה למחוק את המנוי), יוצאים בשרת — רק מהמכשיר הזה
+   (שאר המכשירים נשארים מחוברים; לנתק אותם: הגדרות ← מכשירים מחוברים, js/101-devices.js),
+   ובכל מקרה מוחקים את החיבור מהמכשיר, כדי שהבא בתור לא יישאר מחובר בחשבון שלך */
 async function safeSignOut(){
   if(sb){
     try{if(authUser&&typeof pushDisable==='function')await Promise.race([pushDisable().catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);}catch(e){}
-    try{localStorage.removeItem('yam_pro2_last');}catch(e){}let bad=false;try{const r=await sb.auth.signOut();if(r&&r.error)bad=true;}catch(e){bad=true;}
-    if(bad){try{await sb.auth.signOut({scope:'local'});}catch(e){}}}
+    try{localStorage.removeItem('yam_pro2_last');}catch(e){}try{await sb.auth.signOut({scope:'local'});}catch(e){}}
   try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('sb-'))localStorage.removeItem(k);}}catch(e){}
   /* נתונים אישיים נוספים במכשיר */
   ['yam_myprod_v1','yam_geo_cache_v1','yam_inbox_seen','yamh_mid','yam_me_keep_v1'].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
@@ -1888,11 +1889,18 @@ storesPane.addEventListener('change',async e=>{
   if(e.target.id==='spImg'){const f=e.target.files[0];if(!f)return;try{postImg=await shrinkPic(f);flash(T('🖼️ התמונה צורפה','🖼️ Image attached'));}catch(err){flash('⚠️');}}
 });
 storesPane.addEventListener('input',e=>{if(e.target.id==='brCity'){brCity=e.target.value;renderBranchList();}});
-function shrinkPic(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();
-  img.onload=()=>{const max=900;let w=img.naturalWidth,h=img.naturalHeight;if(w>max){h=Math.round(h*max/w);w=max;}
-    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
-    let q=0.85,d=c.toDataURL('image/jpeg',q);while(d.length>1400000&&q>0.4){q-=0.1;d=c.toDataURL('image/jpeg',q);}res(d);};
-  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('bad image'));};img.src=url;});}
+/* 📉 תמונה מהמצלמה/מהגלריה → קנבס קטן (עד max פיקסלים בצד הארוך). בטלפון חלש צילום של 12-50 מגה-פיקסל תופס הרבה זיכרון,
+   ואנדרואיד סוגר את חלון האתר (נרשם ביומן התקלות "חסר זיכרון"). לכן: קישור זמני לקובץ ולא קריאה שלו לטקסט ארוך (base64),
+   ומיד אחרי הציור משחררים את התמונה המקורית. כל מקטיני התמונות באתר עוברים דרך כאן. picFree(c) משחרר את הקנבס כשגמרנו */
+function picCanvas(file,max,byWidth){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();
+  const end=()=>{URL.revokeObjectURL(url);img.onload=img.onerror=null;img.removeAttribute('src');};
+  img.onload=()=>{try{const w0=img.naturalWidth,h0=img.naturalHeight;if(!w0||!h0)throw new Error('bad image');
+      const sc=Math.min(1,max/(byWidth?w0:Math.max(w0,h0)));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w0*sc));c.height=Math.max(1,Math.round(h0*sc));
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);end();res(c);}catch(e){end();rej(e);}};
+  img.onerror=()=>{end();rej(new Error('bad image'));};img.src=url;});}
+function picFree(c){try{c.width=c.height=0;}catch(e){}}
+async function shrinkPic(file){const c=await picCanvas(file,900,true);
+  let q=0.85,d=c.toDataURL('image/jpeg',q);while(d.length>1400000&&q>0.4){q-=0.1;d=c.toDataURL('image/jpeg',q);}picFree(c);return d;}
 
 /* ================= עדכונים לאתר — מוצגים פעם אחת, מאשרים אחרי שקוראים הכל ================= */
 async function checkUpdates(){

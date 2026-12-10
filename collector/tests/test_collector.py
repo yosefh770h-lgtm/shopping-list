@@ -1733,6 +1733,46 @@ def test_api_updates_latest_changes(built, monkeypatch):
     assert not [g for g in c.get("/updates", params={"chain": "SHUFERSAL"}).json()["items"] if g["new"] == 34.9]
 
 
+
+def test_api_updates_flipflop_and_variants(built, monkeypatch):
+    """שינוי שחזר תוך כמה שעות (16.90 ← 14.30 ← 16.90) לא מוצג; כמה ברקודים עם אותו שם ואותו שינוי = שורה אחת עם מספר הסוגים."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    store = con.execute("select id from stores where key='7290027600007:202'").fetchone()[0]
+    cache = db.ItemCache(con, "SHUFERSAL")
+    t = db.now()
+    deo = [{"code": c, "name": "דאודורנט בדיקה", "price": 13.7} for c in ("8006540544105", "8006540544068", "8006540544020")]
+    monkeypatch.setattr(db, "now", lambda: t - 9000)
+    db.save_prices(con, cache, store, deo + [{"code": "7290000000017", "name": "גבינה בדיקה", "price": 16.9}], full=False)
+    monkeypatch.setattr(db, "now", lambda: t - 7200)
+    db.save_prices(con, cache, store, [dict(d, price=14.8) for d in deo] + [{"code": "7290000000017", "name": "גבינה בדיקה", "price": 14.3}], full=False)
+    monkeypatch.setattr(db, "now", lambda: t - 7150)
+    db.save_prices(con, cache, store, [{"code": "7290000000017", "name": "גבינה בדיקה", "price": 16.9}], full=False)
+    con.commit()
+    monkeypatch.setattr(db, "now", lambda: t)
+    api._upd_cache.clear()
+    items = TestClient(api.app).get("/updates", params={"chain": "SHUFERSAL", "q": "בדיקה"}).json()["items"]
+    assert not [g for g in items if g["name"] == "גבינה בדיקה"]
+    rows = [g for g in items if g["name"] == "דאודורנט בדיקה"]
+    assert [(g["old"], g["new"], g["kinds"], g["stores"]) for g in rows] == [(13.7, 14.8, 3, 1)]
+
+
+def test_download_oldest_file_first(tmp_path, monkeypatch):
+    """הרשתות מציגות את החדשים קודם — אבל קובץ שינויים ישן שנקלט אחרי החדש דורס אותו. קולטים מהישן לחדש."""
+    from yam import scrape, sources
+    names = ["Price7290000000003-000-006-20261118-110313.gz", "Price7290000000003-000-006-20261118-100313.gz",
+             "Price7290027600007-001-202611180900.gz"]
+    assert sources.file_stamp(names[0]) == "20261118110313" and sources.file_stamp(names[2]) == "20261118090000"
+    monkeypatch.setattr(sources, "list_files", lambda http, chain, kind, day=None: [(n, "https://x/" + n) for n in names])
+
+    class Resp:
+        content = b"\x1f\x8b data"
+
+    monkeypatch.setattr(sources.Http, "get", lambda self, url, **k: Resp())
+    got = []
+    scrape.download("CITY_MARKET_SHOPS", "price", str(tmp_path), str(tmp_path), lambda k, name, p: got.append(name), threads=3)
+    assert got == [names[2], names[1], names[0]]
+
 def test_no_price_deal_gifts_and_coupons():
     from yam import xmlparse
     no = xmlparse.no_price_deal

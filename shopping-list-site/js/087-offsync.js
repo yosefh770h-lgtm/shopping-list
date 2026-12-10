@@ -191,20 +191,29 @@ async function scanQr(){rx={};qrScanClose();
     '<button type="button" class="btn" id="offQsX">'+T('סגירה','Close')+'</button></div></div>');
   const me=qs={on:true,t:0,stream:null},alive=()=>qs===me&&me.on;
   $o('#offQsX').onclick=qrScanClose;
-  let Z;try{Z=await loadZxing();}catch(e){qsHint(T('הסורק לא נטען','Scanner failed to load'));return;}
-  const hints=new Map();hints.set(Z.DecodeHintType.TRY_HARDER,true);const rd=new Z.QRCodeReader();
-  let nat=null;try{if(typeof scanNativeOk==='function'&&scanNativeOk()&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))nat=new BarcodeDetector({formats:['qr_code']});}catch(e){nat=null;}
+  /* הקורא נטען ברקע, וכפתור הצילום עובד מהרגע הראשון: תמונה שנבחרה לפני שהקורא מוכן מחכה לו (אחרת הייתה נבלעת בלי תשובה) */
+  let Z,rd,hints,nat=null;
+  const ready=(async()=>{Z=await loadZxing();hints=new Map();hints.set(Z.DecodeHintType.TRY_HARDER,true);rd=new Z.QRCodeReader();
+    try{if(typeof scanNativeOk==='function'&&scanNativeOk()&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))nat=new BarcodeDetector({formats:['qr_code']});}catch(e){nat=null;}})();
   const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
-  const dec=async()=>{if(nat){try{const c=await nat.detect(cv);if(c&&c.length)return c[0].rawValue;}catch(e){nat=null;}}
-    try{return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv))),hints).getText();}catch(e){return null;}};
+  /* g = שיטת המרה אחרת לשחור-לבן (GlobalHistogram) — רק בתמונה, כניסיון נוסף */
+  const dec=async g=>{if(nat&&!g){try{const c=await nat.detect(cv);if(c&&c.length)return c[0].rawValue;}catch(e){nat=null;}}
+    try{const l=new Z.HTMLCanvasElementLuminanceSource(cv);return rd.decode(new Z.BinaryBitmap(g?new Z.GlobalHistogramBinarizer(l):new Z.HybridBinarizer(l)),hints).getText();}catch(e){return null;}};
   const take=t=>{if(!t||!alive())return false;const r=offQrTake(t);if(r==='done'){qrScanClose();return true;}
     if(r==null)qsHint(T('זה לא קוד סנכרון — מכוונים אל הקוד שבטלפון השני','Not a sync code'));return false;};
   /* צילום: גם בטלפון שהמצלמה החיה קורסת בו. רשימה ארוכה = כמה קודים, צילום לכל אחד */
   $o('#offQsPh input').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;qsHint('⏳');
+    try{await ready;}catch(er){qsHint(T('הסורק לא נטען','Scanner failed to load'));return;}if(!alive())return;
     try{const u=URL.createObjectURL(f),im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u;});
-      for(const mx of [1400,900]){const k=Math.min(1,mx/Math.max(im.width,im.height));cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cx.drawImage(im,0,0,cv.width,cv.height);
-        const t=await dec();if(t){URL.revokeObjectURL(u);if(!take(t)&&rx.n)qsHint(T('נקלטו '+Object.keys(rx.p).length+' מתוך '+rx.n+' — מצלמים את הקוד הבא','Got '+Object.keys(rx.p).length+' of '+rx.n));return;}}
+      /* הקורא של ZXing מפספס כ-5% מהקודים בגודל מסוים ומצליח באותה תמונה בגודל אחר או בהמרה אחרת לשחור-לבן —
+         לכן מנסים כמה גדלים (עד 2000 פיקסלים), בכל גודל בשתי ההמרות. נבדק על 193 קודים: כולם נקראו */
+      const k0=Math.min(1,1400/Math.max(im.width,im.height));
+      for(const sc of [1,.8,.6,1.25,.5,1.5])for(const g of [0,1]){if(!alive()){URL.revokeObjectURL(u);return;}const k=Math.min(k0*sc,2000/Math.max(im.width,im.height));
+        if(!g){cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cx.drawImage(im,0,0,cv.width,cv.height);}
+        const t=await dec(g);if(t){URL.revokeObjectURL(u);if(!take(t)&&rx.n)qsHint(T('נקלטו '+Object.keys(rx.p).length+' מתוך '+rx.n+' — מצלמים את הקוד הבא','Got '+Object.keys(rx.p).length+' of '+rx.n));return;}}
       URL.revokeObjectURL(u);qsHint(T('לא נמצא קוד בתמונה — מצלמים מקרוב, ישר, שכל הקוד בתמונה','No code found — try closer'));}catch(er){qsHint(T('התמונה לא נפתחה','Could not open the photo'));}};
+  try{await ready;}catch(e){qsHint(T('הסורק לא נטען','Scanner failed to load'));return;}
+  if(!alive())return;
   const live=!(typeof scanPhotoMode==='function'&&scanPhotoMode())&&!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
   if(!live){qsHint(T('מצלמים את הקוד שבטלפון השני (📸)','Take a photo of the code on the other phone'));$o('#offQs .offqsv').hidden=true;return;}
   else{qsHint(T('מכוונים אל קוד הסנכרון בטלפון השני','Point at the sync code on the other phone'));
@@ -463,7 +472,7 @@ async function noCam(){try{if(!(navigator.mediaDevices&&navigator.mediaDevices.e
 window.offSyncOpen=open;
 
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
-  if(t.closest('#offDlInfo,#miOffApk')){e.preventDefault();const m=$o('#hMenu');if(m)m.classList.remove('open');dlSheet();return;}
+  if(t.closest('#offDlInfo')){e.preventDefault();const m=$o('#hMenu');if(m)m.classList.remove('open');dlSheet();return;}
   if(t.closest('#shOff,.offpill,#miOff,#btnOff')){e.preventDefault();const m=$o('#hMenu');if(m)m.classList.remove('open');const r=$o('#shareRow');if(r)r.classList.remove('open');open();return;}
   if(!t.closest('.offsync'))return;
   const tb=t.closest('[data-offt]');if(tb){open(tb.dataset.offt);return;}
@@ -513,6 +522,8 @@ function dlSheet(){
     '<li>'+T('אם הטלפון שבו תשתמשו בלי אינטרנט: מעבירים אליו את הקובץ בכבל USB, בכרטיס זיכרון או בבלוטות\'.','For a phone without internet: copy the file over by USB cable, memory card or Bluetooth.')+'</li>'+
     '<li>'+T('פותחים את הקובץ בטלפון. אם הוא שואל — מאשרים "התקנה ממקור זה", ואז "התקנה".','Open the file. If asked, allow "Install from this source", then Install.')+'</li>'+
     '<li>'+T('פותחים את "רשימת קניות אופליין", כותבים שם — ונכנסים.','Open the app, type a name, and you are in.')+'</li></ol>'+
+    (!/YamShoppingApp\/|Android|iPhone|iPad/i.test(navigator.userAgent||'')?'<a class="apkdl53 usb53" href="/usb-update.html?app=offline" target="_blank" rel="noopener">🔌 '+T('להתקין ישר לטלפון בכבל מהמחשב','Install straight to the phone by cable')+'</a>'+
+      '<p class="muted-note">'+T('מחברים את הטלפון או הנגן בכבל, והאתר מתקין בעצמו. בלי להעביר קבצים, וגם לטלפון בלי אינטרנט.','Connect the phone or player by cable and the site installs it. No file copying, even with no internet on the phone.')+'</p>':'')+
     '<p class="muted-note">🔗 '+T('לשלוח למישהו: ','To share: ')+'<span dir="ltr">yamshopping.com/#offapk</span></p></div>');}
 window.offDlSheet=dlSheet;
 /* בתוך האפליקציה הרגילה קישור הורדה רגיל נשלח לדפדפן של הטלפון — ובטלפון מסונן בלי דפדפן הוא נתקע.
@@ -542,8 +553,6 @@ function mount(){const k=$o('#shKeep');if(k&&!$o('#shOff'))k.insertAdjacentHTML(
   const hb=$o('#btnChat')||$o('#btnBell')||$o('#btnMenu');if(hb&&!$o('#btnOff'))hb.insertAdjacentHTML('beforebegin','<button class="hbtn" id="btnOff" type="button" title="'+T('סנכרון בלי אינטרנט','Offline sync')+'" aria-label="'+T('סנכרון בלי אינטרנט — בלוטות\', QR או קוד','Offline sync')+'">'+
     '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="7" height="14" rx="1.6"/><rect x="14.5" y="5" width="7" height="14" rx="1.6"/><path d="M10.5 10h3M12 8.5l1.5 1.5-1.5 1.5M13.5 14h-3M12 12.5L10.5 14l1.5 1.5"/></svg><i class="offdot" hidden></i></button>');
   {const d=$o('#btnOff .offdot');if(d)d.hidden=!bt.live;const b=$o('#btnOff'),lp=recentPeers(1)[0];if(b)b.title=T('סנכרון בלי אינטרנט','Offline sync')+(lp?' — '+T('סונכרן עם ','synced with ')+peerTxt(lp)+' '+agoS(lp.at):'');}
-  /* ⬇️ הורדת האפליקציה האופליין — בתפריט, ליד הורדת האפליקציה הרגילה (באתר ובאפליקציה הרגילה) */
-  const ap=!OFF_APP&&($o('#miApk53')||$o('#miInstall')||$o('#miShop26')||$o('#miFinish'));if(ap&&!$o('#miOffApk'))ap.insertAdjacentHTML('afterend','<button id="miOffApk">📴<span>'+T('הורדת האפליקציה האופליין (בלי אינטרנט)','Download the offline app (no internet)')+'</span></button>');
   const an=$o('#miShop26')||$o('#miFinish');if(an&&!$o('#miOff'))an.insertAdjacentHTML('beforebegin','<button id="miOff" title="'+T('בלוטות\', QR או קוד','Bluetooth, QR or code')+'">📡<span>'+T('סנכרון בלי אינטרנט','Offline sync')+'</span></button>');
   if(!OFF_APP)return;const pane=$o('#paneList');if(!pane)return;let p=$o('.offpill');
   if(!p){pane.insertAdjacentHTML('afterbegin','<button class="offpill" type="button"></button>');p=$o('.offpill');}
@@ -579,7 +588,9 @@ document.head.insertAdjacentHTML('beforeend','<style id="offsync87">'+
   '@media (prefers-color-scheme:dark){.offsync .offok{background:#12301f;color:#c9f0d6;border-color:#2f6b47}}'+
   /* 📴 באפליקציה האופליין: מסתירים את מה שדורש אינטרנט (מחירים, וואטסאפ, ג׳ימייל) */
   'html.offapp .tab[data-t="prices"],html.offapp .tabx14,html.offapp #shWa,html.offapp #shGmail,html.offapp #btnChat,html.offapp #btnBell,html.offapp #btnShareSite,html.offapp #botFab,'+
-  ['miMail','miBizDir','miMyOrders','miSave26','miWeek26','miCl27','miAlert26','miUpload','miProdUp','miDeal','miChatSite','miReviews','miTop26','miInv26','miComm44','miNetfree','miMembers','miMerge20','miAcct','miLogout','miDelete','miTour','miLock51'].map(i=>'html.offapp #'+i).join(',')+','+
+  ['miMail','miBizDir','miMyOrders','miSave26','miWeek26','miCl27','miAlert26','miUpload','miProdUp','miDeal','miChatSite','miReviews','miTop26','miInv26','miComm44','miNetfree','miMembers','miMerge20','miAcct','miLogout','miDelete','miTour','miLock51',
+    /* 1.6: הסל הזול בעיר (מחירים), הקלטה קולית (אין זיהוי דיבור בלי אינטרנט), סריקה לבדיקת אלרגנים/הכשר (מאגר באינטרנט), שליחת הערה לצוות */
+    'miSal26','btnMic','miVoice45','al27scan','k45scan','fbText','fbSend','miInstall','miApk53'].map(i=>'html.offapp #'+i).join(',')+','+
   /* חנויות, סניפים, מבצעים, "מוצר אחד" וביגוד — הכל נתונים מהאינטרנט; PRO וצבעי לוגו נעולים (קנייה דורשת אינטרנט); התראות וירידות מחיר; מוניטין (נקודות על פרסום מחירים) */
   'html.offapp .r2tile[data-r2tile="2"],html.offapp #r2s2,html.offapp .r2tc,html.offapp .pro2tag,html.offapp .r2pro,html.offapp [data-metab="rep"],html.offapp details.mgrp[data-g="acct"]{display:none!important}html.offapp .r2tile[data-r2tile="3"]{grid-column:1/-1}'+
   '.offtabs{display:flex;gap:6px;margin:4px 0 8px}.offtabs button{flex:1;border:1px solid var(--chipbr);background:var(--inputbg);color:var(--text);border-radius:18px;padding:8px 6px;font:inherit;font-size:14px;cursor:pointer}'+

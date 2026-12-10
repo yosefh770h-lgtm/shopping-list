@@ -26,10 +26,8 @@ function pkOwn(code){if(code in PK_OWN)return PK_OWN[code];
     try{if(sb){const {data}=await sb.from('product_photos').select('barcode,image,credit').eq('status','approved').in('barcode',q.map(x=>x[0]));(data||[]).forEach(r=>{m[r.barcode]=r.image;if(r.credit)PK_CR[r.barcode]=r.credit;});}}catch(e){}
     q.forEach(([c,r])=>r(m[c]||''));},30);});}
 /* צילום מוצר: מקטינים ל-JPEG של עד 480 פיקסלים, נשלח לאישור המנהל (מנהל — מאושר מיד) */
-function pkShrink(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=rej;fr.onload=()=>{const img=new Image();img.onerror=rej;img.onload=()=>{
-  const k=Math.min(1,480/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
-  let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>110000&&q>.35){q-=.12;d=c.toDataURL('image/jpeg',q);}d.length<=118000?res(d):rej(new Error('too big'));};img.src=fr.result;};fr.readAsDataURL(file);});}
+async function pkShrink(file){const c=await picCanvas(file,480);
+  let q=.82,d=c.toDataURL('image/jpeg',q);while(d.length>110000&&q>.35){q-=.12;d=c.toDataURL('image/jpeg',q);}picFree(c);if(d.length>118000)throw new Error('too big');return d;}
 async function pkSnap(code,name){if(!sb||!authUser){flash('🔑 '+T('כדי לצלם מוצר צריך להתחבר','Sign in to add a photo'));return false;}
   const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.setAttribute('capture','environment');
   const file=await new Promise(r=>{inp.onchange=()=>r(inp.files&&inp.files[0]);inp.click();});if(!file)return false;

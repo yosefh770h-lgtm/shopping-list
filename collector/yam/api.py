@@ -1330,6 +1330,7 @@ def history(code: str = Query(..., pattern=r"^\d{5,14}$"), days: int = Query(HIS
 # ---------- 🕘 עדכוני מחירים: מה כל רשת העלתה לאחרונה ----------
 UPD_SCAN = int(os.environ.get("UPDATES_SCAN", "60000"))  # כמה שינויים לכל היותר נקראים לבקשה אחת (כל הארץ = הרבה מאוד)
 UPD_JUMP = 3  # שינוי של פי 3 ויותר למעלה או למטה = כנראה טעות בקובץ, לא מוצג
+UPD_FLIP = 6 * 3600  # שינוי שהתבטל (א ← ב ← א) בתוך 6 שעות באותו סניף = רעש מהקבצים, לא שינוי מחיר — לא מוצג
 UPD_TTL = 300  # אותה בקשה בדיוק בתוך 5 דקות ← מהזיכרון (המחירים מתעדכנים פעם בשעה)
 _upd_cache, _upd_lock = {}, threading.Lock()
 
@@ -1425,6 +1426,20 @@ def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limi
     for ch in changes:
         if ch[3] is None:
             ch[3] = cur.get((ch[0], ch[1]))
+    # שינוי שחזר למחיר הקודם תוך זמן קצר (16.90 ← 14.30 ← 16.90) — לא השתנה כלום בפועל, לא מציגים את שניהם
+    seq, drop = {}, set()
+    for n in range(len(changes) - 1, -1, -1):  # מהישן לחדש
+        ch = changes[n]
+        k = (ch[0], ch[1])
+        b = seq.get(k)
+        if b is not None and b not in drop and ch[3] is not None and abs(ch[3] - changes[b][2]) < 0.005 \
+                and ch[4] - changes[b][4] <= UPD_FLIP:
+            drop.update((b, n))
+            seq.pop(k)
+            continue
+        seq[k] = n
+    if drop:
+        changes = [ch for n, ch in enumerate(changes) if n not in drop]
     # קפיצה של פי 3 ויותר (4 ← 34.90) היא כמעט תמיד טעות בקובץ של הרשת (מחיר ליחידה מול מארז, ספרה שנשמטה) ולא שינוי מחיר — לא מציגים
     changes = [ch for ch in changes if ch[3] is not None and ch[2] > 0 and ch[3] > 0 and abs(ch[3] - ch[2]) >= 0.005
                and 1 / UPD_JUMP < ch[3] / ch[2] < UPD_JUMP]
@@ -1442,14 +1457,21 @@ def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limi
         sm["up" if new > prev else "down"] += 1
         if (direction == "up" and new < prev) or (direction == "down" and new > prev) or (cname and cn != cname):
             continue
-        g = groups.get((cn, ir["code"], prev, new, s if one_store else 0))
+        # אותו שם, אותו שינוי — כמה ברקודים (ריחות / טעמים של אותו מוצר) מוצגים כשורה אחת, עם מספר הסוגים
+        gk = (cn, ir["name"] or ir["code"], prev, new, s if one_store else 0)
+        g = groups.get(gk)
         if not g:
-            g = groups[(cn, ir["code"], prev, new, s if one_store else 0)] = {
+            g = groups[gk] = {
                 "chain": sr["chain"], "chain_name": cn, "code": ir["code"], "name": ir["name"], "old": prev, "new": new,
-                "pct": round((new - prev) / prev * 100, 1), "at": at, "stores": 0, "_st": []}
-        g["stores"] += 1
-        if len(g["_st"]) < 3:
-            g["_st"].append(sr)
+                "pct": round((new - prev) / prev * 100, 1), "at": at, "stores": 0, "kinds": 1, "_st": [], "_s": set(), "_c": {ir["code"]}}
+        elif ir["code"] not in g["_c"]:
+            g["_c"].add(ir["code"])
+            g["kinds"] += 1
+        if s not in g["_s"]:
+            g["_s"].add(s)
+            g["stores"] += 1
+            if len(g["_st"]) < 3:
+                g["_st"].append(sr)
     items = list(groups.values())
     if sort == "down":
         items.sort(key=lambda g: (g["pct"], -g["at"]))
@@ -1458,6 +1480,9 @@ def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limi
     else:
         items.sort(key=lambda g: (-g["at"], -g["stores"]))
     page = items[offset:offset + limit]
+    for g in items:
+        g.pop("_s", None)
+        g.pop("_c", None)
     for g in page:
         ss = g.pop("_st")
         if g["stores"] == 1:

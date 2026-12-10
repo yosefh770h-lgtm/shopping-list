@@ -43,6 +43,9 @@ def download(chain, kind, dump_dir, status_dir, on_file, threads=3, limit=None, 
         files = [f for f in files if not skip(f[0])]
     if limit:
         files = files[:limit]
+    # מהישן לחדש: כמה קובצי שינויים של אותו סניף באותה ריצה (שעה שהתפספסה, רשת שמעלה כמה בשעה) —
+    # אם הישן נקלט אחרי החדש, הוא דורס אותו: המחיר חוזר אחורה ובעדכוני המחירים מופיע שינוי הלוך-חזור
+    files = sorted(files, key=lambda f: (sources.file_stamp(f[0]), f[0]))
     folder = os.path.join(dump_dir, chain)
     os.makedirs(folder, exist_ok=True)
 
