@@ -4,7 +4,7 @@
    מה שתלוי במכשיר עצמו (הרשאת התראות, אייקון, מיקום) נשאר במכשיר. תצוגת קטגוריות וערכת צבעים כבר נשמרות בחשבון בנפרד */
 (function(){
   const SK=['dark','chatHome','gender','hideBotTips','hideFavs','favHidden','homeLayout','hideCustom','byStore28','srvPicks','meLite','noPlans'];
-  const PK=['lang','currency','diaspora','a11y','view66','noSugg66','noTick66','noRail66','noAwake20','nOff'];
+  const PK=['lang','currency','diaspora','a11y','view66','noSugg66','noTick66','noRail66','noAwake20','nOff','nw100'];
   const DEF={gender:'f',lang:'he',currency:'ILS',view66:'auto'};
   const REC='yam_set_sync';
   const snap=()=>{const v={s:{},p:{}};SK.forEach(k=>{if(state&&state[k]!==undefined)v.s[k]=state[k];});PK.forEach(k=>{if(prefs[k]!==undefined)v.p[k]=prefs[k];});return v;};
@@ -30,6 +30,8 @@
   function apply(v,rec){const old=snap();busy=true;
     try{const s=v.s||{},p=v.p||{};
       SK.forEach(k=>{if(k in s)state[k]=s[k];});PK.forEach(k=>{if(k in p&&p[k]!=null)prefs[k]=p[k];});
+      /* 🆕 תוויות "חדש" שנלחצו (js/100-newtag.js): מאחדים בין המכשירים, ולא "השינוי האחרון גובר" */
+      if(window.nw100Merge&&old.p.nw100){const m=nw100Merge(old.p.nw100,p.nw100);if(JSON.stringify(m)!==JSON.stringify(p.nw100))rec.synced=false;prefs.nw100=m;}
       putRec(Object.assign({sig:sig(snap())},rec));
       try{savePrefs();}catch(e){}try{save(true);}catch(e){}}finally{busy=false;}
     if((old.p.lang||'he')!==(prefs.lang||'he')){if(!rec.synced)push().finally(()=>location.reload());else location.reload();return;}

@@ -3965,6 +3965,20 @@ await test('🔌 התקנה בכבל: בוחרים גם את האפליקציה 
   await ctx.close();
 });
 
+await test('🆕 תווית "חדש": מופיעה בהגדרות (גם למשתמש חדש), נקודה על ⚙️, ונעלמת אחרי לחיצה אחת — גם אחרי טעינה מחדש', async () => {
+  const { ctx, page, errors } = await newPage({ init: () => { if (!sessionStorage.getItem('nw')) { sessionStorage.setItem('nw', '1'); localStorage.removeItem('yamh_prefs'); } } });
+  assert(await page.locator('#btnMenu .nw100d').count() === 1, 'אין נקודה על כפתור ההגדרות');
+  await page.click('#btnMenu'); await page.waitForTimeout(500);
+  assert(await page.locator('[data-r2s="sugg"] .nw100').count() === 1, 'אין "חדש" על ההצעות של יאמי');
+  await page.click('[data-r2s="sugg"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => prefs.nw100.s.includes('sugg98')), 'הלחיצה לא נשמרה');
+  await page.reload(); await page.waitForTimeout(2000); await page.click('#btnMenu'); await page.waitForTimeout(500);
+  assert(await page.locator('[data-r2s="sugg"] .nw100').count() === 0, 'התווית חזרה אחרי טעינה');
+  assert(await page.locator('[data-v97open] .nw100').count() === 1, 'תווית אחרת נעלמה בלי לחיצה');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('↩️ "חזור" בהגדרות חוזר צעד אחד: מסך מההגדרות → ההגדרות → הרשימה (באפליקציה ובדפדפן)', async () => {
   const st = (page) => page.evaluate(() => ({ menu: document.querySelector('#hMenu').classList.contains('open'), sheet: document.querySelector('#v8Sheet').classList.contains('open'), lang: document.querySelector('#lang2ov').classList.contains('open') }));
   const openSize = async (page) => { await page.click('#btnMenu'); await page.waitForTimeout(300); await page.click('[data-r2s="size"]'); await page.waitForTimeout(300); };
