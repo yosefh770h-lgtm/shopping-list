@@ -239,13 +239,13 @@
           '<td data-l="גרסה" dir="ltr">'+esc(r.app_ver||'?')+' → '+esc(r.target_ver||'?')+'</td><td data-l="חיבור">'+({wifi:'📶 Wi-Fi',cellular:'📱 סלולרי',ethernet:'🔌 כבל',none:'אין'}[r.net]||'<span class="muted">לא ידוע</span>')+'</td>'+
           '<td data-l="מכשיר">'+(PH61(r.device)?'<b>'+esc(PH61(r.device))+'</b><br>':'')+'<small>'+esc(r.device||'')+'</small></td><td data-l="מה קרה"><b>'+esc(WHY61(r.err)[0])+'</b><br><small>'+esc(WHY61(r.err)[1])+'</small><br><small class="muted" dir="ltr">'+esc(r.err)+'</small></td></tr>').join('')+'</tbody></table></div>';};
     card.querySelector('#upf61d').onchange=load;await load();});
-  /* 🔌 בבק אופיס ← 👀 מבקרים: כל ניסיון להתקין או לעדכן בכבל מהמחשב (usb-update.html) — מי, איזה טלפון, האם מסונן, ומה יצא */
+  /* 🔌 בבק אופיס ← 👀 מבקרים: כל ניסיון להתקין או לעדכן בכבל מהמחשב (js/102-usb.js) — מי, איזה טלפון, האם מסונן, ומה יצא */
   const USB61={ok:['✅','הצליח'],fail:['❌','ההתקנה נכשלה'],stopped:['⛔','נעצר באמצע (כבל / חיבור)'],cancel:['↩️','לא בחר טלפון בחלון'],busy:['🔒','תוכנה אחרת במחשב תפסה את הטלפון'],
-    denied:['🚫','הדפדפן לא קיבל גישה לטלפון'],conn_fail:['🔌','החיבור נכשל (לא אישר בטלפון / ניפוי באגים כבוי)'],old_android:['📟','אנדרואיד ישן מדי'],no_webusb:['🌐','דפדפן שלא תומך (לא כרום/אדג׳ במחשב)'],in_app:['📱','פתח את הדף בתוך האפליקציה']};
+    denied:['🚫','הדפדפן לא קיבל גישה לטלפון'],conn_fail:['🔌','החיבור נכשל (לא אישר בטלפון / ניפוי באגים כבוי)'],old_android:['📟','אנדרואיד ישן מדי'],no_webusb:['🌐','דפדפן שלא תומך (לא כרום/אדג׳ במחשב)'],in_app:['📱','פתח את ההתקנה בכבל בתוך האפליקציה']};
   const usbWhat61=r=>(r.step==='connect'&&r.result==='ok')?['🔗','התחבר לטלפון']:(USB61[r.result]||['❓',r.result]);
   window.boAfter&&window.boAfter('guests',async main=>{if(!main||main.querySelector('#usb61'))return;
     const card=document.createElement('div');card.className='card';card.id='usb61';
-    card.innerHTML='<h2>🔌 התקנות ועדכונים בכבל מהמחשב</h2><p class="muted">כל ניסיון בדף usb-update.html: מי, הטלפון וגרסת האנדרואיד, אם הטלפון מסונן (ובידי איזו תוכנה), מאיזו גרסה לאיזו, הדפדפן, ומה יצא — עם השגיאה המדויקת.</p>'+
+    card.innerHTML='<h2>🔌 התקנות ועדכונים בכבל מהמחשב</h2><p class="muted">כל ניסיון בהתקנה בכבל (⚙️ הגדרות ← האפליקציה ← 🔌 התקנה בכבל): מי, הטלפון וגרסת האנדרואיד, אם הטלפון מסונן (ובידי איזו תוכנה), מאיזו גרסה לאיזו, הדפדפן, ומה יצא — עם השגיאה המדויקת.</p>'+
       '<div class="row" style="gap:6px;margin-bottom:6px"><select id="usb61d" style="max-width:150px"><option value="1">היום</option><option value="7">7 ימים</option><option value="30" selected>30 יום</option><option value="90">90 יום</option><option value="365">שנה</option></select></div><div id="usb61b" class="muted">טוען...</div>';
     const upf=main.querySelector('#upf61');if(upf)upf.after(card);else main.prepend(card);
     const load=async()=>{const b=card.querySelector('#usb61b');const {data,error}=await sb.rpc('staff_usb_installs',{p_days:+card.querySelector('#usb61d').value||30});

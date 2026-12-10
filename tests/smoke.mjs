@@ -3968,17 +3968,29 @@ await test('♿ כפתור הנגישות הצף נגרר בטלפון (העיצ
   await ctx.close();
 });
 
-await test('🔌 התקנה בכבל: בוחרים גם את האפליקציה האופליין, ולפני חלון הדפדפן מופיע הסבר שלנו בדף', async () => {
+await test('🔌 התקנה בכבל בתוך האתר: נפתח מההגדרות בלי דף חיצוני, הסבר שלנו לפני חלון הדפדפן, ומסך עזרה כשלא נבחר טלפון', async () => {
   const { ctx, page, errors } = await newPage({ viewport: { width: 1366, height: 860 }, init: () => {
-    window.__req = 0; Object.defineProperty(navigator, 'usb', { value: { getDevices: async () => [], requestDevice: async () => { window.__req++; throw new Error('NotFoundError: No device selected'); }, addEventListener() {} } }); } });
-  await page.goto(BASE.replace('index.html', 'usb-update.html?app=offline')); await page.waitForTimeout(800);
-  assert(await page.isChecked('input[name="app"][value="off"]'), '?app=offline לא בחר את האפליקציה האופליין');
-  await page.check('#agree'); await page.click('#connect'); await page.waitForSelector('#pre:not([hidden])', { timeout: 8000 });
+    window.__req = 0; Object.defineProperty(navigator, 'usb', { value: { getDevices: async () => [], requestDevice: async () => { window.__req++; const e = new Error('No device selected.'); e.name = 'NotFoundError'; throw e; }, addEventListener() {} } }); } });
+  const pages = []; ctx.on('page', (p) => pages.push(p));
+  await page.click('#btnMenu'); await page.waitForTimeout(300); await page.click('[data-r2s="usb"]');
+  await page.waitForSelector('#usb101.open [data-u1v="start"]:not([hidden])', { timeout: 8000 });
+  assert(!pages.length && !/usb-update/.test(page.url()), 'נפתח דף חיצוני');
+  assert(await page.isChecked('#usb101 input[name="u1app"][value="reg"]'), 'האפליקציה הרגילה לא נבחרה');
+  assert(await page.isDisabled('#u1Conn'), 'אפשר להתחבר בלי אישור');
+  await page.check('#u1Agree'); await page.click('#u1Conn'); await page.waitForSelector('#usb101 [data-u1v="pre"]:not([hidden])');
   assert(await page.evaluate(() => window.__req === 0), 'חלון הדפדפן נפתח לפני ההסבר שלנו');
-  await page.click('#preNo'); await page.waitForTimeout(200);
-  assert(await page.evaluate(() => document.querySelector('#pre').hidden && window.__req === 0), 'ביטול לא סגר את ההסבר, או שנפתח חלון הדפדפן');
-  await page.click('#connect'); await page.waitForSelector('#pre:not([hidden])'); await page.click('#preGo'); await page.waitForTimeout(500);
+  await page.click('#usb101 [data-u1v="pre"] [data-u1back]'); await page.waitForSelector('#usb101 [data-u1v="start"]:not([hidden])');
+  assert(await page.evaluate(() => window.__req === 0), 'חזרה פתחה את חלון הדפדפן');
+  await page.click('#u1Conn'); await page.click('#u1PreGo'); await page.waitForSelector('#usb101 [data-u1v="help"]:not([hidden])');
   assert(await page.evaluate(() => window.__req === 1), 'אחרי "המשך" חלון הדפדפן לא נפתח');
+  await page.click('#u1Retry'); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => window.__req === 2), '"לנסות שוב" לא פתח שוב את חלון הדפדפן');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  assert(await page.evaluate(() => !document.querySelector('#usb101').classList.contains('open')), 'Esc לא סגר');
+  // קישור ישיר / הכתובת הישנה: האופליין נבחרת, והאישור נזכר מהפעם הקודמת
+  await page.goto(BASE + '#usb-offline'); await page.waitForSelector('#usb101.open', { timeout: 8000 });
+  assert(await page.isChecked('#usb101 input[name="u1app"][value="off"]'), '#usb-offline לא בחר את האפליקציה האופליין');
+  assert(await page.isChecked('#u1Agree'), 'האישור לא נזכר');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });

@@ -66,7 +66,7 @@
     else if(k==='offapp'){m.classList.remove('open');if(window.offDlSheet)offDlSheet();}
     else if(k==='apk'){m.classList.remove('open');if(window.openApk53)openApk53('menu');}
     else if(k==='pwa'){click('miInstall');}
-    else if(k==='usb'){m.classList.remove('open');window.open('/usb-update.html','_blank','noopener');}
+    else if(k==='usb'){m.classList.remove('open');window.openUsb101('reg');}
     else if(k==='lang'){if(typeof openLang==='function')openLang();}
     else if(k==='devs'){if(window.openDevices101)openDevices101();}
     else if(k==='out'){click('miLogout');}
