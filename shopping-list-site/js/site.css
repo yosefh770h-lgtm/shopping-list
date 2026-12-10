@@ -3139,18 +3139,20 @@ body.dark .s98o[aria-checked="true"]{border-color:#8fb3e0;box-shadow:0 0 0 2px #
 .upd95bars{display:grid;gap:6px;margin-bottom:14px}
 .upd95bars h4{margin:0 0 2px;font-size:13px}
 .upd95br{display:grid;grid-template-columns:minmax(5em,30%) 1fr auto;align-items:center;gap:8px;font-size:12.5px}
-.upd95br .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd95br .nm{min-width:0;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}
 .upd95br .tr{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden}
 .upd95br small{white-space:nowrap;font-size:11.5px}
-.upd95mvs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.upd95mvs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.upd95mv{min-width:0}
 .upd95mv h4{margin:0 0 4px;font-size:13px}
 .upd95mv ol{list-style:none;margin:0;padding:0}
 .upd95mv li{display:flex;justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px}
-.upd95mv li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd95mv li span{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd95mv li>i{flex:0 0 auto}
 .upd95mv li small{display:block;color:var(--muted);font-size:11px}
 .upd95mv li s{opacity:.8}
 body.dark .upd95k .dn b,body.dark .upd95brd i.dn{color:#8be0a8}body.dark .upd95k .up b,body.dark .upd95brd i.up{color:#ffaaaa}
-@media (max-width:420px){.upd95mvs{grid-template-columns:1fr}}
+@media (max-width:480px){.upd95mvs{grid-template-columns:minmax(0,1fr)}}
 .muted-note button[data-a11yfab]{background:none!important;border:0;padding:0!important;margin:0!important;width:auto!important;min-height:0;color:var(--hdr2);text-decoration:underline;font:inherit;cursor:pointer;box-shadow:none}
 /* 🆕 תווית "חדש" ונקודה על מה שפותח אותה (js/100-newtag.js) */
 .nw100{display:inline-block;margin-inline-start:8px;padding:0 7px;border-radius:999px;background:var(--accent,#1e3a5f);color:var(--panel,#fff);font-size:11px;font-weight:700;line-height:17px;letter-spacing:.2px;vertical-align:2px;white-space:nowrap;text-decoration:none}

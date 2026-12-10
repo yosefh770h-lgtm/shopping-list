@@ -3504,8 +3504,9 @@ await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינ�
   const G = [{ chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290004131074', name: 'חלב תנובה 3% 1 ליטר', old: 7.1, new: 6.5, pct: -8.5, at: now - 600, stores: 12, cities: ['בני ברק'] },
     { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '7290000066318', name: 'במבה 80 גרם', old: 4.9, new: 5.4, pct: 10.2, at: now - 4000, stores: 1, store: { store: '1:1', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'השומר', city: 'בני ברק' } },
     { chain: 'SUPER_SAPIR', chain_name: 'סופר ספיר', code: '7290000171340', name: 'אורז פרסי סוגת 1 ק״ג', old: 11.9, new: 9.9, pct: -16.8, at: now - 5200, stores: 3, cities: ['בני ברק'] },
-    { chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290000042411', name: 'שמן קנולה 1 ליטר', old: 10.5, new: 11.9, pct: 13.3, at: now - 7000, stores: 8, cities: ['בני ברק'] }];
-  const CH = [{ chain: 'SHUFERSAL', name: 'שופרסל דיל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 },
+    { chain: 'SHUFERSAL', chain_name: 'שופרסל דיל', code: '7290000042411', name: 'שמן קנולה 1 ליטר', old: 10.5, new: 11.9, pct: 13.3, at: now - 7000, stores: 8, cities: ['בני ברק'] },
+    { chain: 'RAMI_LEVY', chain_name: 'רמי לוי', code: '90162602', name: 'משקה אנרגיה מארז ארבע פחיות 250 מ"ל בטעם מקורי', old: 2.5, new: 5.4, pct: 116, at: now - 7100, stores: 1, kinds: 3, store: { store: '1:2', chain: 'RAMI_LEVY', chain_name: 'רמי לוי', name: 'מרלוג אינטרנט', online: true, city: '' } }];
+  let CH = [{ chain: 'SHUFERSAL', name: 'שופרסל דיל', changes: 340, up: 120, down: 220, last: now - 600, updated: now - 900 }, { chain: 'RAMI_LEVY', name: 'רמי לוי', changes: 80, up: 50, down: 30, last: now - 4000, updated: now - 3700 },
     { chain: 'SUPER_SAPIR', name: 'סופר ספיר', changes: 29, up: 9, down: 20, last: now - 5200, updated: now - 5000 }];
   const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
     const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
@@ -3514,8 +3515,12 @@ await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינ�
       const items = G.filter((g) => (d === 'down' ? g.new < g.old : d === 'up' ? g.new > g.old : true) && (!ch || g.chain === ch) && (!cn || g.chain_name === cn));
       return json({ since: now - 86400, total: items.length, capped: false, items, chains: CH.filter((c) => !ch || c.chain === ch) }); }
     return json([]); };
-  for (const [vp, dark, shot] of [[{ width: 390, height: 844 }, false, '1-טלפון'], [{ width: 1280, height: 900 }, false, '2-מחשב'], [{ width: 390, height: 844 }, true, '3-טלפון-מצב-כהה']]) {
+  for (const [vp, dark, shot] of [[{ width: 390, height: 844 }, false, '1-טלפון'], [{ width: 1280, height: 900 }, false, '2-מחשב'], [{ width: 390, height: 844 }, true, '3-טלפון-מצב-כהה'], [{ width: 360, height: 780 }, false, '4-טלפון-צר-לוח-פרו'], [{ width: 428, height: 900 }, false, '5-טלפון-428-לוח-פרו'], [{ width: 540, height: 900 }, false, '6-מסך-540-לוח-פרו']]) {
+    const narrow = shot.includes('לוח-פרו');
+    // טלפון צר עם לוח המחירים של פרו: אחוזים ושמות ארוכים לא בורחים מהכרטיס (דווח 12.2026: "116%▲" יצא מחוץ למסך)
+    if (narrow && CH.length === 3) CH = CH.concat([{ chain: 'NETIV_HASED', name: 'נתיב החסד אקספרס ירושלים מרכז העיר', changes: 9, up: 8, down: 1, last: now - 6000, updated: now - 6000 }]);
     const { ctx, page, errors } = await newPage({ priceApi, viewport: vp, scale: process.env.SHOTS ? 2 : 1 });
+    if (narrow) await page.evaluate(() => window.pro2.__test({ pro: true }));
     await page.evaluate((dark) => { applyConfig('collector', { public: true }); state.me = Object.assign(state.me || {}, { address: { city: 'בני ברק' } }); if (dark) document.body.classList.add('dark'); storesView = 'upd'; setTab('stores'); }, dark);
     await page.waitForSelector('#u95Out .upd95r');
     if (shot === '1-טלפון') {
@@ -3556,6 +3561,14 @@ await test('🕘 עדכוני מחירים: מה כל רשת העלתה, סינ�
     } else {
       await page.evaluate(() => { const m = meData(); m.upd95 = { p: {}, follow: [{ id: 'fx', chain: 'RAMI_LEVY', name: 'רמי לוי', place: 'city', city: 'בני ברק', seen: 1, n: 4 }] }; renderStores(); });
       await page.waitForSelector('#u95Out .upd95r');
+    }
+    if (narrow) {
+      await page.waitForSelector('#u95Board .upd95mv li');
+      const out = await page.evaluate(() => { const box = document.querySelector('.upd95brd').getBoundingClientRect();
+        return [...document.querySelectorAll('.upd95brd *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < box.left - 1 || r.right > box.right + 1); }).map((e) => e.className + ':' + e.textContent.slice(0, 20)); });
+      assert(!out.length, 'בלוח המחירים יש דברים שבורחים מהכרטיס: ' + out.join(' | '));
+      assert(/3 סוגים/.test(await page.locator('#u95Out').innerText()), 'מספר הסוגים לא מוצג');
+      await page.evaluate(() => document.querySelector('#u95Board').scrollIntoView());
     }
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert(wide <= 1, 'גלילה הצידה במסך ' + vp.width + ': ' + wide);
