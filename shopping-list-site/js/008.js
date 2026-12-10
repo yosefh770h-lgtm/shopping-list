@@ -361,9 +361,11 @@ function openA11y(){const a=prefs.a11y||{};
   const b=openSheet('♿ '+T('נגישות','Accessibility'),'<label class="il">'+T('גודל הטקסט','Text size')+'</label><div class="a11yopt">'+[[0,'א',T('רגיל','Normal')],[1,'א',T('גדול','Large')],[2,'א',T('גדול מאוד','Extra large')]].map(([v,l,n])=>'<button class="btn sec'+((a.size||0)===v?' on':'')+'" data-size="'+v+'" style="font-size:'+(14+v*4)+'px">'+l+' '+n+'</button>').join('')+'</div>'+
     [['hc',T('ניגודיות גבוהה','High contrast')],['links',T('קו תחתון לקישורים','Underline links')],['calm',T('בלי אנימציות','No animations')]].map(([k,n])=>'<label class="radio"><input type="checkbox" data-a="'+k+'"'+(a[k]?' checked':'')+'> '+n+'</label>').join('')+
     '<p class="muted-note">'+T('ההגדרות נשמרות במכשיר הזה. אפשר גם להגדיל עם ctrl ו-+ במחשב, או לפתוח את יאמי ולכתוב בקול 🎤','Saved on this device.')+'</p>'+
+    (document.querySelector('#a11yFab')?'<p class="muted-note">♿ '+T('את הכפתור הצף של הנגישות אפשר לגרור לכל מקום במסך.','You can drag the floating accessibility button anywhere on the screen.')+
+      (window.a11yFabMoved&&a11yFabMoved()?' <button type="button" class="linkbtn" data-a11yfab>'+T('להחזיר אותו למקום','Put it back')+'</button>':'')+'</p>':'')+
     '<p class="muted-note">⌨️ '+T('עובדים עם מקלדת? Tab לעבור בין כפתורים, Enter להפעלה, Esc לסגירת חלון.','Keyboard: Tab to move, Enter to activate, Esc to close.')+'</p>'+
     '<a class="btn sec" href="accessibility.html" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;text-decoration:none">♿ '+T('הצהרת הנגישות ופנייה לרכז הנגישות','Accessibility statement & contact')+'</a>');
-  b.onclick=e=>{const s=e.target.closest('[data-size]');if(s){prefs.a11y=Object.assign({},prefs.a11y,{size:+s.dataset.size});savePrefs();applyA11y();openA11y();}};
+  b.onclick=e=>{if(e.target.closest('[data-a11yfab]')){if(window.a11yFabReset)a11yFabReset();e.target.remove();flash('♿ '+T('הכפתור חזר למקום','Button moved back'));return;}const s=e.target.closest('[data-size]');if(s){prefs.a11y=Object.assign({},prefs.a11y,{size:+s.dataset.size});savePrefs();applyA11y();openA11y();}};
   b.onchange=e=>{const k=e.target.dataset.a;if(k){prefs.a11y=Object.assign({},prefs.a11y,{[k]:e.target.checked});savePrefs();applyA11y();}};
 }
 $8('#miA11y').onclick=openA11y;applyA11y();

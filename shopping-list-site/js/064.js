@@ -141,8 +141,8 @@ const instErr66=m=>{m=String(m||'');
   if(/^install_2\b|restrict|block|polic|not allowed|DISALLOW|Security|permission/i.test(m))return T('🛡️ הקובץ ירד, אבל הטלפון לא מרשה להתקין אותו. זה קורה כשיש סינון שמנהל את הטלפון (למשל הדרן) — הוא מאשר כל אפליקציה וכל גרסה בנפרד — או כש"חוסם אוטומטי" של סמסונג דלוק. מבקשים מהסינון לאשר את הגרסה החדשה של "רשימת קניות" ומנסים שוב. האפליקציה הנוכחית ממשיכה לעבוד כרגיל',
     '🛡️ The file downloaded, but the phone does not allow installing it. A filter that manages the phone (or Samsung Auto Blocker) is blocking it. Ask the filter to approve the new version and try again. The current app keeps working');
   /* 🛠️ 2.3: דרכי ההתקנה לבחירה */
-  if(/^root_denied\b/.test(m))return T('#️⃣ אפליקציית הרוט לא אישרה. מאשרים לרשימת קניות בחלון של הרוט ומנסים שוב, או בוחרים דרך אחרת','#️⃣ The root app did not allow it. Allow it and try again, or pick another way');
-  if(/^root_/.test(m))return T('#️⃣ ההתקנה דרך רוט נכשלה. אפשר לבחור דרך אחרת למטה','#️⃣ Installing with root failed. Pick another way below')+' ('+m.slice(5,65)+')';
+  if(/^root_denied\b/.test(m))return T('🔑 אפליקציית הרוט לא אישרה. מאשרים לרשימת קניות בחלון של הרוט ומנסים שוב, או בוחרים דרך אחרת','🔑 The root app did not allow it. Allow it and try again, or pick another way');
+  if(/^root_/.test(m))return T('🔑 ההתקנה דרך רוט נכשלה. אפשר לבחור דרך אחרת למטה','🔑 Installing with root failed. Pick another way below')+' ('+m.slice(5,65)+')';
   if(/^system_installer\b/.test(m))return T('📲 מסך ההתקנה של אנדרואיד לא נפתח. אפשר להוריד בדפדפן ולהתקין','📲 The Android install screen did not open. Download in the browser instead');
   if(/^install_5\b/.test(m))return T('📦 האפליקציה שבטלפון הותקנה ממקור אחר (למשל חנות של הסינון), ולכן אי אפשר לעדכן אותה מכאן. מעדכנים מאותו מקום שממנו הותקנה','📦 This app was installed from another source (e.g. the filter\'s store), so update it from there');
   if(/^install_6\b/.test(m))return T('📦 אין מספיק מקום בטלפון. מפנים קצת מקום ומנסים שוב','📦 Not enough storage on the phone. Free some space and try again');
@@ -152,14 +152,14 @@ function openNatUpd66(){
   const n=nat();if(!n||!n.selfUpdate){if(window.openApkUpd56)openApkUpd56();return;}
   const b=openSheet('🔄 '+T('עדכון האפליקציה','Update the app'),'<div class="nu66 apks53"><div id="nuInfo66"></div>'+
     '<p class="muted-note">📱 '+T('הגרסה שלך: ','Your version: ')+'<b>'+esc(n.ver||'')+'</b></p>'+
-    '<button type="button" class="go66" id="nuGo66">'+(keepMode66(n)?'📥 '+T('להוריד את הקובץ','Download the file'):'⬇️ '+T('לעדכן עכשיו','Update now'))+'</button>'+
+    '<button type="button" class="go66" id="nuGo66">'+goTxt66(n)+'</button>'+
     '<div class="bar66" hidden><i></i></div><p class="st66" id="nuSt66" role="status" aria-live="polite"></p><p class="muted-note" id="nuDet66" dir="ltr" hidden></p><div id="nuAlt66" hidden></div><div class="saved66" hidden></div>'+
-    '<p class="muted-note">'+T('הכל קורה בתוך האפליקציה. הרשימות והחשבון נשארים כמו שהם.','Everything happens inside the app. Your lists and account stay.')+'</p>'+modeHtml66(n)+ways66(n)+'</div>');
+    '<p class="muted-note">'+T('הכל קורה בתוך האפליקציה. הרשימות והחשבון נשארים כמו שהם.','Everything happens inside the app. Your lists and account stay.')+'</p>'+ways66(n)+'</div>');
   savedBoxes66();
   if(window.apkInfo57)apkInfo57(b.querySelector('#nuInfo66'),true);
-  const run=(way,btn)=>{if(way==='auto'&&keepMode66(n))way='keep';if(btn)btn.disabled=true;b.querySelector('.bar66').hidden=false;$66('#nuSt66').textContent=ST.start;
+  const run=(way,btn)=>{if(btn)btn.disabled=true;b.querySelector('.bar66').hidden=false;$66('#nuSt66').textContent=ST.start;
     try{if(way==='auto'||typeof YamApp.installUpdateWith!=='function')YamApp.installUpdate();else YamApp.installUpdateWith(way);}catch(x){$66('#nuSt66').textContent=ST.error;if(btn)btn.disabled=false;}};
-  b.querySelector('#nuGo66').onclick=e=>run('auto',e.currentTarget);
+  b.querySelector('#nuGo66').onclick=e=>run(way66(n),e.currentTarget);
   b.querySelectorAll('[data-way66]').forEach(x=>x.onclick=e=>{const g=$66('#nuGo66');if(g)g.disabled=true;run(x.dataset.way66,e.currentTarget);});
 }
 /* 🛠️ דרכים אחרות להתקין — כל אחד בוחר מה שעובד בטלפון שלו. מגרסה 2.3 האפליקציה מדווחת אילו דרכים יש (installWays);
@@ -169,7 +169,7 @@ function ways66(n){const w=Array.isArray(n.installWays)?n.installWays:[];
   return '<details class="ways66"><summary>🛠️ '+T('העדכון לא עובד? דרכים אחרות להתקין','Update not working? Other ways to install')+'</summary>'+
     (w.includes('system')?row('system','📲','מסך ההתקנה של אנדרואיד','Android install screen','הקובץ יורד, ואז נפתח החלון הרגיל של אנדרואיד "לעדכן?". מתאים לטלפונים שבהם העדכון בתוך האפליקציה נתקע.','Downloads the file, then opens the regular Android "Update?" window.'):'')+
     (n.savedUpd?row('keep','📥','רק להוריד את הקובץ (בלי להתקין)','Only download the file (no install)','הקובץ נשמר באפליקציה, ואחר כך בוחרים: להתקין, לשתף לטלפון או למחשב אחר, לשמור בהורדות או למחוק.','The file is saved in the app; then install, share, save to Downloads or delete.'):'')+
-    (w.includes('root')?row('root','#️⃣','התקנה דרך רוט','Install with root','רק לטלפון עם רוט: אפליקציית הרוט תשאל אם לאשר. מתאים למשל לשיאומי שבו רק זה עובד. האפליקציה תיסגר ותתעדכן.','Rooted phones only: your root app will ask to allow it. The app closes and updates.'):'')+
+    (w.includes('root')?row('root','🔑','התקנה דרך רוט','Install with root','רק לטלפון עם רוט: אפליקציית הרוט תשאל אם לאשר. מתאים למשל לשיאומי שבו רק זה עובד. האפליקציה תיסגר ותתעדכן.','Rooted phones only: your root app will ask to allow it. The app closes and updates.'):'')+
     '<a class="apkdl53" href="'+APK66+'" download="yamshopping.apk">🌐 '+T('להוריד בדפדפן ולהתקין','Download in the browser and install')+'</a>'+
     '<p class="muted-note">'+T('הקובץ יורד בדפדפן של הטלפון. פותחים אותו מההורדות ולוחצים "עדכון". עובד גם כשכל השאר לא.','The file downloads in the phone browser. Open it from downloads and tap "Update".')+'</p>'+
     '<p class="muted-note">🔌 '+T('או מהמחשב בכבל: פותחים במחשב את yamshopping.com/usb-update.html ומחברים את הטלפון (צריך "ניפוי באגים ב-USB").','Or from a computer by cable: open yamshopping.com/usb-update.html on the computer and connect the phone (needs USB debugging).')+'</p></details>';}
@@ -177,17 +177,16 @@ window.openNatUpd66=openNatUpd66;
 /* ---------- 📦 2.3: קובץ העדכון שנשמר באפליקציה ----------
    טלפון שיכול להתקין — מתעדכן ישר כמו תמיד. טלפון שלא (סינון שמנהל את הטלפון, לא אישרו "ממקור זה", ההתקנה נכשלה) —
    הקובץ נשאר שמור, ורואים אותו כאן עם הבחירה: להתקין/לעדכן, לשתף, לשמור בהורדות, למחוק.
-   בהגדרות בוחרים מה הכפתור "לעדכן" עושה: לעדכן ישר, או רק להוריד את הקובץ (נשמר במכשיר הזה) */
-const keepMode66=n=>!!(n&&n.savedUpd&&prefs.updMode66==='keep');
-function modeHtml66(n){if(!n||!n.savedUpd)return '';const k=prefs.updMode66==='keep';
-  return '<div class="mode66"><h4>⚙️ '+T('כשלוחצים להוריד גרסה חדשה','When I tap to get a new version')+'</h4>'+
-    '<label class="radio"><input type="radio" name="updMode66" value="install"'+(k?'':' checked')+'> ⬇️ '+T('לעדכן ישר (מומלץ)','Update right away (recommended)')+'</label>'+
-    '<label class="radio"><input type="radio" name="updMode66" value="keep"'+(k?' checked':'')+'> 📥 '+T('רק להוריד את הקובץ, ואני אבחר מה לעשות איתו','Only download the file, I\'ll choose what to do')+'</label>'+
-    '<p class="muted-note">'+T('נשמר במכשיר הזה.','Saved on this device.')+'</p></div>';}
-document.addEventListener('change',e=>{if(e.target.name!=='updMode66')return;prefs.updMode66=e.target.value==='keep'?'keep':'install';savePrefs();
-  document.querySelectorAll('input[name="updMode66"]').forEach(x=>x.checked=x.value===prefs.updMode66);
-  const g=$66('#nuGo66');if(g)g.textContent=prefs.updMode66==='keep'?'📥 '+T('להוריד את הקובץ','Download the file'):'⬇️ '+T('לעדכן עכשיו','Update now');
-  flash('💾 '+T('נשמר','Saved'));});
+   ⚙️ הגדרות ← "עדכוני האפליקציה": בוחרים פעם אחת איך הכפתור "לעדכן" עובד (נשמר במכשיר הזה) */
+const WAYS66=[['auto','⬇️','רגיל, בתוך האפליקציה','Regular, inside the app','מומלץ. לוחצים פעם אחת והאפליקציה מתעדכנת.','Recommended. One tap and the app updates.'],
+  ['system','📲','מסך ההתקנה של אנדרואיד','Android install screen','הקובץ יורד ונפתח החלון הרגיל של אנדרואיד. לטלפונים שבהם הדרך הרגילה נתקעת.','The file downloads and Android\'s regular window opens.'],
+  ['root','🔑','דרך רוט','With root','רק לטלפון עם רוט. אפליקציית הרוט תשאל אם לאשר.','Rooted phones only. Your root app will ask.'],
+  ['keep','📥','רק להוריד את הקובץ','Only download the file','הקובץ נשמר באפליקציה, ואז בוחרים: להתקין, לשתף, לשמור בהורדות או למחוק.','The file is kept in the app; then install, share, save or delete.']];
+const waysOk66=n=>{const w=Array.isArray(n&&n.installWays)?n.installWays:[];return WAYS66.filter(([k])=>k==='auto'||(k==='keep'?!!(n&&n.savedUpd):w.includes(k)));};
+const way66=n=>{const w=prefs.updWay66||(prefs.updMode66==='keep'?'keep':'auto');return waysOk66(n).some(x=>x[0]===w)?w:'auto';};
+const goTxt66=n=>way66(n)==='keep'?'📥 '+T('להוריד את הקובץ','Download the file'):'⬇️ '+T('לעדכן עכשיו','Update now');
+document.addEventListener('change',e=>{if(e.target.name!=='updWay66')return;prefs.updWay66=e.target.value;delete prefs.updMode66;savePrefs();
+  const g=$66('#nuGo66');if(g)g.textContent=goTxt66(nat());flash('💾 '+T('נשמר','Saved'));});
 const savedUpd66=()=>{try{const j=window.YamApp&&typeof YamApp.savedUpdate==='function'?YamApp.savedUpdate():'';return j?JSON.parse(j):null;}catch(e){return null;}};
 function savedBoxes66(){const f=savedUpd66();document.querySelectorAll('.saved66').forEach(box=>{box.hidden=!f;if(!f){box.innerHTML='';return;}
   const mb=(f.size/1048576).toFixed(1),d=new Date(f.time||Date.now());
@@ -202,16 +201,25 @@ function savedBoxes66(){const f=savedUpd66();document.querySelectorAll('.saved66
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sv66]');if(!b)return;e.stopPropagation();const w=b.dataset.sv66;
   if(w==='delete'&&!b.dataset.sure){b.dataset.sure='1';b.textContent='🗑️ '+T('בטוח? ללחוץ שוב','Sure? Tap again');return;}
   try{YamApp.savedUpdateDo(w);}catch(x){flash(ST.error);}},true);
-/* בתפריט ⚙️ ← עדכוני האפליקציה (מגרסה 2.3): הבחירה מה הכפתור עושה, והקובץ השמור */
-function openSavedUpd66(){const n=nat();if(!n||!n.savedUpd)return;
-  openSheet('📲 '+T('עדכוני האפליקציה','App updates'),'<div class="nu66 apks53"><p class="muted-note">📱 '+T('הגרסה שלך: ','Your version: ')+'<b>'+esc(n.ver||'')+'</b></p>'+
-    '<p class="st66" id="nuSt66" role="status" aria-live="polite"></p><div class="saved66" hidden></div>'+modeHtml66(n)+
-    '<button type="button" class="btn sec" id="nuOpen66">🔄 '+T('לבדוק אם יש גרסה חדשה','Check for a new version')+'</button></div>');
-  savedBoxes66();$66('#nuOpen66').onclick=()=>openNatUpd66();}
+/* ⚙️ הגדרות ← "עדכוני האפליקציה": הגרסה, כפתור עדכון, הקובץ השמור, ואיך לעדכן — הכל במסך אחד ומסודר */
+const cmp66=(a,b)=>{a=String(a).split('.').map(Number);b=String(b).split('.').map(Number);for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y)return x<y?-1:1;}return 0;};
+function openAppUpd66(){const n=nat()||{},cur=n.ver||((navigator.userAgent||'').match(/YamShoppingApp\/([0-9.]+)/)||[])[1]||'',ws=waysOk66(n),w=way66(n);
+  const b=openSheet('📲 '+T('עדכוני האפליקציה','App updates'),'<div class="nu66 au66">'+
+    '<div class="auv66"><div><small>'+T('הגרסה שלך','Your version')+'</small><b>'+esc(cur||'?')+'</b></div><div><small>'+T('הגרסה האחרונה','Latest version')+'</small><b id="auNew66">…</b></div></div>'+
+    '<p class="auok66" id="auOk66" hidden>✅ '+T('יש לך את הגרסה העדכנית','You have the latest version')+'</p>'+
+    '<button type="button" class="go66" id="auGo66" hidden></button>'+
+    '<p class="st66" id="nuSt66" role="status" aria-live="polite"></p><div class="saved66" hidden></div>'+
+    (ws.length>1?'<h4 class="auh66">'+T('איך לעדכן','How to update')+'</h4><div class="auw66" role="radiogroup">'+
+      ws.map(([k,ic,he,en,nh,ne])=>'<label class="auo66"><input type="radio" name="updWay66" value="'+k+'"'+(k===w?' checked':'')+'><span><b>'+ic+' '+T(he,en)+'</b><small>'+T(nh,ne)+'</small></span></label>').join('')+'</div>'+
+      '<p class="muted-note">'+T('נשמר במכשיר הזה.','Saved on this device.')+'</p>':'')+
+    '<div class="aul66"><a href="'+APK66+'" download="yamshopping.apk">🌐 '+T('להוריד בדפדפן','Download in the browser')+'</a><a href="/usb-update.html" target="_blank" rel="noopener">🔌 '+T('בכבל מהמחשב','By cable from a computer')+'</a></div></div>');
+  savedBoxes66();
+  (window.apkVer57?apkVer57():Promise.resolve(null)).then(v=>{const nw=$66('#auNew66'),go=$66('#auGo66');if(!nw||!go)return;const lv=v&&v.version||'';nw.textContent=lv||cur;
+    const newer=lv&&cur&&cmp66(cur,lv)<0;$66('#auOk66').hidden=!!newer||!lv;go.hidden=!newer;if(!newer)return;nw.classList.add('new66');
+    go.textContent=(way66(n)==='keep'?'📥 '+T('להוריד את גרסה ','Download version '):'⬇️ '+T('לעדכן לגרסה ','Update to version '))+lv;
+    go.onclick=()=>{if(n.selfUpdate)openNatUpd66();else if(window.openApkUpd56)openApkUpd56();else location.href=APK66;};});}
+window.openAppUpd66=openAppUpd66;
 if(inApp&&(nat()||{}).savedUpd){
-  (function(){const m=$66('#hMenu');if(!m||$66('#miUpd66'))return;const btn=document.createElement('button');btn.id='miUpd66';
-    btn.innerHTML='📲<span>'+T('עדכוני האפליקציה','App updates')+'</span>';btn.onclick=()=>{m.classList.remove('open');openSavedUpd66();};
-    const g=m.querySelector('details.mgrp[data-g="view"] .mgbody');if(g)g.appendChild(btn);else m.appendChild(btn);})();
   /* "יראה למפרע שזה ירד": פעם אחת לכל קובץ שמור — הודעה קצרה בפתיחה */
   setTimeout(()=>{const f=savedUpd66();if(!f||ls66('yam_saved66')===String(f.time))return;ls66('yam_saved66',String(f.time));
     flash('📦 '+T('קובץ העדכון ('+(f.ver||'')+') ירד ושמור — ⚙️ ← עדכוני האפליקציה','Update file ('+(f.ver||'')+') is saved — ⚙️ → App updates'));},5000);}

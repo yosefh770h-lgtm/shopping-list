@@ -21,10 +21,7 @@
     if(window.apkInfo57)apkInfo57(b.querySelector('#apkInfo57'));
   }
   window.openApk53=sheet;
-  /* תפריט: מתחת ל"התקנת האפליקציה" */
-  const mi=document.querySelector('#miInstall');
-  if(mi&&!document.querySelector('#miApk53')){mi.insertAdjacentHTML('afterend','<button id="miApk53">🤖<span>'+T('הורדת האפליקציה לאנדרואיד (APK)','Download the Android app (APK)')+'</span></button>');
-    document.querySelector('#miApk53').onclick=()=>{document.querySelector('#hMenu').classList.remove('open');sheet('menu');};}
+  /* בהגדרות: כרטיס "התקנת האפליקציה" (js/075-r2hsjs.js) */
   /* עיצוב 2.0: במסך הכניסה כבר אין כפתור הורדה — רק בתפריט ובקישור הישיר */
   /* קישור ישיר: yamshopping.com/#apk או ?apk */
   if(/^#apk$/i.test(location.hash)||/[?&]apk(=|&|$)/i.test(location.search))setTimeout(()=>sheet('link'),600);
