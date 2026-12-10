@@ -45,7 +45,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
   function SB(){try{return typeof sb!=='undefined'&&sb?sb:null;}catch(e){return null;}}
   function say(he,en){try{if(window.flash)flash(window.T?T(he,en):he);}catch(e){}}
   function cloud(r,fresh){var id=r._id,dead=false,stream=null,ctx=null,chunks=[],rate=16000,heard=false,quiet=0,total=0,floor=1,blocks=0,ended=false,peak=0;
-    var c=r._c={done:function(){if(!dead&&!ended)finish();},kill:function(){dead=true;cleanup();}};
+    var wait=0,c=r._c={done:function(){if(!dead&&!ended)finish();},kill:function(){if(!dead&&ended&&wait)diag('דרך האתר: נסגר לפני שהפענוח חזר (חיכו '+((Date.now()-wait)/1000).toFixed(1)+' שניות)',Date.now()-r._t0);if(!dead&&!ended&&total)diag('דרך האתר: בוטל באמצע אחרי '+total.toFixed(1)+' שניות הקלטה'+(heard?' (נשמע דיבור)':'')+why(),Date.now()-r._t0);dead=true;cleanup();}};
     function live(){return !dead&&cur===r&&r._id===id;}
     function cleanup(){clearTimeout(wd);try{pr&&(pr.onaudioprocess=null);src&&src.disconnect();pr&&pr.disconnect();}catch(e){}try{stream&&stream.getTracks().forEach(function(t){t.stop();});}catch(e){}try{ctx&&ctx.close();}catch(e){}stream=ctx=pr=src=null;}
     /* גם תקלה בהקלטה דרך האתר נרשמת ביומן (בלי 'לא דיברו') — אחרת לא נדע למה זה לא עבד */
@@ -77,24 +77,24 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
         total+=sec;if(rms>thr){heard=true;quiet=0;}else quiet+=sec;
         if(!rawTried&&total>=1.5&&peak<0.0001){rawTried=raw=true;diag('דרך האתר: המיקרופון שלח שקט מוחלט — מנסה בלי סינון רעשים'+why(),Date.now()-r._t0);
           try{localStorage.setItem('yam_sr_raw','1');}catch(e){}chunks=[];total=0;quiet=0;blocks=0;floor=1;peak=0;frames=0;cleanup();if(live())go();return;}
-        /* נעצרים: 2.5 שניות שקט אחרי דיבור, 7 שניות בלי דיבור בכלל, או חצי דקה */
-        if(heard&&quiet>2.5||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
+        /* נעצרים: 1.6 שניות שקט אחרי דיבור (דצמבר 2026: היה 2.5 — הרגיש איטי), 7 שניות בלי דיבור בכלל, או חצי דקה */
+        if(heard&&quiet>1.6||total>30)finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
       src.connect(pr);pr.connect(ctx.destination);
     }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')));});}
     go();
-    function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard){fail('no-speech');return;}
+    function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard){fail('no-speech','נעצר לפני שנשמע דיבור, '+total.toFixed(1)+' שניות · עוצמה '+peak.toFixed(4));return;}
       var len=0;pcm.forEach(function(a){len+=a.length;});var buf=new DataView(new ArrayBuffer(44+len*2)),p=44;
       function w(o,str){for(var i=0;i<str.length;i++)buf.setUint8(o+i,str.charCodeAt(i));}
       w(0,'RIFF');buf.setUint32(4,36+len*2,true);w(8,'WAVE');w(12,'fmt ');buf.setUint32(16,16,true);buf.setUint16(20,1,true);buf.setUint16(22,1,true);
       buf.setUint32(24,rate,true);buf.setUint32(28,rate*2,true);buf.setUint16(32,2,true);buf.setUint16(34,16,true);w(36,'data');buf.setUint32(40,len*2,true);
       pcm.forEach(function(a){for(var i=0;i<a.length;i++,p+=2){var v=Math.max(-1,Math.min(1,a[i]));buf.setInt16(p,v<0?v*32768:v*32767,true);}});
-      var fr=new FileReader();fr.onload=function(){if(!live())return;
+      var fr=new FileReader();fr.onload=function(){if(!live())return;wait=Date.now();fire(r,'yambusy',{});
         SB().functions.invoke('ai-chat',{body:{transcribe:{audio:fr.result,lang:String(r.lang||'he-IL')}}}).then(function(res){var d=res&&res.data;
           if(!live())return;
-          if(d&&d.transcript){try{if(raw&&!localStorage.getItem('yam_sr_rawok')){localStorage.setItem('yam_sr_rawok','1');diag('דרך האתר: עובד בלי סינון רעשים ✅',Date.now()-r._t0);}}catch(e){}r._heard=true;var alt={transcript:d.transcript,confidence:0.9},rs=[alt];rs.isFinal=true;rs.item=function(i){return this[i];};var l=[rs];l.item=function(i){return this[i];};
+          if(d&&d.transcript){try{if(raw&&!localStorage.getItem('yam_sr_rawok')){localStorage.setItem('yam_sr_rawok','1');diag('דרך האתר: עובד בלי סינון רעשים ✅',Date.now()-r._t0);}}catch(e){}/* עובד ✅ — נרשם רק בטלפון שהייתה בו היום תקלה בהקלטה, פעם ביום (שנדע שהתיקון עזר, בלי למלא את היומן) */try{var dk='yam_sr_okday',td=new Date().toDateString();var hadErr=(JSON.parse(localStorage.getItem('yam_sr_diag2')||'{}').d===td);if(hadErr&&localStorage.getItem(dk)!==td){localStorage.setItem(dk,td);diag('דרך האתר: עובד ✅ ('+String(d.transcript).length+' תווים)',Date.now()-r._t0);}}catch(e){}r._heard=true;var alt={transcript:d.transcript,confidence:0.9},rs=[alt];rs.isFinal=true;rs.item=function(i){return this[i];};var l=[rs];l.item=function(i){return this[i];};
             cur=null;fire(r,'result',{resultIndex:0,results:l});fire(r,'end',{});return;}
           if(d&&(d.limited||d.disabled||d.banned))say(d.text||'🎤 ההקלטה לא זמינה כרגע','🎤 Voice is not available right now');
-          else if(d&&d.transcript==='')return fail('no-speech');
+          else if(d&&d.transcript==='')return fail('no-speech','הפענוח החזיר טקסט ריק · '+total.toFixed(1)+' שניות · עוצמה '+peak.toFixed(4));
           else say('🎤 לא הצלחתי לפענח את ההקלטה — נסו שוב','🎤 Could not transcribe — try again');
           fail('network','פענוח: '+(d?(d.error||'')+' '+(d.detail||d.reason||d.text||''):'')+(res&&res.error?' '+(res.error.message||res.error):''));},function(e){fail('network','פענוח: '+(e&&e.message||e));});};
       fr.readAsDataURL(new Blob([buf.buffer],{type:'audio/wav'}));}

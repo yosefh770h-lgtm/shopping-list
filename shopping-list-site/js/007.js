@@ -278,7 +278,7 @@ function distKm(a,b,c,d){const R=6371,r=x=>x*Math.PI/180;const dl=r(c-a),dn=r(d-
 function nearestCity(lat,lon){let best='',bd=1e9;Object.entries(CITIES).forEach(([n,c])=>{if(c[3])return;const d=distKm(lat,lon,c[0],c[1]);if(d<bd){bd=d;best=n;}});return {city:best,km:bd};}
 function detectCity(){return new Promise(res=>{if(!navigator.geolocation)return res('');let done=false;const fin=v=>{if(!done){done=true;res(v);}};setTimeout(()=>fin(''),9000);
   navigator.geolocation.getCurrentPosition(p=>{const r=nearestCity(p.coords.latitude,p.coords.longitude);fin(r.km<40?r.city:'');},()=>fin(''),{timeout:8000,maximumAge:3600000});});}
-function myCity(){return state.geoCity||(meData().address.city||'')||state.city||'';}
+function myCity(){return (meData().address.city||'')||state.geoCity||state.city||'';} /* הכתובת שהמשתמש כתב קודמת לזיהוי האוטומטי */
 async function nearbyDeals(useGeo){
   let city='';if(useGeo){city=await detectCity();if(city){state.geoCity=city;save(true);}}
   city=city||myCity();

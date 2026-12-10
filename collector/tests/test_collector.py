@@ -1503,6 +1503,30 @@ def test_receipt_known_sites():
     assert R.to_receipt("weezmo", wz)["items"][0]["barcode"] == "123456"
 
 
+FAKE_RL = "https://digi.rami-levy.co.il/AbCdEf0123456789"
+
+
+def test_receipt_rami_levy():
+    """רמי לוי (DIGI): הדף נבנה רק בדפדפן — קוראים את ה-API. weight בגרמים, ההנחה ב-additional_info"""
+    from yam import receipts as R
+    assert R.api_for(FAKE_RL) == ("ramilevy", "https://digi-api.rami-levy.co.il/api/client/documents/AbCdEf0123456789")
+    for bad in ("http://digi.rami-levy.co.il/AbCdEf0123456789", "https://digi.rami-levy.co.il.evil.com/AbCdEf0123456789",
+                "https://digi.rami-levy.co.il/invoices/AbCdEf0123456789/print", "https://digi.rami-levy.co.il/../x",
+                "https://digi.rami-levy.co.il/"):
+        assert R.api_for(bad) is None, bad
+    rl = {"data": {"items": [{"name": "חלב 3%", "code": "7290004131074", "price": "6.50", "quantity": "2", "total": "13.00"},
+                             {"name": "עגבניות", "code": "1", "price": "10.00", "quantity": "0", "weight": "1500", "total": "15.00"},
+                             {"name": "במבה", "code": "7290000066318", "price": "5.00", "quantity": "6", "total": "30.00",
+                              "additional_info": [{"key": "6 ב 20", "value": "-10.00"}]}],
+                   "company": {"name": "רמי לוי שיווק השקמה"}, "branch": {"name": "סניף לדוגמה"},
+                   "created_at": "2026-12-09T22:30:00Z", "payments": {"total": "48.00"}}}
+    rc = R.to_receipt("ramilevy", rl)
+    assert rc["store"] == "רמי לוי" and rc["branch"] == "סניף לדוגמה" and rc["date"] == "2026-12-10"  # 00:30 בישראל
+    assert rc["items"][1]["qty"] == 1.5 and rc["items"][1]["unit"] == "ק״ג" and rc["items"][1]["total"] == 15
+    assert rc["items"][2]["total"] == 20 and rc["items"][2]["deal"] == "6 ב 20" and rc["items"][2]["discount"] == 10
+    assert rc["check"]["ok"] is True
+
+
 def test_receipt_any_link_guards(monkeypatch):
     """לא מעבר לרשת פנימית, לשרת הזה או לכתובת המטא-דאטה של הענן"""
     from urllib.parse import urlsplit
@@ -1765,3 +1789,39 @@ def test_kt_paged_list_format():
         raise AssertionError("צריך לזרוק")
     except RuntimeError as e:
         assert "פורמט לא מוכר" in str(e)
+
+
+def test_geocode_cities_settlement_only_and_fixes_old_wrong_coords(tmp_path, monkeypatch):
+    """"אריאל" כטקסט חופשי החזיר רחוב בירושלים — עכשיו רק יישוב נחשב, ומיקום ישן שגוי מתוקן."""
+    import importlib
+    from yam import geo
+    geo = importlib.reload(geo)
+    monkeypatch.setattr(geo.time, "sleep", lambda s: None)
+    street_in_jlm = {"lat": "31.7901", "lon": "35.2032", "class": "highway", "type": "residential", "addresstype": "road"}
+    ariel_town = {"lat": "32.1046", "lon": "35.1745", "class": "boundary", "type": "administrative", "addresstype": "town"}
+    calls = []
+
+    class R:
+        ok = True
+        def __init__(self, j): self.j = j
+        def json(self): return self.j
+
+    def get(url, params=None, timeout=None):
+        calls.append(params)
+        if params.get("city") == "אריאל" or params.get("q") == "אריאל":
+            return R([street_in_jlm, ariel_town])
+        return R([street_in_jlm])  # "כפר דמיוני": רק רחוב → אין מיקום
+    monkeypatch.setattr(geo.requests.Session, "get", lambda self, url, **k: get(url, **k))
+    con = db.connect(str(tmp_path / "p.db"))
+    # מסד ישן: המיקום השגוי כבר נשמר (בלי עמודת v) והסניף קיבל אותו
+    con.execute("insert into geo_cache(city, lat, lng, at) values ('אריאל', 31.7901, 35.2032, 1)")
+    con.execute("insert into stores(key, chain, store_id, name, address, city, lat, lng) values ('1:1','RAMI','1','אריאל','הבנאי 6','אריאל',31.7901,35.2032)")
+    con.execute("insert into stores(key, chain, store_id, name, address, city, lat, lng) values ('1:2','RAMI','2','x','','כפר דמיוני',31.7901,35.2032)")
+    con.commit()
+    assert geo.geocode_cities(con) == 1
+    pos = lambda k: tuple(con.execute("select lat, lng from stores where key=?", (k,)).fetchone())
+    assert pos("1:1") == (32.1046, 35.1745)
+    assert pos("1:2") == (None, None)
+    assert calls[0]["city"] == "אריאל" and calls[0]["countrycodes"] == "il"
+    n = len(calls)
+    assert geo.geocode_cities(con) == 0 and len(calls) == n  # כבר בגרסה החדשה — לא נבדק שוב

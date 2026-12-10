@@ -24,7 +24,7 @@
     let city='';try{city=String(meData().city||(state.user&&state.user.city)||'').trim();}catch(e){}
     $('#r2s1').innerHTML='<h4>'+tt('תצוגה','Display')+'</h4>'+sw('dark',tt('מצב כהה','Dark mode'),dark)+row('size',tt('גודל כתב','Text size'),tt(sz[0],sz[1]))+row('lang','🌐 '+tt('שפה · Language','Language · שפה'),p.lang==='en'?'English':'עברית','r2lang')+(canKeep?sw('awake',tt('מסך לא נכבה בקנייה','Keep screen on while shopping'),!p.noAwake20):'');
     const notifOn=!!p.notify,drop=!(p.nOff&&p.nOff.drop),signed=typeof authUser!=='undefined'&&!!authUser;
-    $('#r2s2').innerHTML='<h4>'+tt('התראות','Notifications')+'</h4>'+(inapp?sw('notify',tt('התראות ברקע','Background notifications'),notifOn):(signed?sw('mail',tt('התראות במייל','Email updates'),!!mailOn):sw('notify',tt('התראות בדפדפן','Browser notifications'),notifOn)))+sw('drop',tt('ירידות מחיר','Price drops'),drop);
+    $('#r2s2').innerHTML='<h4>'+tt('התראות','Notifications')+'</h4>'+(inapp?sw('notify',tt('התראות ברקע','Background notifications'),notifOn):(signed?sw('mail',tt('התראות במייל','Email updates'),!!mailOn):sw('notify',tt('התראות בדפדפן','Browser notifications'),notifOn)))+sw('drop',tt('ירידות מחיר','Price drops'),drop)+row('sugg','💡 '+tt('ההצעות של יאמי','Yami suggestions'),tt('מה להציע וכל כמה זמן','What & how often'));
     const n=nat();
     /* 🎯 דיוק מוצרים: דלוק — אחרי הוספת מוצר מציעים לבחור את המוצר המדויק; כבוי — המוצר נוסף בדיוק כמו שנכתב */
     const pkSw=typeof srvShown==='function'&&srvShown()?sw('pick',tt('דיוק מוצרים','Exact products'),!(typeof state!=='undefined'&&state.pick53off))+'<p class="r2hint">'+tt('דלוק: אחרי שמוסיפים מוצר מוצגת בחירה של המוצר המדויק. כבוי: המוצר נוסף בדיוק כמו שכתבתם.','On: after adding an item you pick the exact product. Off: the item is added exactly as typed.')+'</p>':'';
@@ -44,6 +44,7 @@
         if(ok){p.notify=true;sv();flash('🔔 '+tt('ההתראות הופעלו','Notifications on'));}else flash('⚠️ '+tt('ההתראות חסומות בהגדרות הטלפון או הדפדפן','Notifications are blocked'));try{updateBell(false);}catch(x){}draw();}}
     else if(k==='mail'){const want=!mailOn;try{const {error}=await sb.rpc('email_weekly_set',{p_on:want});if(error)throw error;mailOn=want;flash(want?'📧 '+tt('המייל השבועי הופעל','Weekly email on'):'✔️ '+tt('המייל השבועי כובה','Weekly email off'));}catch(x){flash('⚠️ '+(x.message||x));}draw();}
     else if(k==='city'){if(typeof openMe==='function'){openMe('info');setTimeout(()=>{const c=$('#meCity');if(c){c.scrollIntoView({block:'center'});c.focus();}},350);}}
+    else if(k==='sugg'){if(typeof openSugg98==='function')openSugg98();}
     else if(k==='about'){click('miAbout');}
     else if(k==='lang'){if(typeof openLang==='function')openLang();}
     else if(k==='out'){click('miLogout');}

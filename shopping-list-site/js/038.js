@@ -157,7 +157,11 @@ lookupBarcode=async function(code){const r=await _v45Lookup.apply(this,arguments
 /* ---------- 🎤 רשימה קולית מהירה: אומרים "חלב, לחם, ביצים" — והכל נכנס בבת אחת ---------- */
 const SR45=window.SpeechRecognition||window.webkitSpeechRecognition;
 /* מפרקים משפט מדובר לפריטים: קודם לפי פסיקים ו"ו", ואחר כך לפי שמות מוצרים שמכירים (גם בלי הפסקות) */
-function voiceItems45(text){const t=norm(String(text||'')).replace(/[.?!;:]+/g,' ').replace(/\s+/g,' ').trim();if(!t)return [];
+/* 🎤 מילים שהן לא מוצר ("היי", "שלום", "אממ"...) — לא נכנסות לרשימה; ומילת סיום ("זהו", "מספיק", "סיימתי", "סגרי הקלטה") — מסיימת ומוסיפה */
+const FILL45=new Set(['היי','הי','שלום','אהלן','אממ','אמ','אהה','אה','אמממ','טוב','אוקיי','אוקי','נו','יאמי','בבקשה','תודה','כן','לא','רגע','hi','hey','hello','um','uh','ok','okay','please','thanks']);
+const STOP45=/(?:^|\s)(?:זהו(?: זה)?|זה הכל|זה הכול|זה מה שצריך|מספיק|די|סיימתי|סיימנו|תסיימי|(?:ת?סגרי|תעצרי|עצרי)(?: את)? ה?הקלטה|תסגרי|תפסיקי(?: להקליט)?|עצרי|that'?s it|done|stop|finish(?:ed)?)[\s.!,]*$/i;
+const voiceClean45=t=>String(t||'').split(/\s+/).filter(w=>w&&!FILL45.has(norm(w.replace(/[.,!?]+$/,'')))).join(' ').trim();
+function voiceItems45(text){const t=norm(voiceClean45(text)).replace(/[.?!;:]+/g,' ').replace(/\s+/g,' ').trim();if(!t)return [];
   const out=[];
   parseItems(t).forEach(p=>{const w=norm(p.name).split(' ').filter(Boolean);
     if(P[p.name]||w.length<2){out.push(p);return;}
@@ -186,24 +190,28 @@ function voiceBox45(){let o=$45('#voice45');if(o)return o;o=document.createEleme
   o.addEventListener('keydown',e=>{if(e.key==='Escape')voiceClose45();});
   return o;}
 function voiceDraw45(){const o=voiceBox45();const txt=(v45.fin+' '+v45.interim).trim();const its=voiceItems45(txt);
-  o.querySelector('.vmic').classList.toggle('on',v45.on);o.querySelector('.vstate').textContent=v45.on?T('מקשיבה... מדברים עכשיו','Listening... speak now'):(txt?T('ההקלטה נעצרה — אפשר להמשיך בלחיצה על המיקרופון','Stopped — tap the mic to continue'):T('לוחצים על המיקרופון ומדברים','Tap the mic and speak'));
+  o.querySelector('.vmic').classList.toggle('on',v45.on);o.querySelector('.vstate').textContent=v45.on&&v45.busy?'⏳ '+T('מפענחת את מה שאמרת... עוד רגע','Transcribing... one moment'):v45.on?T('מקשיבה... מדברים עכשיו','Listening... speak now'):(txt?T('ההקלטה נעצרה — אפשר להמשיך בלחיצה על המיקרופון','Stopped — tap the mic to continue'):T('לוחצים על המיקרופון ומדברים','Tap the mic and speak'));
   o.querySelector('.vlive').textContent=txt?'"'+txt+'"':'';
   o.querySelector('.vchips').innerHTML=its.map(i=>{const k=norm(i.name);return '<button type="button" data-v45i="'+esc(k)+'" class="'+(v45.off.has(k)?'off':'')+'" aria-pressed="'+(!v45.off.has(k))+'">'+emojiOf(i.name)+' '+esc(i.name)+(i.qty?' ×'+esc(i.qty):'')+'</button>';}).join('');
   const n=its.filter(i=>!v45.off.has(norm(i.name))).length;const add=o.querySelector('[data-v45="add"]');add.disabled=!n&&!txt;
   add.textContent='✅ '+(n>1?T('להוסיף '+n+' מוצרים','Add '+n+' products'):T('להוסיף לרשימה','Add to list'));}
 function voiceStart45(){if(!SR45)return;try{if(v45.rec){v45.rec.onend=null;v45.rec.abort();}}catch(e){}
-  const rec=new SR45();rec.lang=prefs.lang==='en'?'en-US':'he-IL';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;v45.rec=rec;v45.on=true;v45.heard=false;
-  rec.onresult=ev=>{let fin='',inter='';for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=' '+r[0].transcript;else inter+=' '+r[0].transcript;}
-    if(fin.trim()){v45.fin=(v45.fin+' '+fin.trim()).trim();v45.heard=true;}v45.interim=inter.trim();voiceDraw45();};
+  const rec=new SR45();rec.lang=prefs.lang==='en'?'en-US':'he-IL';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;v45.rec=rec;v45.on=true;v45.heard=false;v45.busy=false;
+  /* בטלפון שבו ההקלטה עוברת לפענוח בשרת (js/001.js) — כמה שניות של המתנה: מראים "מפענחת" כדי שלא יסגרו לפני שהטקסט חוזר */
+  rec.onyambusy=()=>{if(v45.rec!==rec)return;v45.busy=true;voiceDraw45();};
+  rec.onresult=ev=>{v45.busy=false;let fin='',inter='';for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=' '+r[0].transcript;else inter+=' '+r[0].transcript;}
+    if(fin.trim()){v45.fin=(v45.fin+' '+fin.trim()).trim();v45.heard=true;}v45.interim=inter.trim();
+    if(STOP45.test(v45.fin)){v45.fin=v45.fin.replace(STOP45,'').trim();v45.interim='';voiceAdd45();return;}
+    voiceDraw45();};
   rec.onerror=ev=>{if(ev&&ev.error==='not-signed-in'){v45.on=false;voiceClose45();return;}if(ev&&(ev.error==='not-allowed'||ev.error==='service-not-allowed')){v45.on=false;flash(T('צריך לאשר גישה למיקרופון 🎤','Please allow microphone access 🎤'));}};
   /* בטלפונים ההקלטה נעצרת אחרי כל משפט — ממשיכים להקשיב עד שלוחצים עצירה, או אחרי שתי הפסקות בלי דיבור */
-  rec.onend=()=>{v45.interim='';if(v45.on&&!$45('#voice45').hidden){v45.quiet=v45.heard?0:v45.quiet+1;if(v45.quiet<2){try{rec.start();v45.heard=false;return;}catch(e){}}}v45.on=false;v45.quiet=0;voiceDraw45();};
+  rec.onend=()=>{v45.interim='';v45.busy=false;if(v45.on&&!$45('#voice45').hidden){v45.quiet=v45.heard?0:v45.quiet+1;if(v45.quiet<2){try{rec.start();v45.heard=false;return;}catch(e){}}}v45.on=false;v45.quiet=0;voiceDraw45();};
   try{rec.start();}catch(e){v45.on=false;flash(T('לא הצלחתי להקליט 😕','Could not record 😕'));}voiceDraw45();}
-function voiceStop45(){v45.on=false;try{v45.rec&&v45.rec.stop();}catch(e){}voiceDraw45();}
+function voiceStop45(){if(v45.busy)return;v45.on=false;try{v45.rec&&v45.rec.stop();}catch(e){}voiceDraw45();}
 function voiceClose45(){v45.on=false;try{if(v45.rec){v45.rec.onend=null;v45.rec.abort();}}catch(e){}v45.rec=null;const o=$45('#voice45');if(o)o.hidden=true;const m=$45('#btnMic');if(m){m.classList.remove('rec');try{m.focus();}catch(e){}}}
 function openVoice45(){if(!SR45){flash(T('הדפדפן הזה לא תומך בהקלטה 😕 — נסו בכרום או בספארי','This browser cannot record 😕'));return;}
   const o=voiceBox45();v45.fin='';v45.interim='';v45.off.clear();v45.quiet=0;o.hidden=false;const m=$45('#btnMic');if(m)m.classList.add('rec');voiceStart45();setTimeout(()=>{const x=o.querySelector('.vmic');if(x)x.focus();},50);}
-function voiceAdd45(){const txt=(v45.fin+' '+v45.interim).trim();const its=voiceItems45(txt).filter(i=>!v45.off.has(norm(i.name)));voiceClose45();if(!txt)return;
+function voiceAdd45(){const txt=voiceClean45((v45.fin+' '+v45.interim).trim());const its=voiceItems45(txt).filter(i=>!v45.off.has(norm(i.name)));voiceClose45();if(!txt)return;
   /* משפט אחד (פקודה כמו "סיימתי קנייה" או מוצר אחד) — עובר כמו הקלדה רגילה */
   if(its.length<2){const el=$45('#inText');if(el){el.value=its.length===1&&!v45.off.size?txt:(its[0]?its[0].name+(its[0].qty?' '+its[0].qty:''):'');if(el.value)sendCurrent();}return;}
   if(its.some(i=>hasProfanity(i.name))){flash('🙏');return;}

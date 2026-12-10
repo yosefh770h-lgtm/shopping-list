@@ -78,13 +78,17 @@ openNearMe=async function(opt){opt=opt||{};
     if(mode==='type'){const q=(state.nearTyped||'').trim();if(!q){$12('#nmBody').innerHTML='<p class="muted-note">'+T('כותבים כתובת ולוחצים 🔍','Type an address')+'</p>';return;}
       const p=await geocode(q+', ישראל')||await geocode(q);if(!p){$12('#nmBody').innerHTML='<p class="muted-note">⚠️ '+T('לא מצאתי את הכתובת במפה','Address not found')+'</p>';return;}const nc=nearestCity(p.lat,p.lng);g={lat:p.lat,lng:p.lng,city:nc.km<40?nc.city:'',label:q};}
     const where=g.label||(g.src==='gps'?T('המיקום הנוכחי','current location'):g.city);
+    /* המיקום נבחר — מסך המבצעים ומעקב המבצעים עוברים אליו (js/085.js) */
+    if(!opt.noSync)try{window.dispatchEvent(new CustomEvent('yam-loc'));}catch(x){}
     const dealsP=nmFetchDeals(g);
     let nb=nearBranches(g,15);
     if(!nb.exact||nb.list.length<3){$12('#nmBody').innerHTML='<div class="empty">'+T('מאתרת את הסניפים במפה...','Placing branches on the map...')+'</div>';await fillBranchPos(g.city,(n,t)=>{const e=$12('#nmBody .empty');if(e)e.textContent=T('מאתרת סניפים במפה... '+n+'/'+t,'Locating '+n+'/'+t);});nb=nearBranches(g,15);}
     if(!storePosts.length&&sb&&authUser)await loadFeed();
     const chains=new Set(nb.list.map(x=>x.chain));const now=Date.now();
     const deals=storePosts.filter(p=>p.status==='approved'&&p.kind!=='news'&&(!p.ends_at||new Date(p.ends_at).getTime()>now)&&chains.has(p.chain));
-    $12('#nmBody').innerHTML='<p class="muted-note">📍 '+esc(where||'')+(g.acc?' · '+T('דיוק ~','accuracy ~')+g.acc+T(' מ׳','m'):'')+'</p>'+
+    $12('#nmBody').innerHTML='<p class="muted-note">📍 '+esc(where||'')+(g.acc?' · '+T('דיוק ~','accuracy ~')+(g.acc>=1000?(g.acc/1000).toFixed(1)+T(' ק״מ',' km'):g.acc+T(' מ׳','m')):'')+'</p>'+
+      /* מיקום משוער מהרשת (לא GPS) יכול להיות בעיר אחרת — מציעים מיד לתקן */
+      (mode==='gps'&&g.acc>2000?'<p class="muted-note">⚠️ '+T('המיקום מהטלפון לא מדויק ויכול להיות בעיר אחרת. לא המקום? בוחרים למעלה "🏠 הכתובת שלי" או "✏️ כתובת אחרת" — ומעכשיו המבצעים והמעקב יהיו לפיה.','Phone location is approximate. Wrong place? Pick "My address" or "Other" above.')+'</p>':'')+
       '<div id="nmDeals"></div>'+
       (nb.list.length?'<div class="rank"><h3>🏪 '+T('הכי קרוב מהחנויות באתר','Nearest stores on the site')+'</h3>'+nb.list.slice(0,12).map(x=>'<div class="merow"><span>'+chainAv(x.chain)+'</span><span class="grow"><b>'+esc(x.chain)+'</b><small>'+esc(x.address||'')+(x.address?', ':'')+esc(x.city)+(x.km!=null?' · <b>'+(x.km<1?Math.round(x.km*1000)+' '+T('מ׳','m'):x.km.toFixed(1)+' '+T('ק״מ','km'))+'</b>':'')+'</small></span><a class="mini" href="'+esc(wazeUrl(branchQuery(x)))+'" target="_blank" rel="noopener">🧭 Waze</a><button class="mini" data-biz="'+esc(x.chain)+'">'+T('פרופיל','Profile')+'</button></div>').join('')+'</div>':'<p class="muted-note">'+T('אין עדיין באתר חנויות עם מיקום באזור הזה — אבל אפשר לחפש בגוגל 👇','No site stores here yet — search Google 👇')+'</p>')+
       (deals.length?'<div class="rank"><h3>🔥 '+T('מבצעים בחנויות הקרובות','Deals nearby')+'</h3>'+deals.slice(0,8).map(p=>'<div class="merow"><span>🏷️</span><span class="grow"><b>'+esc(p.title)+'</b><small>'+esc(p.chain)+(p.ends_at?' · '+T('עד ','until ')+new Date(p.ends_at).toLocaleDateString('he-IL'):'')+'</small></span></div>').join('')+'</div>':'')+

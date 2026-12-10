@@ -82,7 +82,7 @@ create table if not exists chain_status(
   chain text primary key, last_try integer, last_ok integer,
   stores integer default 0, items integer default 0, files integer default 0, error text default ''
 );
-create table if not exists geo_cache(city text primary key, lat real, lng real, at integer);
+create table if not exists geo_cache(city text primary key, lat real, lng real, at integer, v integer not null default 0);
 -- מה שכבר נמצא ב-Supabase (כדי להעלות רק שינויים)
 create table if not exists uploaded(chain text, code text, price real, deal text, primary key(chain, code)) without rowid;
 create table if not exists sent_errors(k text primary key, at integer);
