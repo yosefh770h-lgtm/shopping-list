@@ -608,7 +608,7 @@ def fresh_rank(q, name):
     return 1 if len(toks) > 1 else 0
 
 
-SIZE_WORDS = {"גדול": "l", "גדולות": "l", "לארג": "l", "בינוני": "m", "בינוניות": "m", "מדיום": "m", "קטן": "s", "קטנות": "s", "ענק": "xl"}
+SIZE_WORDS = {"גדול": "l", "גדולות": "l", "לארג": "l", "בינוני": "m", "בינוניות": "m", "מדיום": "m", "מידיום": "m", "קטן": "s", "קטנות": "s", "ענק": "xl"}
 
 
 def _marks(name):
@@ -712,7 +712,8 @@ def egg_candidates(c, want, stores, k=40):
             continue
         n, sz, kind = pk
         score = (3 if size and sz == size else 0) - (2 if size and sz and sz != size else 0) \
-            + (0 if size else {"l": 1.5, "m": 1.0, "xl": 0.5}.get(sz, 0)) - 4 * kind + math.log1p(pop.get(code, 0)) / 3
+            + (0 if size else {"l": 4, "m": 2, "xl": 1}.get(sz, 0)) - 6 * kind + math.log1p(pop.get(code, 0)) / 3
+        # בלי מידה: L בכל סניף שיש (השוואה הוגנת), לא M רק כי היא פופולרית יותר; אומגה/אורגני תמיד אחרי רגילות
         (exact if n == count else other).append((score - abs(n - count) / 6 if n else score - 5, code))
     by = lambda xs: [cd for _, cd in sorted(xs, reverse=True)]
     return by(exact)[:k], by(other)[:k]

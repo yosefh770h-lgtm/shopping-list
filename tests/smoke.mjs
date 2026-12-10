@@ -4101,6 +4101,27 @@ await test('📉 אחרי שחלון האתר נסגר מחוסר זיכרון �
 
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
+await test('🥚 "ביצים L" בלי מספר — יאמי שואלת כמה ביצים (צ\'אט והקלטה), והתשובה מוסיפה "ביצים L 30"', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { sb = __stub({}); authUser = { id: 'me', email: 'x@y.z' }; curList().items = []; state.bot = []; render(); openBot(); });
+  const say = async (t) => { await page.evaluate((t) => sendToBot(t), t); await page.waitForTimeout(500); };
+  await say('תבנית ביצים L');
+  const r = await page.evaluate(() => ({ n: curList().items.length, chips: [...document.querySelectorAll('#botChips button')].map((b) => b.dataset.chip), last: state.bot.slice(-1)[0].txt }));
+  assert(r.n === 0 && /כמה ביצים/.test(r.last) && r.chips.includes('🥚 30'), 'יאמי לא שאלה: ' + JSON.stringify(r));
+  await page.evaluate(() => document.querySelector('#botChips [data-chip="🥚 30"]').click()); await page.waitForTimeout(500);
+  assert(await page.evaluate(() => curList().items.map((i) => i.n).join() === 'ביצים L 30'), 'לא נוסף ביצים L 30');
+  await say('ביצים 30 L');
+  assert(await page.evaluate(() => !/כמה ביצים/.test(state.bot.slice(-1)[0].txt)), 'עם מספר לא צריך לשאול');
+  await page.evaluate(() => { document.querySelector('#botSheet').classList.remove('open'); curList().items = []; render(); voiceBox45(); v45.fin = 'לחם ביצים גדולות'; v45.interim = ''; voiceAdd45(); });
+  await page.waitForTimeout(500);
+  const v = await page.evaluate(() => ({ items: curList().items.map((i) => i.n), last: state.bot.slice(-1)[0].txt }));
+  assert(v.items.join() === 'לחם' && /כמה ביצים/.test(v.last), 'בהקלטה: ' + JSON.stringify(v));
+  await say('שלושים');
+  assert(await page.evaluate(() => curList().items.some((i) => i.n === 'ביצים L 30')), 'שלושים לא הוסיף');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await browser.close(); server.close();
 for (const r of results) console.log(r.join(' '));
 const failed = results.filter((r) => r[0] === '❌').length;
