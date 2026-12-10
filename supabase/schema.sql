@@ -9618,6 +9618,11 @@ begin
             and to_timestamp(coalesce(nullif(claims->>'iat', '')::bigint, 0)) <= k.at) then
       raise sqlstate 'PT401' using message = 'החיבור נותק. צריך להיכנס מחדש', detail = 'kicked';
     end if;
+    -- 📱 מכשיר שנותק מהמסך "מכשירים מחוברים" (או יצא בכל המכשירים): החיבור שלו כבר לא קיים — נחסם מיד, לא רק כשיפוג בעוד שעה
+    if coalesce(claims->>'session_id', '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       and not exists (select 1 from auth.sessions s where s.id = (claims->>'session_id')::uuid) then
+      raise sqlstate 'PT401' using message = 'המכשיר הזה נותק מהחשבון. צריך להיכנס מחדש', detail = 'device_off';
+    end if;
     c := coalesce((select value from public.site_config where key = 'shield'), '{}'::jsonb);
     if coalesce(c->>'db_off', '') = 'true' then return; end if;
     if coalesce(claims->>'sub', '') ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then uid := claims->>'sub'; end if;
@@ -10408,3 +10413,112 @@ begin
 end $$;
 revoke all on function public.room_snapshot_restore(text, date) from public, anon;
 grant execute on function public.room_snapshot_restore(text, date) to authenticated;
+
+-- ==================== 📱 מכשירים מחוברים לחשבון (דצמבר 2026, אתר 42) ====================
+-- בהגדרות ← "מכשירים מחוברים": כל מכשיר/דפדפן שמחובר עכשיו לחשבון, מתי היה פעיל לאחרונה, ואפשר לנתק כל אחד (או את כולם חוץ מהמכשיר הזה).
+-- החיבורים עצמם הם של Supabase (auth.sessions). כאן נשמר רק שם קצר למכשיר (למשל "טלפון · Android · Chrome", או דגם הטלפון באפליקציה)
+-- ומתי היה פעיל. בלי מיקום ובלי כתובת IP: לא אוספים שום דבר חדש מעבר למה שצריך כדי שיזהו את המכשיר שלהם.
+-- השורה נמחקת לבד כשהחיבור נגמר (ניתוק, יציאה מהחשבון, או כשפג תוקפו).
+create table if not exists public.session_devices (
+  session_id uuid primary key references auth.sessions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null default 'site' check (kind in ('site', 'app')),
+  label text not null default '' check (char_length(label) <= 60),
+  first_at timestamptz not null default now(),
+  last_at timestamptz not null default now()
+);
+create index if not exists session_devices_user on public.session_devices (user_id);
+alter table public.session_devices enable row level security;
+revoke all on public.session_devices from anon, authenticated;
+
+-- החיבור של הבקשה הנוכחית
+create or replace function public.my_session_id() returns uuid
+language plpgsql stable set search_path = public, auth as $$
+begin
+  return nullif(auth.jwt()->>'session_id', '')::uuid;
+exception when others then return null;
+end $$;
+revoke all on function public.my_session_id() from public, anon, authenticated;
+
+-- המכשיר מציג את עצמו (בכניסה ופעם בכמה דקות כשהוא פתוח). כניסה חדשה כשיש כבר מכשירים אחרים → התראה לחשבון
+create or replace function public.my_device_hello(p_kind text, p_label text) returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare uid uuid := auth.uid(); sid uuid := public.my_session_id(); made timestamptz; isnew boolean; lb text; others int;
+begin
+  if uid is null or sid is null then return; end if;
+  select s.created_at into made from auth.sessions s where s.id = sid and s.user_id = uid;
+  if not found then return; end if;
+  lb := left(btrim(regexp_replace(coalesce(p_label, ''), '[^[:alnum:][:space:]·./()_-]', '', 'g')), 60);
+  insert into public.session_devices as d (session_id, user_id, kind, label)
+  values (sid, uid, case when p_kind = 'app' then 'app' else 'site' end, lb)
+  on conflict (session_id) do update set last_at = now(), kind = excluded.kind, label = coalesce(nullif(excluded.label, ''), d.label)
+    where d.last_at < now() - interval '2 minutes'
+  returning (xmax = 0) into isnew;
+  -- רק כניסה טרייה (לא חיבור ישן שמציג את עצמו בפעם הראשונה אחרי העדכון), ורק כשיש עוד מכשיר מחובר
+  if coalesce(isnew, false) and made > now() - interval '15 minutes' then
+    select count(*)::int into others from auth.sessions s where s.user_id = uid and s.id <> sid;
+    if others > 0 then
+      perform public.push_enqueue(uid, 'info', '🔐 כניסה חדשה לחשבון שלך',
+        coalesce(nullif(lb, ''), 'מכשיר חדש') || case when p_kind = 'app' then ' · באפליקציה' else ' · באתר' end
+          || '. לא את/ה? אפשר לנתק אותו בהגדרות ← מכשירים מחוברים', '/#devices', 'newdev:' || sid);
+    end if;
+  end if;
+end $$;
+revoke all on function public.my_device_hello(text, text) from public, anon;
+grant execute on function public.my_device_hello(text, text) to authenticated;
+
+-- הרשימה: רק החיבורים של החשבון עצמו. user_agent הוא מה ש-Supabase כבר שומר על כל חיבור (בשביל שם המכשיר כשאין שם משלו)
+create or replace function public.my_devices()
+returns table(id uuid, kind text, label text, ua text, first_at timestamptz, last_at timestamptz, current boolean)
+language sql stable security definer set search_path = public, auth as $$
+  select s.id, coalesce(d.kind, ''), coalesce(d.label, ''), left(coalesce(s.user_agent, ''), 300),
+         s.created_at, greatest(s.created_at, s.updated_at, d.last_at), s.id = public.my_session_id()
+    from auth.sessions s left join public.session_devices d on d.session_id = s.id
+   where auth.uid() is not null and s.user_id = auth.uid()
+   order by (s.id = public.my_session_id()) desc, greatest(s.created_at, s.updated_at, d.last_at) desc
+   limit 50;
+$$;
+revoke all on function public.my_devices() from public, anon;
+grant execute on function public.my_devices() to authenticated;
+
+-- כשמכשיר שנכנס היום מנתק אחרים — התראה לחשבון (אם מישהו זר נכנס וניתק אותך, תדע/י ותוכל/י להיכנס שוב)
+create or replace function public.my_device_off_note(p_n int) returns void
+language plpgsql security definer set search_path = public, auth as $$
+declare uid uuid := auth.uid(); sid uuid := public.my_session_id(); lb text;
+begin
+  if p_n <= 0 or not exists (select 1 from auth.sessions s where s.id = sid and s.created_at > now() - interval '1 day') then return; end if;
+  select label into lb from public.session_devices where session_id = sid;
+  perform public.push_enqueue(uid, 'info', '🔌 ' || case when p_n = 1 then 'מכשיר נותק' else p_n || ' מכשירים נותקו' end || ' מהחשבון שלך',
+    'הניתוק נעשה מ' || coalesce(': ' || nullif(lb, ''), 'מכשיר שנכנס היום') || '. אם זה לא את/ה — היכנס/י שוב וַנתק/י אותו בהגדרות ← מכשירים מחוברים',
+    '/#devices', 'devoff:' || sid || ':' || extract(epoch from now())::bigint);
+end $$;
+revoke all on function public.my_device_off_note(int) from public, anon, authenticated;
+
+-- ניתוק מכשיר אחד (לא את המכשיר הזה — בשבילו יש "יציאה מהחשבון")
+create or replace function public.my_device_off(p_id uuid) returns int
+language plpgsql security definer set search_path = public, auth as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  if p_id is null or p_id = public.my_session_id() then return 0; end if;
+  delete from auth.sessions s where s.id = p_id and s.user_id = auth.uid();
+  get diagnostics n = row_count;
+  perform public.my_device_off_note(n);
+  return n;
+end $$;
+revoke all on function public.my_device_off(uuid) from public, anon;
+grant execute on function public.my_device_off(uuid) to authenticated;
+
+-- ניתוק כל המכשירים האחרים (המכשיר הזה נשאר מחובר)
+create or replace function public.my_devices_off_others() returns int
+language plpgsql security definer set search_path = public, auth as $$
+declare n int; sid uuid := public.my_session_id();
+begin
+  if auth.uid() is null or sid is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  delete from auth.sessions s where s.user_id = auth.uid() and s.id <> sid;
+  get diagnostics n = row_count;
+  perform public.my_device_off_note(n);
+  return n;
+end $$;
+revoke all on function public.my_devices_off_others() from public, anon;
+grant execute on function public.my_devices_off_others() to authenticated;

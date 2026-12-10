@@ -23,12 +23,12 @@ function yamMaint(){if(window.__yamMaint)return;window.__yamMaint=1;
   d.innerHTML='<div style="max-width:420px"><div style="font-size:56px" aria-hidden="true">🚧</div><h1 id="yamMaintH" style="margin:8px 0;color:var(--hdr,#2e7d5b)">האתר בשיפוצים</h1><p style="font-size:17px;line-height:1.6">אנחנו עושים עבודות תחזוקה. <b>נתראה בקרוב!</b></p><p style="opacity:.75;font-size:14px">הרשימות שלכם שמורות. כשהאתר יחזור הוא ייפתח מעצמו.</p></div>';
   (document.body||document.documentElement).appendChild(d);
   const t=setInterval(()=>{if(!navigator.onLine||!sb)return;sb.rpc('site_lock_status').then(({data})=>{if(data&&data.locked===false){clearInterval(t);location.reload();}}).catch(()=>{});},60000);}
-/* 🔌 החשבון נותק ע"י הבעלים (חשד לפריצה): מתנתקים מיד בטלפון / בדפדפן הזה */
-function yamKicked(){if(window.__yamKicked)return;window.__yamKicked=1;try{if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});}catch(e){}
+/* 🔌 החשבון נותק ע"י הבעלים (חשד לפריצה), או שהמכשיר הזה נותק מהמסך "מכשירים מחוברים" במכשיר אחר: מתנתקים מיד בטלפון / בדפדפן הזה */
+function yamKicked(msg){if(window.__yamKicked)return;window.__yamKicked=1;try{if(sb)sb.auth.signOut({scope:'local'}).catch(()=>{});}catch(e){}
   try{localStorage.removeItem('sb-'+new URL(SB_URL).hostname.split('.')[0]+'-auth-token');}catch(e){}
-  if(typeof flash==='function')flash('🔌 החיבור נותק. צריך להיכנס מחדש');setTimeout(()=>location.reload(),2500);}
+  if(typeof flash==='function')flash(msg||'🔌 החיבור נותק. צריך להיכנס מחדש');setTimeout(()=>location.reload(),msg?4000:2500);}
 const yamFetch=(u,o)=>fetch(u,o).then(r=>{if((r.status===503||r.status===401)&&!window.__yamMaint&&/\/rest\/v1\//.test(String(u&&u.url||u)))
-  r.clone().json().then(j=>{if(j&&(j.details==='maintenance'||j.code==='PT503'))yamMaint();else if(j&&(j.details==='kicked'||j.code==='PT401'))yamKicked();}).catch(()=>{});return r;});
+  r.clone().json().then(j=>{if(j&&(j.details==='maintenance'||j.code==='PT503'))yamMaint();else if(j&&j.details==='device_off')yamKicked('🔌 המכשיר הזה נותק מהחשבון ממכשיר אחר. אפשר להיכנס שוב');else if(j&&(j.details==='kicked'||j.code==='PT401'))yamKicked();}).catch(()=>{});return r;});
 try{if(!OFF_APP&&window.supabase&&window.supabase.createClient)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:yamFetch}});}catch(e){console.error('supabase init failed',e);}
 let authUser=null; /* המשתמש המחובר מ-Supabase */
 /* תפקידים: בעלים (המייל שלך) · מנהל נוסף · צוות פיקוח — נקבעים בשרת, כאן רק מחליטים מה להציג */
@@ -799,13 +799,13 @@ function dailyGreet(){const k=dayKey(new Date());if(state.lastGreet===k)return;s
   const tod=h<6?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב';
   const hs=holidaysOn(d).map(heName);
   botSay(tod+' '+(state.user?state.user.name:'')+'! '+DAYG[dow]+(hs.length?'\n🎉 '+hs.join(', '):'')+(!state.noPlans&&state.plans[dow]&&state.plans[dow].length?'\n📋 יש תוכנית להיום — ראו בבאנר':''));save();}
-/* יציאה בטוחה: מכבים התראות למכשיר (כל עוד יש הרשאה למחוק את המנוי), יוצאים בשרת,
-   ואם זה נכשל — לפחות מוחקים את החיבור מהמכשיר, כדי שהבא בתור לא יישאר מחובר בחשבון שלך */
+/* יציאה בטוחה: מכבים התראות למכשיר (כל עוד יש הרשאה למחוק את המנוי), יוצאים בשרת — רק מהמכשיר הזה
+   (שאר המכשירים נשארים מחוברים; לנתק אותם: הגדרות ← מכשירים מחוברים, js/101-devices.js),
+   ובכל מקרה מוחקים את החיבור מהמכשיר, כדי שהבא בתור לא יישאר מחובר בחשבון שלך */
 async function safeSignOut(){
   if(sb){
     try{if(authUser&&typeof pushDisable==='function')await Promise.race([pushDisable().catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);}catch(e){}
-    try{localStorage.removeItem('yam_pro2_last');}catch(e){}let bad=false;try{const r=await sb.auth.signOut();if(r&&r.error)bad=true;}catch(e){bad=true;}
-    if(bad){try{await sb.auth.signOut({scope:'local'});}catch(e){}}}
+    try{localStorage.removeItem('yam_pro2_last');}catch(e){}try{await sb.auth.signOut({scope:'local'});}catch(e){}}
   try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('sb-'))localStorage.removeItem(k);}}catch(e){}
   /* נתונים אישיים נוספים במכשיר */
   ['yam_myprod_v1','yam_geo_cache_v1','yam_inbox_seen','yamh_mid','yam_me_keep_v1'].forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});

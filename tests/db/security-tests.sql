@@ -2361,6 +2361,35 @@ select tst.ok(public.room_snapshot_restore('HISTT1', (now() at time zone 'Asia/J
 select tst.ok(public.room_snapshot_restore('HISTT1', (now() at time zone 'Asia/Jerusalem')::date) = 0, 'hist: restoring again adds nothing (no duplicates)');
 reset role; select set_config('request.jwt.claims', '', false); select tst.as_user('');
 select tst.ok(jsonb_array_length((select data->'history' from public.rooms where code = 'HISTT1')) = 2, 'hist: history is back after restore');
+-- 📱 מכשירים מחוברים: כל אחד רואה ומנתק רק את המכשירים של עצמו
+reset role; select set_config('request.jwt.claims', '', false);
+insert into auth.sessions(id, user_id, user_agent, created_at) values
+  ('40000000-0000-0000-0000-00000000000a','00000000-0000-0000-0000-00000000000a','Mozilla/5.0 (Windows NT 10.0) Chrome/130', now()),
+  ('40000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-00000000000a','Mozilla/5.0 (Linux; Android 14; SM-A546) YamShoppingApp/2.3', now() - interval '3 days'),
+  ('40000000-0000-0000-0000-00000000000b','00000000-0000-0000-0000-00000000000b','Mozilla/5.0 (iPhone) Safari', now());
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-00000000000a');
+select set_config('request.jwt.claims', '{"session_id":"40000000-0000-0000-0000-00000000000a"}', false);
+select tst.err($$select * from public.session_devices$$, '📱 the device names table is closed to users');
+select tst.err($$delete from auth.sessions$$, '📱 users cannot touch the sessions table directly');
+select public.my_device_hello('site', 'מחשב · Windows · Chrome');
+select tst.ok((select count(*) from public.my_devices()) = 2, '📱 Alice sees only her own 2 devices');
+select tst.ok((select bool_and(current = (id = '40000000-0000-0000-0000-00000000000a')) from public.my_devices()), '📱 "this device" is marked');
+select tst.ok((select label from public.my_devices() where current) = 'מחשב · Windows · Chrome', '📱 the device name is saved');
+select tst.ok(public.my_device_off('40000000-0000-0000-0000-00000000000b') = 0, '📱 Alice cannot disconnect Bob''s device');
+select tst.ok(public.my_device_off('40000000-0000-0000-0000-00000000000a') = 0, '📱 "disconnect" does not remove this device itself');
+select tst.ok(public.my_devices_off_others() = 1, '📱 disconnect all others removes her other device');
+select tst.ok((select count(*) from public.my_devices()) = 1, '📱 only this device is left');
+reset role;
+select tst.ok(exists (select 1 from auth.sessions where id = '40000000-0000-0000-0000-00000000000b'), '📱 Bob is still connected');
+select tst.ok((select count(*) from public.push_queue where tag like 'devoff:40000000-0000-0000-0000-00000000000a%') <= 1, '📱 a fresh device that disconnects others notifies the account at most once');
+select set_config('request.jwt.claims', '{"session_id":"40000000-0000-0000-0000-0000000000a2"}', false);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select tst.err($$select public.yam_pre_request()$$, '📱 a disconnected device is blocked at its next request');
+select set_config('request.jwt.claims', '{"session_id":"40000000-0000-0000-0000-00000000000a"}', false);
+select tst.ok((select true from (select public.yam_pre_request()) x), '📱 a connected device passes');
+set role anon; select tst.as_user(''); select set_config('request.jwt.claims', '', false);
+select tst.err($$select * from public.my_devices()$$, '📱 guests cannot list devices');
+reset role;
 select tst.ok(true, 'ALL DONE');
 -- auth_user_state: only the server may call it
 do $$ begin
