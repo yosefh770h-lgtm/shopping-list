@@ -224,4 +224,13 @@ window.boReady&&window.boReady(()=>{
       const d=e.target.closest('[data-wgdel]');if(d){if(!(await uiConfirm('למחוק את הדיווח? הוא ייעלם גם מהאתר.')))return;const {error}=await sb.rpc('admin_weigh_delete',{p_id:d.dataset.wgdel});if(error){flash('⚠️ '+error.message);return;}flash('🗑️ נמחק');load();}};
     m.innerHTML='<p class="muted">⏳ טוען...</p>';load();});
 });
+
+/* ⚖️ דצמבר 2026: מוצרים שנכנסו לפני התיקון בשם כמו "קילו מלפפון" / "חצי קילו עגבניות" (בלי מחיר) — מתקנים פעם אחת לשם המוצר + כמות במשקל */
+function fixWeighNames(){try{if(typeof state==='undefined'||!state||!Array.isArray(state.lists)||typeof parseItems!=='function')return;let n=0;
+  const RX=/(^|\s)(קילו|קילוגרם|ק״ג|קג|גרם)(\s|$)/;
+  state.lists.forEach(l=>(l.items||[]).forEach(i=>{if(i.done||!RX.test(norm(i.n)))return;if(i.q&&!/^1$/.test(String(i.q).trim()))return;
+    const p=parseItems(i.n);if(p.length!==1||!p[0].qty||!p[0].name||p[0].name===i.n)return;if(l.items.some(x=>x!==i&&!x.done&&x.n===p[0].name))return;
+    i.n=p[0].name;i.q=p[0].qty;i.ts=Date.now();try{i.c=resolveCat(i.n);i.e=emojiOf(i.n);}catch(e){}n++;}));
+  if(n){save();render();}}catch(e){}}
+window.fixWeighNames=fixWeighNames;fixWeighNames();setTimeout(fixWeighNames,8000);
 })();

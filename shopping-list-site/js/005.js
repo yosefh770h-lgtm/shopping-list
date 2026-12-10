@@ -229,7 +229,7 @@ function removeCustomPantryItem(name){
 
 /* ================= פירוק טקסט למוצרים ================= */
 const NUMW={'אחד':1,'אחת':1,'שני':2,'שניים':2,'שתי':2,'שתיים':2,'שלוש':3,'שלושה':3,'ארבע':4,'ארבעה':4,'חמש':5,'חמישה':5,'שש':6,'שבע':7,'שבעה':7,'שמונה':8,'תשע':9,'תשעה':9,'עשר':10,'עשרה':10,'עשרים':20};
-const UNITS='קג|קילו|ליטר|גרם|חבילות|חבילה|שקיות|שקית|ארגז|קופסאות|קופסה|בקבוקים|בקבוק|יחידות|מארזים|מארז';
+const UNITS='ק״ג|קג|קילו|ליטר|גרם|חבילות|חבילה|שקיות|שקית|ארגז|קופסאות|קופסה|בקבוקים|בקבוק|יחידות|מארזים|מארז';
 let compoundRx=null,compoundN=-1;
 function COMPOUND_RX(){const ks=Object.keys(NORMP);if(compoundRx&&compoundN===ks.length)return compoundRx;compoundN=ks.length;
   const c=ks.filter(k=>/\sו[א-ת]/.test(k)).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
@@ -238,16 +238,30 @@ function COMPOUND_RX(){const ks=Object.keys(NORMP);if(compoundRx&&compoundN===ks
    מספר לפני מוצר ("שתי חלב שלוש ביצים") הוא הכמות שלו; מספר בסוף הולך למוצר האחרון */
 function segmentKnown(p){const w=p.split(' ').filter(Boolean),out=[];let pend='';
   for(let i=0;i<w.length;){
-    if(NUMW[w[i]]||/^\d+$/.test(w[i])){pend=''+(NUMW[w[i]]||w[i]);i++;continue;}
+    if(NUMW[w[i]]||/^\d+(\.\d+)?$/.test(w[i])){pend=''+(NUMW[w[i]]||w[i]);i++;if(w[i]&&new RegExp('^('+UNITS+')$').test(w[i])){pend+=' '+w[i];i++;}continue;}
     let hit=0;for(let n=Math.min(4,w.length-i);n>=1;n--){if(NORMP[norm(w.slice(i,i+n).join(' '))]){hit=n;break;}}
     if(!hit)return null;
     out.push({name:NORMP[norm(w.slice(i,i+hit).join(' '))],qty:pend});pend='';i+=hit;}
   if(pend&&out.length&&!out[out.length-1].qty)out[out.length-1].qty=pend;
   return out.length>1?out:null;}
+/* ⚖️ "קילו מלפפונים", "חצי קילו עגבניות", "קילו וחצי בננות", "שני קילו", "רבע קילו", "300 גרם" → כמות במספרים ("0.5 ק״ג"),
+   כדי שהשם יישאר רק המוצר והמחיר יחושב לפי משקל (js/093-weigh.js). "קילו" בלי מספר = 1 ק״ג */
+function weighWords(s){const K='(?:קילוגרם|קילוגרמים|קילו|ק״ג|קג|kg)',B='(?<![א-ת\\d.])',E='(?![א-ת])',NW='(\\d+(?:\\.\\d+)?|'+Object.keys(NUMW).sort((a,b)=>b.length-a.length).join('|')+')';
+  const num=x=>/^\d/.test(x)?parseFloat(x):NUMW[x],kg=n=>(Math.round(n*1000)/1000)+' ק״ג',R=(re,f)=>{s=s.replace(new RegExp(re,'g'),f);};
+  R(B+'(ו?)'+NW+' וחצי '+K+E,(m,v,n)=>v+kg(num(n)+0.5));                 /* שניים וחצי קילו */
+  R(B+'(ו?)(?:'+NW+' )?'+K+' וחצי'+E,(m,v,n)=>v+kg((n?num(n):1)+0.5));     /* קילו וחצי, 2 קילו וחצי */
+  R(B+'(ו?)(?:שלושת|שלוש) רבעי '+K+E,(m,v)=>v+kg(0.75));
+  R(B+'(ו?)חצי '+K+E,(m,v)=>v+kg(0.5));R(B+'(ו?)רבע '+K+E,(m,v)=>v+kg(0.25));
+  R(B+'(ו?)'+NW+' '+K+E,(m,v,n)=>v+kg(num(n)));                         /* שני קילו, 3 קילו */
+  R(B+'(?<![\\d.] )(ו?)'+K+E,(m,v)=>v+kg(1));                                         /* קילו (בלי מספר) */
+  R(B+'(ו?)(?:'+NW+' )?(מאות|מאה|מאתיים) (?:גרם|גרמים|גר)'+E,(m,v,n,h)=>v+((h==='מאה'?100:h==='מאתיים'?200:(n?num(n):1)*100))+' גרם');
+  R(B+'(ו?)'+NW+' (?:גרמים|גרם|גר)'+E,(m,v,n)=>v+num(n)+' גרם');
+  return s;}
 function parseItems(text){
   let s=' '+norm(text)+' ';
+  s=weighWords(s);
   s=s.replace(/\s(בבקשה|גם|עוד|רק)\s/g,' ').trim().replace(/^(אני צריך|אני צריכה|אני רוצה|צריך|צריכה|תוסיף לי|תוסיפי לי|תוסיף|תוסיפי|תוסיפו|הוסיפי|הוסף לי|הוסף|תרשמו|תרשמי|רשמי|תרשום|רשום|לקנות|תקני|תקנה|קני|קנה|תביאי|תביא|תכניסי|תכניס|שימי|תשימי)\s+/,'').trim();
-  let qty='';const numRe=new RegExp('(\\d+)\\s*('+UNITS+')?\\s*$');
+  let qty='';const numRe=new RegExp('(\\d+(?:\\.\\d+)?)\\s*('+UNITS+')?\\s*$');
   let m=s.match(numRe);
   if(m&&m[1]){qty=m[1]+(m[2]?' '+m[2]:'');s=s.slice(0,m.index);}
   else{const tk=s.trim().split(' ');const last=tk[tk.length-1];
@@ -255,12 +269,12 @@ function parseItems(text){
   }
   /* מוצר ששמו כולל "ו" (אפונה וגזר) — לא מפרקים לשני פריטים. "חלב ולחם" עדיין מתפרק */
   const keep=[];const keepCompound=seg=>seg.replace(COMPOUND_RX(),m=>{keep.push(m);return '\u0001'+(keep.length-1)+'\u0001';});
-  const parts=keepCompound(s).split(/\s*,\s*|\s+ו(?=[א-ת])/).map(x=>x.replace(/\u0001(\d+)\u0001/g,(_,i)=>keep[+i])).map(x=>x.replace(/^(את|את ה|של|ל)\s+/,'').trim()).filter(Boolean);
+  const parts=keepCompound(s).split(/\s*,\s*|\s+ו(?=[א-ת]|\d+(?:\.\d+)? (?:ק״ג|גרם))/).map(x=>x.replace(/\u0001(\d+)\u0001/g,(_,i)=>keep[+i])).map(x=>x.replace(/^(את|את ה|של|ל)\s+/,'').trim()).filter(Boolean);
   const out=[];
   parts.forEach(p=>{
-    let q2='';const m2=p.match(new RegExp('^(\\d+)\\s*('+UNITS+')?\\s+'));
+    let q2='';const m2=p.match(new RegExp('^(\\d+(?:\\.\\d+)?)\\s*('+UNITS+')?\\s+'));
     if(m2){q2=m2[1]+(m2[2]?' '+m2[2]:'');p=p.slice(m2[0].length);}
-    const m3=p.match(new RegExp('\\s(\\d+)\\s*('+UNITS+')?$'));
+    const m3=p.match(new RegExp('\\s(\\d+(?:\\.\\d+)?)\\s*('+UNITS+')?$'));
     if(!q2&&m3){q2=m3[1]+(m3[2]?' '+m3[2]:'');p=p.slice(0,m3.index).trim();}
     const w=p.split(' ');
     if(w.length&&NUMW[w[0]]){q2=q2||(''+NUMW[w[0]]);w.shift();p=w.join(' ').trim();}
