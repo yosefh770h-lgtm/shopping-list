@@ -33,18 +33,19 @@ function parsha(sh,il){const pn=parshaNums(sh,il);if(pn&&pn.length)return tt('פ
 function candles(t){const sh=shabbatOf(t.rd),zf=zmanim(sh-1,t.p.city);return zf&&zf.set?new Date(zf.set.getTime()-t.p.candle*6e4):null;}
 /* נר חנוכה של הערב הקרוב: ביום — "הערב נר N", אחרי השקיעה — "הלילה נר N" (נר N נדלק בליל תחילת יום N של חנוכה) */
 const chanukahCandle=t=>{const n=chanukahDay&&chanukahDay(t.rd+1);if(!n)return '';
-  return t.night?tt('הלילה נר '+gem(n)+' של חנוכה','Tonight: Chanukah candle '+n):tt('הערב מדליקים נר '+gem(n)+' של חנוכה','This evening: Chanukah candle '+n);};
+  return t.night?tt('הלילה נר '+gem(n),'Tonight: candle '+n):tt('הערב נר '+gem(n),'This evening: candle '+n);};
 const dayPfx=t=>t.night?tt('אור ל','Eve of '):tt('יום ','');
 
-/* ---------- הכרטיס מעל הרשימה ---------- */
+/* ---------- הכרטיס מעל הרשימה ----------
+   שלוש שורות נקיות בלי בועות: תאריך עברי + יום ותאריך לועזי · מה מיוחד היום (חג/ראש חודש/נר חנוכה) · פרשה, דף יומי ונרות שבת */
 function card(){const t=today(),c=t.p.city,h=fromRd(t.hrd),sh=shabbatOf(t.hrd);
-  const ev=events(t.hrd,c.il).filter(e=>e.k!=='omer').map(evName),nc=chanukahCandle(t);
+  const ev=events(t.hrd,c.il).filter(e=>e.k!=='omer').map(evName),nc=chanukahCandle(t);if(nc)ev.push(nc);
   const cand=candles(t),showCand=dow(t.rd)>=4&&dow(t.rd)<=5&&cand&&t.now<cand;
-  return '<span class="hcico" aria-hidden="true"><b>'+gem(h.d)+'</b><small>'+e$(EN()?mNameEn(h.y,h.m):mName(h.y,h.m))+'</small></span>'+
-    '<span class="hcmain"><span class="hct"><b>'+e$(hDate(h))+'</b><span class="hcd">'+e$(dayPfx(t)+dayName(t.hrd))+' · '+t.now.toLocaleDateString(EN()?'en-GB':'he-IL',{day:'numeric',month:'short'})+'</span></span>'+
-    '<span class="hcchips">'+(ev.length?'<span class="hcc hcev">✨ '+e$(ev.join(' · '))+'</span>':'')+(nc?'<span class="hcc hcev">🕎 '+e$(nc)+'</span>':'')+
-      '<span class="hcc">📖 '+e$(parsha(sh,c.il))+'</span><span class="hcc">📚 '+e$(daf(t.now).replace(' דף ',' '))+'</span>'+
-      (showCand?'<span class="hcc">🕯️ '+tt('נרות','Candles')+' <b dir="ltr">'+hm(cand,c.tz)+'</b></span>':'')+'</span></span>'+
+  const meta=[e$(parsha(sh,c.il)),e$(daf(t.now).replace(' דף ',' '))];
+  if(showCand)meta.push(tt('נרות שבת ','Candles ')+'<b dir="ltr">'+hm(cand,c.tz)+'</b>');
+  return '<span class="hcmain"><span class="hct"><b>'+e$(hDate(h))+'</b><span class="hcd">'+e$(dayPfx(t)+dayName(t.hrd))+', '+t.now.toLocaleDateString(EN()?'en-GB':'he-IL',{day:'numeric',month:'long'})+'</span></span>'+
+    (ev.length?'<span class="hcev">'+e$(ev.join(' · '))+'</span>':'')+
+    '<span class="hcmeta">'+meta.join('<i aria-hidden="true">·</i>')+'</span></span>'+
     '<span class="hcgo" aria-hidden="true">‹</span>';}
 function mount(){const pane=$h('#paneList');if(!pane)return;let b=pane.querySelector('.hcline');
   if(!b){const pill=pane.querySelector('.offpill');(pill||pane).insertAdjacentHTML(pill?'afterend':'afterbegin','<button class="hcline" type="button"></button>');b=pane.querySelector('.hcline');}
@@ -97,14 +98,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 setInterval(()=>{try{mount();}catch(e){}},60000); /* מתחלף לבד בשקיעה, בחצות ובשינוי של "הזמן הבא" */
 document.head.insertAdjacentHTML('beforeend','<style id="hcal90">'+
   /* הכרטיס */
-  '.hcline{display:flex;align-items:center;gap:9px;width:100%;text-align:start;border:1px solid var(--chipbr);background:var(--panel);color:var(--text);border-radius:14px;padding:6px 10px;margin:0 0 8px;font:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(30,58,95,.06);transition:box-shadow .15s,transform .15s}'+
+  '.hcline{display:flex;align-items:center;gap:9px;width:100%;text-align:start;border:1px solid var(--chipbr);background:var(--panel);color:var(--text);border-radius:14px;padding:10px 14px;margin:0 0 8px;font:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(30,58,95,.06);transition:box-shadow .15s,transform .15s}'+
   '.hcline:hover{box-shadow:0 3px 10px rgba(30,58,95,.12)}.hcline:active{transform:scale(.99)}.hcline:focus-visible{outline:2px solid var(--pink);outline-offset:2px}'+
-  '.hcico{flex:none;width:36px;height:36px;border-radius:10px;background:var(--pinkbg);color:#9c3358;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}'+
-  '.hcico b{font-size:14.5px}.hcico small{font-size:9.5px;font-weight:600;margin-top:1px}'+
-  '.hcmain{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}.hct{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;flex-basis:100%}.hct b{font-size:14px;color:var(--hdr2)}.hcd{font-size:12px;color:var(--muted)}'+
-  '.hcchips{display:contents}.hcc{font-size:11.5px;line-height:1.25;background:var(--chat);border-radius:999px;padding:2px 7px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}'+
-  '.hcc.hcev{background:var(--pinkbg);color:#9c3358;font-weight:600}.hcgo{flex:none;align-self:center;font-size:20px;line-height:1;color:var(--muted);white-space:nowrap}'+
-  'body.dark .hct b{color:#e7e9ee}body.dark .hcico{color:#f6b6ca}body.dark .hcc.hcev{color:#f6b6ca}'+
+  '.hcmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.hct{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}.hct b{font-size:15px;font-weight:700;color:var(--hdr2)}.hcd{font-size:12.5px;color:var(--muted)}'+
+  '.hcev{font-size:13px;font-weight:600;color:#9c3358;padding-inline-start:9px;border-inline-start:3px solid var(--pink);line-height:1.35}'+
+  '.hcmeta{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hcmeta i{font-style:normal;margin:0 6px;opacity:.6}.hcmeta b{color:var(--text);font-weight:600}'+
+  '.hcgo{flex:none;align-self:center;font-size:20px;line-height:1;color:var(--muted);white-space:nowrap}'+
+  'body.dark .hct b{color:#e7e9ee}body.dark .hcev{color:#f6b6ca}'+
   
   /* המסך המלא */
   '.hcal .hchero{background:linear-gradient(135deg,#1e3a5f,#2c5282);color:#fff;border-radius:16px;padding:14px 16px;margin:0 0 10px}'+

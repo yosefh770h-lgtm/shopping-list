@@ -544,7 +544,7 @@ function mount(){const k=$o('#shKeep');if(k&&!$o('#shOff'))k.insertAdjacentHTML(
   {const d=$o('#btnOff .offdot');if(d)d.hidden=!bt.live;const b=$o('#btnOff'),lp=recentPeers(1)[0];if(b)b.title=T('סנכרון בלי אינטרנט','Offline sync')+(lp?' — '+T('סונכרן עם ','synced with ')+peerTxt(lp)+' '+agoS(lp.at):'');}
   /* ⬇️ הורדת האפליקציה האופליין — בתפריט, ליד הורדת האפליקציה הרגילה (באתר ובאפליקציה הרגילה) */
   const ap=!OFF_APP&&($o('#miApk53')||$o('#miInstall')||$o('#miShop26')||$o('#miFinish'));if(ap&&!$o('#miOffApk'))ap.insertAdjacentHTML('afterend','<button id="miOffApk">📴<span>'+T('הורדת האפליקציה האופליין (בלי אינטרנט)','Download the offline app (no internet)')+'</span></button>');
-  const an=$o('#miShop26')||$o('#miFinish');if(an&&!$o('#miOff'))an.insertAdjacentHTML('beforebegin','<button id="miOff">📡<span>'+T('סנכרון בלי אינטרנט (בלוטות\', QR, קוד)','Offline sync (Bluetooth, QR, code)')+'</span></button>');
+  const an=$o('#miShop26')||$o('#miFinish');if(an&&!$o('#miOff'))an.insertAdjacentHTML('beforebegin','<button id="miOff" title="'+T('בלוטות\', QR או קוד','Bluetooth, QR or code')+'">📡<span>'+T('סנכרון בלי אינטרנט','Offline sync')+'</span></button>');
   if(!OFF_APP)return;const pane=$o('#paneList');if(!pane)return;let p=$o('.offpill');
   if(!p){pane.insertAdjacentHTML('afterbegin','<button class="offpill" type="button"></button>');p=$o('.offpill');}
   const last=+ls.get(LS_LAST)||0,pn=pendingN();p.textContent=bt.live?'🟢 '+T('מחובר ל'+(bt.name||'הטלפון השני')+' · סנכרון חי','Live sync with '+(bt.name||'the other phone')):'📡 '+T('סנכרון','Sync')+' · '+ago(last)+(pn&&last?' · '+T(pn+' שינויים ממתינים',pn+' pending'):'');
