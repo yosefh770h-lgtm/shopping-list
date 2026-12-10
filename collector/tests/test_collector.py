@@ -1789,3 +1789,39 @@ def test_kt_paged_list_format():
         raise AssertionError("צריך לזרוק")
     except RuntimeError as e:
         assert "פורמט לא מוכר" in str(e)
+
+
+def test_geocode_cities_settlement_only_and_fixes_old_wrong_coords(tmp_path, monkeypatch):
+    """"אריאל" כטקסט חופשי החזיר רחוב בירושלים — עכשיו רק יישוב נחשב, ומיקום ישן שגוי מתוקן."""
+    import importlib
+    from yam import geo
+    geo = importlib.reload(geo)
+    monkeypatch.setattr(geo.time, "sleep", lambda s: None)
+    street_in_jlm = {"lat": "31.7901", "lon": "35.2032", "class": "highway", "type": "residential", "addresstype": "road"}
+    ariel_town = {"lat": "32.1046", "lon": "35.1745", "class": "boundary", "type": "administrative", "addresstype": "town"}
+    calls = []
+
+    class R:
+        ok = True
+        def __init__(self, j): self.j = j
+        def json(self): return self.j
+
+    def get(url, params=None, timeout=None):
+        calls.append(params)
+        if params.get("city") == "אריאל" or params.get("q") == "אריאל":
+            return R([street_in_jlm, ariel_town])
+        return R([street_in_jlm])  # "כפר דמיוני": רק רחוב → אין מיקום
+    monkeypatch.setattr(geo.requests.Session, "get", lambda self, url, **k: get(url, **k))
+    con = db.connect(str(tmp_path / "p.db"))
+    # מסד ישן: המיקום השגוי כבר נשמר (בלי עמודת v) והסניף קיבל אותו
+    con.execute("insert into geo_cache(city, lat, lng, at) values ('אריאל', 31.7901, 35.2032, 1)")
+    con.execute("insert into stores(key, chain, store_id, name, address, city, lat, lng) values ('1:1','RAMI','1','אריאל','הבנאי 6','אריאל',31.7901,35.2032)")
+    con.execute("insert into stores(key, chain, store_id, name, address, city, lat, lng) values ('1:2','RAMI','2','x','','כפר דמיוני',31.7901,35.2032)")
+    con.commit()
+    assert geo.geocode_cities(con) == 1
+    pos = lambda k: tuple(con.execute("select lat, lng from stores where key=?", (k,)).fetchone())
+    assert pos("1:1") == (32.1046, 35.1745)
+    assert pos("1:2") == (None, None)
+    assert calls[0]["city"] == "אריאל" and calls[0]["countrycodes"] == "il"
+    n = len(calls)
+    assert geo.geocode_cities(con) == 0 and len(calls) == n  # כבר בגרסה החדשה — לא נבדק שוב

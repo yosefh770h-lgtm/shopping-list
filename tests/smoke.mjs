@@ -3803,6 +3803,70 @@ await test('✉️ מייל היכרות: כתובת אחת, בחירת שולח
   await ctx.close();
 });
 
+await test('📍 מבצעים בסניפים הקרובים: כתובת שנבחרה גוברת על מיקום שגוי, והמעקב לא נשאר על סניפים רחוקים', async () => {
+  // הטלפון "חושב" שהוא באריאל (מיקום משוער מהרשת), אבל הכתובת באזור האישי בירושלים
+  const JLM = { lat: 31.7857, lng: 35.1967 }, ARIEL = { lat: 32.1046, lng: 35.1745 }, BB = { lat: 32.0849, lng: 34.8352 };
+  const asked = [];
+  const near = (lat) => lat > 32.09 ? 'ariel' : lat > 32 ? 'bb' : 'jlm';
+  const STORES = {
+    jlm: [{ store: 'j:1', chain: 'RAMI', chain_name: 'רמי לוי', name: 'גבעת שאול', address: 'כנפי נשרים 5', city: 'ירושלים', km: 0.8, lat: 31.789, lng: 35.19 },
+      { store: 'j:2', chain: 'YOCH', chain_name: 'יוחננוף', name: 'תלפיות', address: 'האומן 15', city: 'ירושלים', km: 3.1, lat: 31.75, lng: 35.21 }],
+    ariel: [{ store: 'a:1', chain: 'RAMI', chain_name: 'רמי לוי', name: 'אריאל', address: 'הבנאי 6', city: 'אריאל', km: 0.5, lat: 32.10, lng: 35.17 }],
+    bb: [{ store: 'b:1', chain: 'SHUF', chain_name: 'שופרסל', name: 'בני ברק', address: 'ז׳בוטינסקי 80', city: 'בני ברק', km: 0.4, lat: 32.08, lng: 34.83 }] };
+  const ALL = Object.values(STORES).flat();
+  const priceApi = (r) => { const u = new URL(r.request().url()); const p = u.pathname.replace('/api/prices', ''); asked.push(p + '?' + decodeURIComponent(u.searchParams.toString()));
+    const json = (b) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(b) });
+    if (p === '/stores') return json(STORES[near(+u.searchParams.get('lat'))]);
+    if (p === '/deals') return json({ stores: (u.searchParams.get('stores') || '').split(',').map((k) => ({ store: ALL.find((x) => x.store === k), deals: [{ code: '1' + k, name: 'במבה 80 גרם', regular: 5.9, deal_price: 3.9, pct: 34, text: 'במבה 80 גרם ב-3.90' }] })) });
+    return json({ items: [], missing: [], stores: [] }); };
+  const { ctx, page, errors } = await newPage({ priceApi, scale: process.env.SHOTS ? 2 : 1 });
+  await ctx.route(/nominatim\.openstreetmap\.org/, (r) => { const q = new URL(r.request().url()).searchParams.get('q') || '';
+    const g = q.includes('בני ברק') ? BB : JLM; r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ lat: String(g.lat), lon: String(g.lng) }]) }); });
+  const shot = async (name) => { if (!process.env.SHOTS) return; await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png' }); };
+  await page.evaluate(([A, J]) => {
+    state.me = Object.assign(state.me || {}, { address: { street: 'יפו 100', city: 'ירושלים' } }); delete state.nearMode; delete state.ndHome;
+    state.geo = { lat: A.lat, lng: A.lng, acc: 6000, city: 'אריאל', ts: Date.now(), src: 'gps' }; state.geoCity = 'אריאל';
+    // מעקב ישן: נשמר כשהשרת עוד חשב שסניפי אריאל נמצאים בירושלים
+    state.dealWatch = { on: true, stores: [{ k: 'a:1', c: 'רמי לוי', n: 'אריאל', a: 'הבנאי 6, אריאל' }], what: 'all', words: '', g: { lat: J.lat, lng: J.lng, label: 'יפו 100, ירושלים' }, seen: {}, base: true, at: Date.now() };
+    save(); }, [ARIEL, JLM]);
+  assert(await page.evaluate(() => myCity()) === 'ירושלים', 'העיר של יאמי לפי המיקום המשוער ולא לפי הכתובת: ' + await page.evaluate(() => myCity()));
+  await page.evaluate(() => setTab('neardeals')); await page.waitForSelector('#ndBox #ndDeals .rank', { timeout: 8000 });
+  let head = await page.$eval('#ndBox .ndh', (e) => e.textContent);
+  assert(head.includes('יפו 100, ירושלים'), 'מסך המבצעים לא לפי הכתובת שנשמרה: ' + head);
+  assert(asked.some((a) => a.startsWith('/stores?') && a.includes('lat=31.78')) && !asked.some((a) => a.startsWith('/stores?') && a.includes('lat=32.10')), 'נשאל השרת לפי המיקום השגוי: ' + asked.join(' | '));
+  assert(await page.$('#ndBox #ndMore'), 'אין כפתור לשנות מיקום');
+  await shot('1-מבצעים-לפי-הכתובת-שלי');
+  // המעקב: סניף אריאל לא מסומן, הקרובים בירושלים כן, ויש הסבר
+  await page.click('#ndBox .ndh [data-dwopen]'); await page.waitForSelector('#dwSave');
+  const st = await page.$$eval('[data-dwst]', (b) => b.map((x) => [x.dataset.dwst, x.checked, x.closest('label').textContent]));
+  assert(st.find((x) => x[0] === 'a:1') && !st.find((x) => x[0] === 'a:1')[1] && st.find((x) => x[0] === 'a:1')[2].includes('לא ליד'), 'סניף אריאל עדיין מסומן במעקב: ' + JSON.stringify(st));
+  assert(st.find((x) => x[0] === 'j:1')[1] && st.find((x) => x[0] === 'j:2')[1], 'הסניפים בירושלים לא סומנו: ' + JSON.stringify(st));
+  const sheet = await page.$eval('.sheet', (e) => e.textContent).catch(() => page.evaluate(() => document.body.textContent));
+  assert(sheet.includes('לא נמצאים ליד המיקום הזה') && sheet.includes('יפו 100'), 'אין הסבר על הסניפים הרחוקים');
+  await shot('2-מעקב-מבצעים-בלי-סניפי-אריאל');
+  await page.click('#dwSave'); await page.waitForTimeout(500);
+  const w = await page.evaluate(() => state.dealWatch);
+  assert(w.on && w.stores.map((s) => s.k).sort().join() === 'j:1,j:2', 'נשמר מעקב על: ' + JSON.stringify(w.stores));
+  // כתובת אחרת: המסך והמעקב עוברים אליה מיד
+  await page.click('#ndBox #ndMore'); await page.waitForSelector('[data-nm="type"]');
+  await page.click('[data-nm="type"]'); await page.fill('#nmAddr', 'רבי עקיבא 50, בני ברק'); await page.click('#nmGo');
+  await page.waitForFunction(() => { const h = document.querySelector('#ndBox .ndh'); return h && h.textContent.includes('רבי עקיבא 50'); }, null, { timeout: 8000 });
+  await page.evaluate(() => closeSheet()); await page.waitForSelector('#ndBox #ndDeals .rank', { timeout: 8000 });
+  assert((await page.$eval('#ndBox', (e) => e.textContent)).includes('שופרסל'), 'מסך המבצעים לא עבר לכתובת שהוקלדה');
+  await page.click('#ndBox .ndh [data-dwopen]'); await page.waitForSelector('#dwSave');
+  const st2 = await page.$$eval('[data-dwst]', (b) => b.map((x) => [x.dataset.dwst, x.checked]));
+  assert(st2.find((x) => x[0] === 'b:1')[1] && !st2.find((x) => x[0] === 'j:1')[1], 'המעקב לא עבר לכתובת שהוקלדה: ' + JSON.stringify(st2));
+  await page.evaluate(() => closeSheet());
+  // "איפה שאני" עם מיקום לא מדויק: אזהרה והצעה לבחור כתובת
+  await ctx.grantPermissions(['geolocation']); await ctx.setGeolocation({ latitude: ARIEL.lat, longitude: ARIEL.lng, accuracy: 6000 });
+  await page.click('#ndBox #ndMore'); await page.waitForSelector('[data-nm="gps"]'); await page.click('[data-nm="gps"]');
+  await page.waitForFunction(() => document.querySelector('#nmBody') && document.querySelector('#nmBody').textContent.includes('לא מדויק'), null, { timeout: 15000 });
+  await shot('3-מיקום-לא-מדויק-הצעה-לתקן');
+  await page.click('[data-nm="home"]'); await page.waitForFunction(() => document.querySelector('#ndBox .ndh').textContent.includes('יפו 100'), null, { timeout: 8000 });
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await browser.close(); server.close();
