@@ -55,6 +55,20 @@ def file_date(name: str):
     return None
 
 
+def file_stamp(name: str) -> str:
+    """זמן הפרסום שבשם הקובץ כמחרוזת ספרות שאפשר למיין (20261118100313), או "" כשאין.
+    20261118-100313 / 202611181003 / 20261118 — התאריך והשעה מחוברים."""
+    m = _NAME_RE.match(name or "")
+    if not m:
+        return ""
+    segs = m.group(3).split("-")
+    for n, seg in enumerate(segs):
+        if seg.isdigit() and len(seg) in (8, 12, 14) and seg.startswith("20"):
+            nxt = segs[n + 1] if len(seg) == 8 and n + 1 < len(segs) else ""
+            return (seg + (nxt if nxt.isdigit() and len(nxt) in (4, 6) else "")).ljust(14, "0")
+    return ""
+
+
 def chain_id_of(name: str) -> str:
     m = _NAME_RE.match(name or "")
     return m.group(2) if m else ""
