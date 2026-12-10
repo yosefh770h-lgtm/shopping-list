@@ -299,7 +299,8 @@ Deno.serve(withOriginCheck(async (req) => {
     if (!gKey) return json({ disabled: true, reason: "no_key" });
     const en = /^en/i.test(String(body.transcribe.lang || ""));
     const mime = "audio/wav", data = audio.slice(audio.indexOf(",") + 1);
-    const r = await geminiFetch(gKey, GEMINI_DEFAULT, {
+    // תמלול קצר: קודם המודל הקל והמהיר (פחות עומס אצל גוגל; ב-10.12.2026 הדגמים הרגילים החזירו 503 והמשתמש חיכה עד 9 שניות)
+    const r = await geminiFetch(gKey, "gemini-flash-lite-latest", {
       contents: [{ role: "user", parts: [
         { text: (en ? "Transcribe this short recording of someone saying grocery items, in English. "
           : "תמללי את ההקלטה הקצרה הזאת בעברית, בדיוק כפי שנאמרה (בדרך כלל רשימת מוצרים לקנייה). ")
