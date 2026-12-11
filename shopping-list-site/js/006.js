@@ -1889,6 +1889,15 @@ storesPane.addEventListener('change',async e=>{
   if(e.target.id==='spImg'){const f=e.target.files[0];if(!f)return;try{postImg=await shrinkPic(f);flash(T('🖼️ התמונה צורפה','🖼️ Image attached'));}catch(err){flash('⚠️');}}
 });
 storesPane.addEventListener('input',e=>{if(e.target.id==='brCity'){brCity=e.target.value;renderBranchList();}});
+/* 📥 שמירת קובץ טקסט (CSV / גיבוי): באפליקציה לאנדרואיד שולחים את התוכן ישר לתיקיית ההורדות (YamApp.saveFile),
+   בלי Blob, בלי FileReader ובלי קישור blob: (דצמבר 2026: ייצוא שנה לאקסל סגר את חלון האתר בטלפון חלש, F22 Pro, כרום 91).
+   בדפדפן רגיל — הורדה רגילה, והקישור הזמני משתחרר אחרי כמה שניות */
+function saveTextFile(name,mime,text){
+  const app=window.YamApp&&typeof YamApp.saveFile==='function'?YamApp:null;
+  if(app){try{const u8=new TextEncoder().encode(text);let bin='';for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));
+    app.saveFile(name,mime,btoa(bin));return true;}catch(e){}}
+  const u=URL.createObjectURL(new Blob([text],{type:mime+';charset=utf-8'})),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);return false;}
 /* 📉 תמונה מהמצלמה/מהגלריה → קנבס קטן (עד max פיקסלים בצד הארוך). בטלפון חלש צילום של 12-50 מגה-פיקסל תופס הרבה זיכרון,
    ואנדרואיד סוגר את חלון האתר (נרשם ביומן התקלות "חסר זיכרון"). לכן: קישור זמני לקובץ ולא קריאה שלו לטקסט ארוך (base64),
    ומיד אחרי הציור משחררים את התמונה המקורית. כל מקטיני התמונות באתר עוברים דרך כאן. picFree(c) משחרר את הקנבס כשגמרנו */
@@ -2195,8 +2204,7 @@ document.querySelector('#btnGroup').onclick=()=>{state.group=!state.group;flash(
     if(data.list_by_cat!==!!state.group){state.group=data.list_by_cat;save(true);renderList();}},()=>{});
   return r;};}
 document.querySelector('#shCopy').onclick=async()=>{try{await navigator.clipboard.writeText(shareText());flash('הרשימה הועתקה ✓');}catch(e){(await uiPrompt('העתיקו מכאן:',shareText()));}};
-document.querySelector('#shBackup').onclick=()=>{const b=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='yamh-backup-'+dayKey(new Date())+'.json';a.click();flash('גיבוי הורד 💾');};
+document.querySelector('#shBackup').onclick=()=>{saveTextFile('yamh-backup-'+dayKey(new Date())+'.json','application/json',JSON.stringify(state,null,2));flash('גיבוי הורד 💾');};
 document.querySelector('#shRestore').onclick=()=>document.querySelector('#fileRestore').click();
 document.querySelector('#fileRestore').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.lists))throw 0;

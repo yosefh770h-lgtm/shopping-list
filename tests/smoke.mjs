@@ -1388,6 +1388,29 @@ await test('📲 אפליקציית אנדרואיד: הורדת גיבוי נש
   await ctx.close();
 });
 
+// דצמבר 2026: ייצוא שנה לאקסל סגר את חלון האתר בטלפון חלש באפליקציה. עכשיו באפליקציה הקובץ עובר ישר ל-YamApp.saveFile (בלי blob/FileReader), ובדפדפן — הורדה רגילה
+await test('📥 ייצוא שנה לאקסל: באפליקציה נשמר ישר דרך האפליקציה (עברית תקינה), בדפדפן — הורדה רגילה', async () => {
+  const fill = () => { window.pro2.isPro = () => true; const now = Date.now(); state.budget = { exp: [], paid: {}, fixed: [], cats: {} };
+    for (let i = 0; i < 200; i++) state.budget.exp.push({ id: 'x' + i, ts: now - i * 864e5, amt: 10 + i, cat: 'super', note: 'קנייה ' + i, mt: now });
+    openBudget(); };
+  let { ctx, page, errors } = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 12; wv) Chrome/91.0 Mobile Safari/537.36' + APP_UA });
+  await page.evaluate((js) => { window.YamApp = { saveFile: (n, m, b) => { window._saved = { n, m, b }; } }; eval(js); }, APP_DOWNLOAD_JS);
+  await page.evaluate(fill);
+  await page.evaluate(() => document.querySelector('#meBody [data-bd="xls"]').click());
+  let saved = null; for (let i = 0; i < 20 && !saved; i++) { await page.waitForTimeout(100); saved = await page.evaluate(() => window._saved); }
+  assert(saved && /^yam-budget-\d{4}-\d{2}\.csv$/.test(saved.n) && saved.m === 'text/csv', 'הקובץ לא הגיע לאפליקציה: ' + JSON.stringify(saved && { n: saved.n, m: saved.m }));
+  const csv = Buffer.from(saved.b, 'base64').toString('utf8');
+  assert(csv.charCodeAt(0) === 0xfeff && csv.includes('"קנייה 0"') && csv.split('\r\n').length > 150, 'תוכן הקובץ שגוי: ' + csv.slice(0, 80));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+  ({ ctx, page, errors } = await newPage());
+  await page.evaluate(fill);
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.evaluate(() => document.querySelector('#meBody [data-bd="xls"]').click())]);
+  assert(/^yam-budget-.*\.csv$/.test(dl.suggestedFilename()), 'שם קובץ בדפדפן: ' + dl.suggestedFilename());
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('📲 התקנת האפליקציה: הכפתור תמיד בראש התפריט, לחיצה מתקינה ישר כשאפשר; בתוך אפליקציית האנדרואיד הוא מוסתר', async () => {
   const { ctx, page, errors } = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36' });
   const vis = await page.evaluate(() => { const b = document.querySelector('#miInstall'); return !!b && !b.hidden && b.parentElement.id === 'hMenu'; });
