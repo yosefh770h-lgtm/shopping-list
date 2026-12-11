@@ -165,9 +165,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('#meBody [d
     for(let i=11;i>=0;i--){const x=mk(new Date(new Date().getFullYear(),new Date().getMonth()-i,1));
       bdMonth(x).rows.filter(r=>!r.unknown).forEach(r=>{const c=BD_CAT[r.cat]||BD_CAT.other;lines.push([mName26(x),dayKey(new Date(r.ts)),T(c[2],c[3]),r.note+(r.sub?' · '+r.sub:''),r.by||'',r2(r.amt)]);});}
     if(lines.length<2){flash(T('אין עדיין הוצאות לייצא','No expenses to export yet'));return;}
-    const csv='\ufeff'+lines.map(l=>l.map(q).join(',')).join('\r\n'),el=document.createElement('a');
-    el.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));el.download='yam-budget-'+mk(nowTs())+'.csv';document.body.appendChild(el);el.click();el.remove();
-    flash('📥 '+T('הקובץ הורד — נפתח באקסל','Downloaded — opens in Excel'));return;}
+    const inApp=saveTextFile('yam-budget-'+mk(nowTs())+'.csv','text/csv','\ufeff'+lines.map(l=>l.map(q).join(',')).join('\r\n'));
+    if(!inApp)flash('📥 '+T('הקובץ הורד — נפתח באקסל','Downloaded — opens in Excel'));return;}
   if(a==='share'){const txt=bdShareText();if(navigator.share)navigator.share({text:txt}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');return;}
   if(a==='savings'){$b('#meOverlay').classList.remove('open');openSavings26();return;}
 },true);
