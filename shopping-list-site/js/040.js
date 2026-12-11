@@ -164,6 +164,20 @@ async function igChange96(e){const s=e.target.closest&&e.target.closest('[data-i
   else flash(v==='off'?'🚫 '+T('בוטל — המשתמש לא יכול לשלוח תמונות','Revoked'):'📷 '+T('המשתמש יכול לשלוח לך תמונות','The user can send you images'));
   await fillImg96(s.parentNode,uid);return true;}
 
+/* ציור מחדש של הצ'אט (למשל כשההודעות מגיעות מהשרת שנייה אחרי הפתיחה) בלי להחליף את תיבת הכתיבה:
+   מי שכבר לחץ עליה — המקלדת נשארת פתוחה (קודם התיבה נבנתה מחדש, והמקלדת נסגרה בלחיצה הראשונה).
+   הכול מסביב (כותרת, הודעות, נושאים) מתחלף כרגיל. אם כפתור התמונה נוסף או ירד — בונים הכול מחדש */
+function keep96(b,html){const w=b.firstElementChild,cmp=w&&w.classList.contains('c96')?w.querySelector(':scope>.cmp96'):null;
+  if(!cmp){b.innerHTML=html;return;}
+  const t=document.createElement('div');t.innerHTML=html;const nw=t.firstElementChild,ncmp=nw&&nw.querySelector(':scope>.cmp96');
+  if(!ncmp||!!cmp.querySelector('[data-c43="pic"]')!==!!ncmp.querySelector('[data-c43="pic"]')||nw.className!==w.className){b.innerHTML=html;return;}
+  const bar=w.querySelector(':scope>.bar43'),nbar=nw.querySelector(':scope>.bar43');
+  [...w.children].forEach(x=>{if(x!==cmp&&x!==bar)x.remove();});
+  const first=bar||cmp;let n;
+  while((n=nw.firstElementChild)&&n!==ncmp&&n!==nbar)w.insertBefore(n,first);
+  if(nbar&&!bar)w.insertBefore(nbar,cmp);else if(nbar)nbar.remove();
+  ncmp.remove();while((n=nw.firstElementChild))w.appendChild(n);}
+
 /* ---------- 1. הלקוח: שירות לקוחות ---------- */
 openChat=async function(){
   $43('#hMenu').classList.remove('open');
@@ -171,7 +185,7 @@ openChat=async function(){
   if(!sb||!authUser){b.innerHTML='<p class="muted-note">'+T('צריך להיות מחוברים כדי להתכתב 🙂','Sign in to chat 🙂')+'</p>';return;}
   /* מהירות: אם ההודעות כבר נטענו ברקע — מציגים אותן מיד, ובינתיים שלוש הבקשות יוצאות יחד (לא אחת אחרי השנייה) */
   let ch=null,gr=null;const draw=()=>{const pic=grantOn96(gr);const open=!supStatus||supStatus.status==='open';const newTicket=!chatMsgs.length||(supStatus&&supStatus.status==='closed');const draft=$43('#chatText')?$43('#chatText').value:'';
-    b.innerHTML='<div class="c96 cu96"><div class="hd96"><span class="av96 brand" aria-hidden="true" data-noicon>'+SVG43.cart+'</span><div class="who96"><b>'+T('צוות רשימת קניות','Shopping List team')+'</b><small>'+T('עונים בדרך כלל תוך כמה שעות · א׳–ה׳ 9:00–21:00','Usually replies within a few hours')+'</small></div>'+
+    keep96(b,'<div class="c96 cu96"><div class="hd96"><span class="av96 brand" aria-hidden="true" data-noicon>'+SVG43.cart+'</span><div class="who96"><b>'+T('צוות רשימת קניות','Shopping List team')+'</b><small>'+T('עונים בדרך כלל תוך כמה שעות · א׳–ה׳ 9:00–21:00','Usually replies within a few hours')+'</small></div>'+
         (chatMsgs.length?'<span class="st96 '+(open?'open':'closed')+'">'+(open?T('פנייה פתוחה','Open'):T('טופל ✓','Resolved ✓'))+'</span>':'')+
         '<button type="button" class="x96" data-close96 aria-label="'+T('סגירה','Close')+'" title="'+T('סגירה','Close')+'" data-noicon>'+SVG43.close+'</button></div>'+
       (supStatus&&supStatus.topic&&open?'<div class="tp96">📌 '+T('נושא: ','Topic: ')+esc(supStatus.topic)+'</div>':'')+
@@ -180,7 +194,7 @@ openChat=async function(){
         '<div class="qr96" data-noicon role="group" aria-label="'+T('תשובות מהירות','Quick replies')+'"><button type="button" data-qk96="'+esc(T('תודה רבה! 👍','Thanks! 👍'))+'">👍 '+T('תודה','Thanks')+'</button><button type="button" data-qk96="'+esc(T('יש לי עוד שאלה:','One more question:'))+' ">❓ '+T('עוד שאלה','Another question')+'</button><button type="button" id="chatBiz">🏪 '+T('יש לי עסק','I own a business')+'</button></div>')+
       '<div class="bar43" id="chatBar43"></div>'+composer96('chatText','chatSend',{pic})+(pic?'<p class="ig96n">📷 '+T('אפשר לשלוח לנו תמונה','You can send us an image')+' · '+esc(grantTx96(gr))+'</p>':'')+
       (chatMsgs.length&&open?'<div class="ft96"><button type="button" class="ok" id="chatDone">✓ '+T('הבעיה נפתרה','Resolved')+'</button></div>':'')+
-      (isAdmin()?'<p class="muted-note">🛠️ '+T('את הפניות של כל המשתמשים רואים ועונים בבק אופיס ← 💬 צ\'אט עם משתמשים.','Admin: all chats are in the back office.')+'</p>':'')+'</div>';
+      (isAdmin()?'<p class="muted-note">🛠️ '+T('את הפניות של כל המשתמשים רואים ועונים בבק אופיס ← 💬 צ\'אט עם משתמשים.','Admin: all chats are in the back office.')+'</p>':'')+'</div>');
     const old=ch;ch=chat43({staff:false,pic,uid:authUser.id,box:$43('#chatBox'),bar:$43('#chatBar43'),text:$43('#chatText'),
       empty:'<div class="hi96">👋 '+T('שלום! איך אפשר לעזור? בחרו נושא וכתבו לנו — נחזור אליכם בהקדם.','Hi! How can we help? Pick a topic and write to us.')+'</div>',
       tag:m=>m.topic&&!m.from_staff&&m.topic!=='broadcast'?'<span class="tg43">📌 '+esc(m.topic)+'</span>':'',

@@ -1496,6 +1496,31 @@ await test('💬 צ׳אט עם האתר: תגובה להודעה מסוימת, �
   await ctx.close();
 });
 
+await test('💬 צ׳אט עם האתר: לחיצה על תיבת הכתיבה לפני שההודעות הגיעו מהשרת — המקלדת לא נסגרת', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 390, height: 844 } });
+  const at = (m) => new Date(Date.now() - m * 60000).toISOString();
+  const M = [{ id: 'k1', user_id: 'me', from_staff: false, author_name: 'בודק', body: 'שלום', created_at: at(30), read_by_staff: true, read_by_user: true, topic: 'שאלה כללית', reply_to: null, edited_at: null, react_user: '', react_staff: '', image: '' }];
+  const M2 = M.concat([{ id: 'k2', user_id: 'me', from_staff: true, author_name: 'צוות האתר', body: 'תשובה חדשה', created_at: at(5), read_by_staff: true, read_by_user: true, topic: '', reply_to: null, edited_at: null, react_user: '', react_staff: '', image: '' }]);
+  // ההודעות כבר שמורות (מוצגות מיד), והשרת עונה אחרי חצי שנייה — אז הצ'אט מצויר שוב
+  await page.evaluate(([M, M2]) => { sb = __stub({ support_messages: M2 }); authUser = { id: 'me', email: 'x@y.z' }; chatMsgs = M;
+    const L = loadChat; loadChat = async function () { await new Promise((r) => setTimeout(r, 500)); return L.apply(this, arguments); };
+    window.__blur = 0; document.addEventListener('focusout', (e) => { if (e.target.id === 'chatText') window.__blur++; }, true); openChat(); }, [M, M2]);
+  await page.waitForTimeout(150);
+  await page.click('#chatText');
+  await page.keyboard.type('אבג');
+  await page.waitForTimeout(900);
+  const r = await page.evaluate(() => ({ active: document.activeElement && document.activeElement.id, blur: window.__blur, val: document.querySelector('#chatText').value, n: document.querySelectorAll('#chatText').length, fresh: !!document.getElementById('m43-k2') }));
+  assert(r.fresh, 'ההודעה החדשה מהשרת לא הוצגה');
+  assert(r.n === 1, 'יותר מתיבת כתיבה אחת: ' + r.n);
+  assert(r.active === 'chatText' && !r.blur, 'תיבת הכתיבה איבדה את הפוקוס (המקלדת נסגרת): ' + JSON.stringify(r));
+  assert(r.val === 'אבג', 'הטקסט שהוקלד נעלם: ' + r.val);
+  // ממשיכים לעבוד רגיל: תגובה להודעה + שליחה
+  await page.click('#m43-k2 .t43'); await page.click('#m43-k2 [data-c43="reply"]');
+  assert((await page.textContent('#chatBar43')).includes('תגובה ל'), 'אין פס "תגובה ל" אחרי הציור מחדש');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('💬 צ׳אט מהיר: רק 60 הודעות אחרונות + "הודעות קודמות"; הורדה והעתקה של תמונה', async () => {
   const { ctx, page, errors } = await newPage();
   const at = (m) => new Date(Date.now() - m * 60000).toISOString();
