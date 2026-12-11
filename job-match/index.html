@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מתאים עבודה בהתאמה</title>
+<meta name="claude:search" content="אב-טיפוס לאתר חיפוש עבודה בסגנון התאמות: מחפשי עבודה ובעלי עסקים ממלאים פרופיל וקטגוריות, מקבלים כרטיסים עם אחוז התאמה, מסמנים מעניין או לא, ומקבלים התראה כשיש פוטנציאל. כולל הודעות ישירות שבעל העסק חייב לענות עליהן, דרגות לפי התעניינות, ומסלול חינמי ומסלול פרו. עיצוב כרטיסים בכחול קרח, דיו כהה וורוד.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product, confident and warm
+   IDEA a matchmaking deck of cards: each card is a person or a job, with its match score stamped on it
+   PICTURE the live top card of the deck, large, with a score ring and the reasons it fits
+   COLOUR ice ground, deep ink header band, hot pink for "interested" and the score
+   TYPE Rubik for titles and numbers, Heebo for text
+   LAYOUT laptop: deck on the right, notifications and level on the left; phone: title, deck, then side panels */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#051b25);--ink:light-dark(#06222e,#e3f3f9);--card:light-dark(#fff,#0b2f3e);--soft:light-dark(#eef8fb,#0f3949);--line:light-dark(#b9dbe6,#1d4c5e);--mut:light-dark(#4b6874,#9fc0cc);--pink:#ff2e7e;--pinkd:light-dark(#d91463,#ff5c99);--ok:light-dark(#0f7a52,#4fd6a0);--band:#06222e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Rubik,Heebo,sans-serif;letter-spacing:-.01em;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+header{background:var(--band);color:#e9f6fb;padding:14px max(4vw,16px) 0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:10px;font:800 26px Rubik,sans-serif}
+.logo svg{width:34px;height:34px}
+.logo small{display:block;font:400 14px Heebo,sans-serif;color:#9fc6d4}
+.role{display:flex;background:#0f3a4b;border-radius:99px;padding:4px}
+.role button{border:0;background:none;color:#cfe7ef;padding:9px 16px;border-radius:99px;min-height:40px;font-weight:500}
+.role button[aria-pressed=true]{background:#fff;color:var(--band)}
+.me{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:4px 12px;font-size:14px;font-weight:500;white-space:nowrap}
+.pill.lv{background:#123f51;color:#fff}
+.pill.pro{background:var(--pink);color:#fff}
+.pill.free{background:#123f51;color:#9fc6d4}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:14px}
+nav a{flex:none;color:#bcdbe6;text-decoration:none;padding:11px 14px;border-radius:12px 12px 0 0;font-weight:500;display:flex;gap:6px;align-items:center}
+nav a.on{background:var(--bg);color:var(--ink)}
+.bdg{background:var(--pink);color:#fff;border-radius:99px;font-size:13px;padding:0 7px;line-height:20px}
+main{max-width:1180px;margin:0 auto;padding:24px max(4vw,16px) 48px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.panel h2{font-size:22px;margin-bottom:12px}
+.lead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.lead h1{font-size:clamp(28px,4vw,40px)}
+.lead p{margin:4px 0 0;color:var(--mut)}
+.deck{position:relative}
+.card{background:var(--card);border-radius:24px;overflow:hidden;box-shadow:0 2px 0 var(--line),0 18px 40px -24px #06222e66;touch-action:pan-y;transition:transform .35s ease,opacity .35s}
+.card.out-l{transform:translateX(-120%) rotate(-10deg);opacity:0}
+.card.out-r{transform:translateX(120%) rotate(10deg);opacity:0}
+.ch{background:linear-gradient(135deg,#0b3c50,#06222e);color:#fff;padding:22px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center}
+.av{width:68px;height:68px;border-radius:20px;display:grid;place-items:center;font:700 26px Rubik,sans-serif;color:#06222e}
+.ch h3{font-size:24px}
+.ch p{margin:4px 0 0;color:#bfe0ea}
+.ring{width:92px;height:92px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 26px Rubik,sans-serif}
+.ring b small{display:block;font:400 12px Heebo;color:#bfe0ea;margin-top:-30px}
+.cb{padding:20px 22px}
+.cb p{margin:0 0 14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{background:var(--soft);border:1px solid var(--line);border-radius:99px;padding:3px 11px;font-size:14px}
+.chip.hit{background:var(--pink);border-color:var(--pink);color:#fff}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.facts div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.facts span{display:block;font-size:13px;color:var(--mut)}
+.facts b{white-space:nowrap}
+.why{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.why li{display:flex;gap:8px;align-items:baseline}
+.why li::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ok);transform:translateY(-1px)}
+.why li.no::before{background:var(--line)}
+.why li.no{color:var(--mut)}
+.acts{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px;padding:0 22px 22px}
+.btn{text-decoration:none;border:2px solid var(--line);background:var(--card);border-radius:14px;min-height:48px;padding:8px 14px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{border-color:var(--ink)}
+.btn.hot{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.hot:hover{background:var(--pinkd)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.btn svg{width:20px;height:20px}
+.hint{font-size:14px;color:var(--mut);margin-top:10px;text-align:center}
+.empty{text-align:center;padding:40px 20px;color:var(--mut)}
+.nl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.nl li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px;border-radius:12px;background:var(--soft)}
+.nl li.new{box-shadow:inset 3px 0 0 var(--pink)}
+.nl .dot{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font:700 15px Rubik;color:#06222e}
+.nl small{color:var(--mut);display:block}
+.lvbar{height:14px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.lvbar i{display:block;height:100%;background:var(--pink);border-radius:99px}
+.lvrow{display:flex;justify-content:space-between;gap:8px;margin:8px 0 4px;font-size:14px;color:var(--mut)}
+.big{font:800 clamp(40px,6vw,64px) Rubik,sans-serif;line-height:1}
+.ladder{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.ladder div{border:2px solid var(--line);border-radius:16px;padding:14px}
+.ladder div.on{border-color:var(--pink)}
+.ladder h3{font-size:19px}
+.ladder p{margin:6px 0 0;font-size:14px;color:var(--mut)}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line)}
+td.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.msgs{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:16px;align-items:start}
+.cl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.cl button{width:100%;text-align:start;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.cl button.on{border-color:var(--pink);box-shadow:inset 3px 0 0 var(--pink)}
+.cl .av{width:42px;height:42px;border-radius:12px;font-size:17px}
+.cl small{display:block;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:12px;border-radius:99px;padding:1px 8px;margin-inline-start:6px;white-space:nowrap}
+.st.match{background:var(--pink);color:#fff}
+.st.pend{background:#ffd666;color:#3d2c00}
+.st.yes{background:var(--ok);color:#fff}
+.st.no{background:var(--line);color:var(--ink)}
+.thread{display:flex;flex-direction:column;gap:8px;min-height:240px;max-height:420px;overflow-y:auto;padding:4px}
+.bub{max-width:78%;padding:9px 13px;border-radius:16px;background:var(--soft)}
+.bub.me{align-self:flex-start;background:var(--ink);color:var(--bg);border-end-start-radius:4px}
+.bub.them{align-self:flex-end;border-end-end-radius:4px}
+.bub.sys{align-self:center;background:none;color:var(--mut);font-size:14px;text-align:center}
+.must{background:#ffd666;color:#3d2c00;border-radius:14px;padding:12px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.compose{display:flex;gap:8px;margin-top:10px}
+.compose input{flex:1}
+input,select,textarea{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:16px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{font-weight:500;display:block;margin:14px 0 6px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+.pick button{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:7px 13px;min-height:40px}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{border:2px solid var(--line);background:var(--card);border-radius:14px;padding:10px;text-align:start}
+.seg button[aria-pressed=true]{border-color:var(--pink)}
+.seg small{display:block;color:var(--mut)}
+input[type=range]{accent-color:var(--pink);padding:0;border:0}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.plan{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.plan.star{border-color:var(--pink)}
+.plan .price{font:800 38px Rubik,sans-serif}
+.plan .price small{font:400 15px Heebo;color:var(--mut)}
+.plan ul{margin:0;padding-inline-start:20px;flex:1}
+.plan li{margin:4px 0}
+.note{font-size:14px;color:var(--mut)}
+.modal{position:fixed;inset:0;background:#06222ecc;display:none;place-items:center;padding:16px;z-index:9}
+.modal.on{display:grid}
+.mbox{background:var(--card);border-radius:24px;padding:26px;max-width:460px;width:100%}
+.mbox h2{font-size:30px;margin-bottom:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.row .btn{flex:1}
+.toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;opacity:0;transform:translateY(20px);transition:.3s;z-index:10;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.sim{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.sim .btn{flex:1;font-size:15px}
+@media(max-width:860px){.grid,.msgs{grid-template-columns:minmax(0,1fr)}.plans{grid-template-columns:minmax(0,1fr)}.ladder{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.ch{grid-template-columns:auto minmax(0,1fr)}.ring{grid-column:1/-1;justify-self:start;width:76px;height:76px}.facts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.acts{grid-template-columns:1fr 1fr}.acts .msg{grid-column:1/-1;order:3}.f2,.seg{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.card,.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="logo"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="7" width="20" height="26" rx="5" fill="#9fdcef" transform="rotate(-10 13 20)"/><rect x="15" y="6" width="20" height="26" rx="5" fill="#ff2e7e" transform="rotate(8 25 19)"/><path d="M20 23l3 3 6-7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div>מתאים<small>עבודה בהתאמה</small></div></div>
+    <div class="role" role="group" aria-label="מי אני">
+      <button id="r-seek" data-role="seek">אני מחפש עבודה</button>
+      <button id="r-biz" data-role="biz">אני בעל עסק</button>
+    </div>
+    <div class="me" id="me"></div>
+  </div>
+  <nav id="nav"></nav>
+</header>
+<main id="view"></main>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const CATS=[["sales","מכירות","s"],["service","שירות לקוחות","s"],["marketing","שיווק","s"],["admin","מזכירות ואדמיניסטרציה","o"],["accounting","הנהלת חשבונות","o"],["finance","כספים ושכר","o"],["dev","תכנות","t"],["it","מחשבים ותמיכה","t"],["design","גרפיקה ועיצוב","t"],["warehouse","מחסן ולוגיסטיקה","f"],["driving","נהגות ושליחויות","f"],["building","בנייה ושיפוצים","f"],["electric","חשמל ואינסטלציה","f"],["kitchen","מטבח ומזון","k"],["cleaning","ניקיון ואחזקה","f"],["teaching","הוראה וחינוך","e"],["care","טיפול וליווי","e"],["print","דפוס והפקה","t"]];
+const CAT=Object.fromEntries(CATS.map(c=>[c[0],{l:c[1],g:c[2]}]));
+const AREAS={any:"כל הארץ",jlm:"ירושלים",bb:"בני ברק",bs:"בית שמש",mod:"מודיעין עילית",elad:"אלעד",center:"גוש דן",north:"צפון",south:"דרום"};
+const SCOPES={full:"משרה מלאה",part:"משרה חלקית",shift:"משמרות",home:"מהבית"};
+const LEVELS=[[0,"חדש","מופיע בתור הרגיל"],[20,"פעיל","עולה מעט בתור ההתאמות"],[60,"מבוקש","תג מבוקש על הכרטיס ועדיפות בהתראות"],[150,"מוביל","בראש התור ובשורת המומלצים"]];
+const HUES=["#9fdcef","#ffc2d8","#ffe08a","#b7f0d2","#d6c9ff","#ffcfa8"];
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ini=n=>String(n).trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("");
+const hue=id=>HUES[[...String(id)].reduce((a,c)=>a+c.charCodeAt(0),0)%HUES.length];
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?"עכשיו":m<60?"לפני "+m+" דק׳":m<1440?"לפני "+Math.round(m/60)+" שע׳":"לפני "+Math.round(m/1440)+" ימים"};
+const H=3600000;
+// sample people and businesses for the demo
+const BIZ=[
+ {id:"b1",name:"אור הדפוס",title:"מחפשים גרפיקאי לדפוס ועיצוב מודעות",about:"בית דפוס ותיק, צוות קטן ונעים. עבודה על הזמנות, פרסומים ומודעות לעיתונות.",cats:["design","print"],area:"bb",scope:"full",sal:9500,likes:true,reply:96,pts:88,flex:true},
+ {id:"b2",name:"מוקד השירות של קו טוב",title:"נציג שירות ומכירות טלפוני",about:"מוקד שירות לקוחות לחברת תקשורת. הכשרה מלאה בתשלום ובונוסים על עמידה ביעדים.",cats:["service","sales"],area:"jlm",scope:"shift",sal:7800,likes:true,reply:91,pts:164,flex:true},
+ {id:"b3",name:"משרד רו״ח גולדברג",title:"מנהל חשבונות סוג 2 ומעלה",about:"משרד בוטיק עם תיקי עסקים קטנים. סביבה שקטה, שעות גמישות אחרי חצי שנה.",cats:["accounting","finance"],area:"mod",scope:"part",sal:8500,likes:false,reply:88,pts:42,flex:false},
+ {id:"b4",name:"לוגיסטיקה בדרך",title:"מחסנאי ומלקט הזמנות",about:"מרכז הפצה מודרני. עבודה פיזית, צוות צעיר, שעות נוספות לפי הצורך.",cats:["warehouse","driving"],area:"elad",scope:"full",sal:8200,likes:true,reply:79,pts:25,flex:true},
+ {id:"b5",name:"תוכנה פלוס",title:"מפתח צד לקוח, אפשר מהבית",about:"חברת תוכנה קטנה שבונה מערכות לעסקים. ריאקט, טייפסקריפט, ראש גדול.",cats:["dev","it"],area:"any",scope:"home",sal:16000,likes:false,reply:97,pts:210,flex:true},
+ {id:"b6",name:"מטבח ברכת השם",title:"טבח ועוזר טבח לקייטרינג",about:"קייטרינג לאירועים בהשגחה מהודרת. משמרות בוקר וערב.",cats:["kitchen"],area:"bs",scope:"shift",sal:7600,likes:true,reply:85,pts:61,flex:false},
+ {id:"b7",name:"סוכנות גל שיווק",title:"מנהל קמפיינים ושיווק דיגיטלי",about:"משרד פרסום עם לקוחות בינוניים וגדולים. משרה חלקית עם אפשרות לגדול.",cats:["marketing","design"],area:"center",scope:"part",sal:9000,likes:false,reply:74,pts:12,flex:true}];
+const SEEK=[
+ {id:"s1",name:"משה כהן",title:"נציג מכירות עם ניסיון של 4 שנים",about:"עבדתי במוקד מכירות גדול, אוהב לדבר עם אנשים ולסגור עסקאות. זמין מיידית.",cats:["sales","service"],area:"jlm",scope:"full",sal:8000,likes:true,reply:0,pts:57,flex:true},
+ {id:"s2",name:"יעקב לוי",title:"מנהל חשבונות סוג 3",about:"שבע שנים במשרד רו״ח, שליטה בחשבשבת ובפריוריטי. מחפש משרה יציבה.",cats:["accounting","finance"],area:"bb",scope:"full",sal:11000,likes:false,reply:0,pts:120,flex:false},
+ {id:"s3",name:"אברהם פרידמן",title:"גרפיקאי ומעצב דפוס",about:"בוגר מסלול עיצוב גרפי, תיק עבודות של מודעות, הזמנות ולוגואים.",cats:["design","print","marketing"],area:"bb",scope:"part",sal:7500,likes:true,reply:0,pts:33,flex:true},
+ {id:"s4",name:"שמעון ברגר",title:"נהג רישיון ג׳ ומחסנאי",about:"רישיון משאית, מכיר את כל הארץ. אחראי ודייקן.",cats:["driving","warehouse"],area:"elad",scope:"full",sal:9000,likes:true,reply:0,pts:15,flex:true},
+ {id:"s5",name:"דוד שפירא",title:"מתכנת ג׳וניור, אפשר מהבית",about:"סיימתי קורס פיתוח, בניתי כמה אתרים לעסקים. רוצה לגדול בצוות טוב.",cats:["dev","it"],area:"bs",scope:"home",sal:10000,likes:false,reply:0,pts:44,flex:true},
+ {id:"s6",name:"יוסף רוזן",title:"טבח עם ניסיון בקייטרינג",about:"חמש שנים במטבחים של אולמות. יודע לעבוד בלחץ ובכמויות.",cats:["kitchen"],area:"bs",scope:"shift",sal:8000,likes:true,reply:0,pts:71,flex:false},
+ {id:"s7",name:"נחום גרין",title:"איש תמיכה טכנית ומחשבים",about:"מתקין רשתות ומחשבים, תמיכה בטלפון ובשטח. סבלני עם לקוחות.",cats:["it","service"],area:"center",scope:"part",sal:8500,likes:false,reply:0,pts:9,flex:true}];
+const NEWN=["מנחם","אליהו","ישראל","חיים","שלמה","אהרן","בנימין","מאיר","צבי","מרדכי"],NEWF=["קליין","וייס","הורוביץ","אדלר","שטרן","פישר","גולד","ברק"],NEWB=["חנות הספרים מאור","מאפיית השכונה","ייעוץ מס אמת","מוסך הדרך","הסעות ישיר","מרכז הלימוד אורות"];
+function fresh(){
+  const now=Date.now();
+  return {role:"seek",
+   seek:{pro:false,sent:{d:today(),n:0},likes:[],pass:[],stats:{likesIn:9,msgsIn:3,matches:2,views:41},
+     me:{name:"ישראל ישראלי",title:"מחפש עבודה בגרפיקה או בשיווק",about:"מעצב גרפי עם שלוש שנות ניסיון בעיצוב לדפוס ולרשתות. מסודר, יצירתי ועומד בזמנים.",cats:["design","marketing"],area:"bb",scope:"full",sal:8500,flex:true,th:70},
+     convos:[{id:"c1",other:"b1",kind:"match",st:"open",msgs:[{f:"sys",t:"יש התאמה! שניכם סימנתם מעניין",ts:now-26*H},{f:"them",t:"שלום, ראינו את הפרופיל, אפשר לשלוח תיק עבודות?",ts:now-25*H}],unread:1}],
+     notifs:[{t:"פוטנציאל לעבודה חדשה: אור הדפוס מתאים לך ב-92%",who:"b1",ts:now-27*H,n:false},{t:"סוכנות גל שיווק צפתה בפרופיל שלך",who:"b7",ts:now-5*H,n:true},{t:"מוקד השירות של קו טוב סימן אותך כמעניין",who:"b2",ts:now-2*H,n:true}]},
+   biz:{pro:false,sent:{d:today(),n:0},likes:[],pass:[],stats:{likesIn:14,msgsIn:6,matches:3,views:77},
+     me:{name:"אור הדפוס",title:"מחפשים גרפיקאי לדפוס ועיצוב מודעות",about:"בית דפוס ותיק, צוות קטן ונעים. עבודה על הזמנות, פרסומים ומודעות לעיתונות.",cats:["design","print"],area:"bb",scope:"full",sal:9500,flex:true,th:70},
+     convos:[{id:"c2",other:"s1",kind:"direct",st:"pend",msgs:[{f:"them",t:"שלום, ראיתי שאתם מחפשים עובד. יש לי ניסיון במכירות ואשמח לעבור לתחום הדפוס.",ts:now-20*H}],unread:1},
+             {id:"c3",other:"s7",kind:"direct",st:"pend",msgs:[{f:"them",t:"היי, אני יודע לתחזק את המחשבים והמדפסות של הדפוס אם צריך.",ts:now-6*H}],unread:1}],
+     notifs:[{t:"פוטנציאל לעובד חדש: אברהם פרידמן מתאים לך ב-88%",who:"s3",ts:now-8*H,n:true},{t:"2 פניות ממתינות לתשובה שלך",who:"",ts:now-6*H,n:true}]},
+   extra:[]};
+}
+let S;try{S=JSON.parse(localStorage.getItem("matim.v1"))}catch(e){}
+if(!S||!S.seek)S=fresh();
+const save=()=>{try{localStorage.setItem("matim.v1",JSON.stringify(S))}catch(e){}};
+const R=()=>S[S.role];
+const others=()=>(S.role==="seek"?BIZ:SEEK).concat(S.extra.filter(x=>x.side!==S.role));
+const byId=id=>BIZ.concat(SEEK,S.extra).find(x=>x.id===id);
+const isBiz=()=>S.role==="biz";
+function score(a,b){
+  const why=[];let sc=0;const flex=a.flex||b.flex;
+  const hit=a.cats.filter(c=>b.cats.includes(c));
+  if(hit.length){sc+=Math.min(50,35+hit.length*8);why.push([1,"אותו תחום: "+hit.map(c=>CAT[c].l).join(", ")])}
+  else if(flex&&a.cats.some(c=>b.cats.some(d=>CAT[c].g===CAT[d].g))){sc+=28;why.push([1,"תחום קרוב, ואחד מכם פתוח לתחומים קרובים"])}
+  else why.push([0,"תחום שונה"]);
+  if(a.area===b.area||a.area==="any"||b.area==="any"||a.scope==="home"&&b.scope==="home"){sc+=20;why.push([1,a.area===b.area?"אותו אזור: "+AREAS[a.area]:"מיקום גמיש"])}
+  else why.push([0,"אזור אחר: "+AREAS[b.area]]);
+  if(a.scope===b.scope){sc+=15;why.push([1,"אותו היקף: "+SCOPES[a.scope]])}
+  else if(flex){sc+=7;why.push([1,"היקף שונה, אבל יש גמישות"])}else why.push([0,"היקף שונה"]);
+  const seekSal=isBiz()?b.sal:a.sal,offer=isBiz()?a.sal:b.sal;
+  if(offer>=seekSal){sc+=15;why.push([1,"השכר מתאים לציפיות"])}
+  else if(offer>=seekSal*.9){sc+=8;why.push([1,"השכר קרוב לציפיות"])}else why.push([0,"פער בשכר"]);
+  return {sc:Math.min(99,sc),why,hit};
+}
+const lvl=p=>{let i=0;LEVELS.forEach((l,k)=>{if(p>=l[0])i=k});return i};
+const myPts=()=>{const s=R().stats;return s.likesIn+s.msgsIn*2+s.matches*5+Math.floor(s.views/10)};
+function feed(){
+  const r=R(),me=r.me;
+  return others().filter(o=>!r.likes.includes(o.id)&&!r.pass.includes(o.id))
+   .map(o=>({o,...score(me,o)})).filter(x=>x.sc>=(me.flex?30:50))
+   .sort((x,y)=>(y.sc+lvl(y.o.pts)*4)-(x.sc+lvl(x.o.pts)*4));
+}
+const freeLeft=()=>{const r=R();if(r.sent.d!==today())r.sent={d:today(),n:0};return r.pro?Infinity:3-r.sent.n};
+const unread=()=>R().convos.reduce((a,c)=>a+(c.unread?1:0),0);
+const newN=()=>R().notifs.filter(n=>n.n).length;
+const pend=()=>isBiz()?R().convos.filter(c=>c.st==="pend"):[];
+let cur=null;
+const toastEl=document.getElementById("toast");let tt;
+function toast(t){toastEl.textContent=t;toastEl.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove("on"),2600)}
+const modal=document.getElementById("modal"),mbox=document.getElementById("mbox");
+function open(html){mbox.innerHTML=html;modal.classList.add("on");const f=mbox.querySelector("textarea,button");f&&f.focus()}
+function close(){modal.classList.remove("on")}
+modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-close]"))close()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+const TABS=[["matches","התאמות"],["messages","הודעות"],["alerts","התראות"],["profile","הפרופיל שלי"],["level","הדרגה שלי"],["plans","מסלולים"]];
+const tab=()=>{const h=location.hash.slice(1);return TABS.some(t=>t[0]===h)?h:"matches"};
+const ico={x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',h:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>',m:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>'};
+function head(){
+  document.querySelectorAll(".role button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.role===S.role));
+  const r=R(),L=LEVELS[lvl(myPts())];
+  document.getElementById("me").innerHTML=`<span class="pill lv">דרגה: ${L[1]}</span><span class="pill ${r.pro?"pro":"free"}">${r.pro?"פרו":"חינמי"}</span>`;
+  const b={messages:unread(),alerts:newN()};
+  document.getElementById("nav").innerHTML=TABS.map(t=>`<a href="#${t[0]}" class="${tab()===t[0]?"on":""}">${t[1]}${b[t[0]]?`<span class="bdg">${b[t[0]]}</span>`:""}</a>`).join("");
+}
+function ring(sc){const c=2*Math.PI*40;return `<div class="ring"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="none" stroke="#ffffff22" stroke-width="9"/><circle cx="46" cy="46" r="40" fill="none" stroke="#ff2e7e" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c*sc/100} ${c}"/></svg><b>${sc}%</b></div>`}
+function cardHTML(x){
+  const o=x.o,lv=lvl(o.pts);
+  return `<article class="card" id="card"><div class="ch"><div class="av" style="background:${hue(o.id)}">${esc(ini(o.name))}</div><div><h3>${esc(o.name)}</h3><p>${esc(o.title)}</p>${lv>=2?`<span class="pill pro" style="margin-top:8px">${LEVELS[lv][1]}</span>`:""}</div>${ring(x.sc)}</div>
+  <div class="cb"><p>${esc(o.about)}</p><div class="chips">${o.cats.map(c=>`<span class="chip ${x.hit.includes(c)?"hit":""}">${CAT[c].l}</span>`).join("")}</div>
+  <div class="facts"><div><span>אזור</span><b>${AREAS[o.area]}</b></div><div><span>היקף</span><b>${SCOPES[o.scope]}</b></div><div><span>${isBiz()?"שכר מבוקש":"שכר מוצע"}</span><b>₪${o.sal.toLocaleString("he-IL")}</b></div></div>
+  <ul class="why">${x.why.map(w=>`<li class="${w[0]?"":"no"}">${esc(w[1])}</li>`).join("")}</ul>
+  ${!isBiz()?`<p class="note" style="margin:12px 0 0">בעל העסק עונה ל-${o.reply}% מההודעות</p>`:""}</div>
+  <div class="acts"><button class="btn" data-act="pass">${ico.x}לא מתאים</button><button class="btn msg" data-act="msg">${ico.m}שליחת הודעה</button><button class="btn hot" data-act="like">${ico.h}מעניין אותי</button></div></article>`;
+}
+function alertsHTML(n){const l=R().notifs.slice().sort((a,b)=>b.ts-a.ts).slice(0,n);return l.length?`<ul class="nl">${l.map(a=>{const o=a.who&&byId(a.who);return `<li class="${a.n?"new":""}"><div class="dot" style="background:${o?hue(o.id):"#ffe08a"}">${o?esc(ini(o.name)):"!"}</div><div>${esc(a.t)}<small>${ago(a.ts)}</small></div></li>`}).join("")}</ul>`:`<p class="empty">אין התראות עדיין</p>`}
+function levelMini(){const p=myPts(),i=lvl(p),nx=LEVELS[i+1];const pc=nx?Math.round((p-LEVELS[i][0])/(nx[0]-LEVELS[i][0])*100):100;
+  return `<div class="lvrow"><span>${LEVELS[i][1]} · ${p} נקודות</span><span>${nx?"עוד "+(nx[0]-p)+" ל"+nx[1]:"הדרגה הגבוהה"}</span></div><div class="lvbar"><i style="width:${pc}%"></i></div>`}
+const V={
+ matches(){
+  const f=feed(),x=f[0],r=R();
+  return `<div class="lead"><div><h1>${isBiz()?"עובדים שמתאימים לך":"עבודות שמתאימות לך"}</h1><p>${f.length?`${f.length} ${isBiz()?"מועמדים":"משרות"} בתור, מסודרים לפי התאמה ודרגה`:"עברת על כל ההתאמות"}</p></div><a class="btn" href="#profile">עריכת מה שאני מחפש</a></div>
+  ${pend().length?`<div class="must"><span><b>${pend().length} פניות ממתינות לתשובה.</b> בעל עסק חייב לענות רלוונטי או לא רלוונטי.</span><a class="btn dark" href="#messages">לענות עכשיו</a></div>`:""}
+  <div class="grid"><div class="deck">${x?cardHTML(x)+`<p class="hint">אפשר גם לגרור את הכרטיס: ימינה מעניין, שמאלה לא מתאים</p>`:`<div class="panel empty"><h2>אין כרגע התאמות חדשות</h2><p>נשלח לך התראה ברגע שמישהו מתאים יצטרף.</p><button class="btn hot" data-act="reset">להתחיל את התור מחדש</button></div>`}</div>
+  <div style="display:grid;gap:16px"><section class="panel"><h2>התראות אחרונות</h2>${alertsHTML(4)}<div class="sim"><button class="btn" data-act="sim">הדמיה: מצטרף משתמש חדש</button></div></section>
+  <section class="panel"><h2>הדרגה שלך</h2>${levelMini()}<p class="note">${r.stats.likesIn} סימנו אותך כמעניין · ${r.stats.msgsIn} הודעות · ${r.stats.matches} התאמות</p></section></div></div>`;
+ },
+ messages(){
+  const r=R();if(!cur||!r.convos.some(c=>c.id===cur))cur=r.convos[0]?.id;
+  const c=r.convos.find(c=>c.id===cur);if(c){c.unread=0;save()}
+  const st={match:'<span class="st match">התאמה</span>',pend:'<span class="st pend">ממתין לתשובה</span>',yes:'<span class="st yes">רלוונטי</span>',no:'<span class="st no">לא רלוונטי</span>'};
+  const tag=c=>c.kind==="match"?st.match:st[c.st]||"";
+  const o=c&&byId(c.other);
+  return `<div class="lead"><div><h1>הודעות</h1><p>${isBiz()?"לכל פנייה ישירה חובה לענות: רלוונטי או לא רלוונטי":`נשארו לך ${freeLeft()===Infinity?"הודעות ללא הגבלה":freeLeft()+" הודעות ישירות היום"}`}</p></div></div>
+  ${r.convos.length?`<div class="msgs"><ul class="cl">${r.convos.map(k=>{const p=byId(k.other),l=k.msgs[k.msgs.length-1];return `<li><button data-convo="${k.id}" class="${k.id===cur?"on":""}"><span class="av" style="background:${hue(p.id)}">${esc(ini(p.name))}</span><span><b>${esc(p.name)}</b>${tag(k)}${k.unread?' <span class="bdg">חדש</span>':""}<small>${esc(l.t)}</small></span></button></li>`}).join("")}</ul>
+  <section class="panel"><h2>${esc(o.name)}</h2><p class="note" style="margin:-6px 0 12px">${esc(o.title)}</p>
+   ${isBiz()&&c.st==="pend"?`<div class="must"><span>פנייה ישירה: חובה לסמן אם זה רלוונטי</span><span class="row" style="margin:0"><button class="btn hot" data-ans="yes">רלוונטי</button><button class="btn" data-ans="no">לא רלוונטי</button></span></div>`:""}
+   <div class="thread" id="thread">${c.msgs.map(m=>`<div class="bub ${m.f}">${esc(m.t)}</div>`).join("")}</div>
+   ${c.st==="no"?`<p class="note">השיחה נסגרה בנימוס: סומן לא רלוונטי.</p>`:c.st==="pend"&&!isBiz()?`<p class="note">ממתין שבעל העסק יסמן רלוונטי או לא. תקבל התראה.</p>`:`<form class="compose" id="compose"><input id="txt" placeholder="כתיבת הודעה" autocomplete="off"><button class="btn hot">שליחה</button></form>`}</section></div>`
+  :`<div class="panel empty"><h2>אין שיחות עדיין</h2><p>כשתהיה התאמה הדדית, או כשתשלח הודעה ישירה, השיחה תופיע כאן.</p><a class="btn hot" href="#matches">לתור ההתאמות</a></div>`}`;
+ },
+ alerts(){const h=`<div class="lead"><div><h1>התראות</h1><p>מקבלים התראה כשמצטרף מישהו שמתאים לך מעל ${R().me.th}%</p></div></div><section class="panel">${alertsHTML(50)}<div class="sim"><button class="btn" data-act="sim">הדמיה: מצטרף משתמש חדש</button></div></section>`;R().notifs.forEach(n=>n.n=false);save();return h},
+ profile(){
+  const m=R().me,b=isBiz();
+  return `<div class="lead"><div><h1>${b?"מי אנחנו ומה אנחנו מחפשים":"מי אני ומה אני מחפש"}</h1><p>ככל שהפרופיל מדויק יותר, ההתאמות טובות יותר</p></div></div>
+  <form class="panel" id="pf"><div class="f2"><div><label for="p-name">${b?"שם העסק":"שם"}</label><input id="p-name" value="${esc(m.name)}" required></div>
+  <div><label for="p-title">${b?"מה מחפשים, בשורה אחת":"מה אני מחפש, בשורה אחת"}</label><input id="p-title" value="${esc(m.title)}"></div></div>
+  <label for="p-about">${b?"על העסק והמשרה":"קצת עליי"}</label><textarea id="p-about">${esc(m.about)}</textarea>
+  <label>תחומים (אפשר לבחור כמה)</label><div class="pick" id="p-cats">${CATS.map(c=>`<button type="button" data-cat="${c[0]}" aria-pressed="${m.cats.includes(c[0])}">${c[1]}</button>`).join("")}</div>
+  <label>כמה מדויק</label><div class="seg" id="p-flex"><button type="button" data-flex="0" aria-pressed="${!m.flex}"><b>בדיוק את זה</b><small>רק התחומים שבחרתי</small></button><button type="button" data-flex="1" aria-pressed="${m.flex}"><b>בערך</b><small>פתוח גם לתחומים קרובים ולהיקף אחר</small></button></div>
+  <div class="f2"><div><label for="p-area">אזור</label><select id="p-area">${Object.entries(AREAS).map(([k,v])=>`<option value="${k}" ${m.area===k?"selected":""}>${v}</option>`).join("")}</select></div>
+  <div><label for="p-scope">היקף</label><select id="p-scope">${Object.entries(SCOPES).map(([k,v])=>`<option value="${k}" ${m.scope===k?"selected":""}>${v}</option>`).join("")}</select></div>
+  <div><label for="p-sal">${b?"שכר חודשי מוצע (₪)":"שכר חודשי מבוקש (₪)"}</label><input id="p-sal" type="number" min="0" step="100" value="${m.sal}"></div>
+  <div><label for="p-th">התראה על התאמה מעל <span id="thv">${m.th}</span>%</label><input id="p-th" type="range" min="40" max="95" step="5" value="${m.th}"></div></div>
+  <div class="row"><button class="btn hot">שמירה</button></div></form>`;
+ },
+ level(){
+  const p=myPts(),i=lvl(p),s=R().stats;
+  return `<div class="lead"><div><h1>הדרגה שלי</h1><p>ככל שיש יותר התעניינות בך, אתה עולה דרגה ומופיע גבוה יותר אצל אחרים</p></div></div>
+  <div class="grid"><section class="panel"><div class="big">${LEVELS[i][1]}</div><p class="note">${p} נקודות</p>${levelMini()}
+  <div class="ladder">${LEVELS.map((l,k)=>`<div class="${k===i?"on":""}"><h3>${l[1]}</h3><p>מ-${l[0]} נקודות. ${l[2]}</p></div>`).join("")}</div></section>
+  <section class="panel"><h2>איך צוברים נקודות</h2><table><thead><tr><th>פעולה</th><th>כמה פעמים</th><th>נקודות</th></tr></thead><tbody>
+  <tr><td>סימנו אותך כמעניין</td><td class="n">${s.likesIn}</td><td class="n">${s.likesIn}</td></tr>
+  <tr><td>קיבלת הודעה</td><td class="n">${s.msgsIn}</td><td class="n">${s.msgsIn*2}</td></tr>
+  <tr><td>התאמה הדדית</td><td class="n">${s.matches}</td><td class="n">${s.matches*5}</td></tr>
+  <tr><td>צפיות בפרופיל (נקודה לכל 10)</td><td class="n">${s.views}</td><td class="n">${Math.floor(s.views/10)}</td></tr>
+  <tr><th>סה״כ</th><td></td><th class="n">${p}</th></tr></tbody></table>
+  ${isBiz()?`<p class="note">בעל עסק שלא עונה לפניות יורד באחוז התגובה, וזה מוצג למחפשי העבודה.</p>`:""}</section></div>`;
+ },
+ plans(){
+  const r=R(),b=isBiz();
+  const P=b?[["חינמי","0","",["משרה פעילה אחת","10 כרטיסי מועמדים ביום","3 הודעות ישירות ביום","חובה לענות לכל פנייה"]],["עסק פרו","149","לחודש",["עד 5 משרות פעילות","מועמדים ללא הגבלה","רואים מי סימן את העסק כמעניין","המשרה מודגשת בראש התור","הודעות ללא הגבלה"],1],["עסק פלוס","349","לחודש",["משרות ללא הגבלה","כמה מגייסים באותו חשבון","דוח התאמות שבועי","תמיכה אישית"]]]
+          :[["חינמי","0","",["פרופיל מלא וכל הקטגוריות","התראות על התאמות","3 הודעות ישירות ביום","שיחה חופשית אחרי התאמה"]],["פרו","29","לחודש",["הודעות ישירות ללא הגבלה","רואים מי סימן אותך כמעניין","הפרופיל מודגש ועולה בתור","התראה ראשונה על משרות חדשות"],1],["פרו שנתי","249","לשנה",["כל מה שיש בפרו","חודשיים מתנה","תג מומלץ על הפרופיל"]]];
+  return `<div class="lead"><div><h1>מסלולים</h1><p>אתה כרגע במסלול ${r.pro?"פרו":"החינמי"}</p></div></div>
+  <div class="plans">${P.map((p,k)=>`<div class="plan ${p[4]?"star":""}"><h2>${p[0]}</h2><div class="price">₪${p[1]} <small>${p[2]}</small></div><ul>${p[3].map(l=>`<li>${l}</li>`).join("")}</ul>${k===0?`<button class="btn" data-plan="0" ${!r.pro?"disabled":""}>${!r.pro?"המסלול הנוכחי":"חזרה לחינמי"}</button>`:`<button class="btn ${p[4]?"hot":""}" data-plan="1" ${r.pro?"disabled":""}>${r.pro?"פעיל":"שדרוג (הדמיה)"}</button>`}</div>`).join("")}</div>
+  <p class="note">המחירים הם לדוגמה בלבד. בהדמיה השדרוג מתבצע מיד, בלי תשלום.</p>`;
+ }
+};
+const view=document.getElementById("view");
+function render(){head();view.innerHTML=V[tab()]();const th=document.getElementById("thread");if(th)th.scrollTop=th.scrollHeight;bindCard()}
+function decide(kind){
+  const x=feed()[0];if(!x)return;const r=R(),card=document.getElementById("card");
+  if(kind==="msg")return compose(x.o);
+  (kind==="like"?r.likes:r.pass).push(x.o.id);
+  if(kind==="like"&&x.o.likes){r.stats.matches++;r.convos.unshift({id:"c"+Date.now(),other:x.o.id,kind:"match",st:"open",msgs:[{f:"sys",t:"יש התאמה! שניכם סימנתם מעניין",ts:Date.now()}],unread:0});
+    setTimeout(()=>open(`<h2>יש התאמה!</h2><p>גם <b>${esc(x.o.name)}</b> סימן אותך כמעניין. אפשר להתחיל לדבר.</p><div class="row"><button class="btn" data-close>להמשיך בתור</button><a class="btn hot" href="#messages" data-close>לשיחה</a></div>`),380)}
+  save();
+  if(card){card.classList.add(kind==="like"?"out-r":"out-l");setTimeout(render,330)}else render();
+}
+function compose(o){
+  const left=freeLeft();
+  if(left<=0)return open(`<h2>נגמרו ההודעות להיום</h2><p>במסלול החינמי אפשר לשלוח 3 הודעות ישירות ביום. בפרו אין הגבלה.</p><div class="row"><button class="btn" data-close>אחר כך</button><a class="btn hot" href="#plans" data-close>למסלולים</a></div>`);
+  open(`<h2>הודעה ל${esc(o.name)}</h2><p class="note">${isBiz()?"המועמד יקבל התראה על הפנייה.":"בעל העסק חייב לענות אם זה רלוונטי או לא."} ${left===Infinity?"":"נשארו "+left+" הודעות היום."}</p><textarea id="dm" placeholder="כמה מילים על עצמך ולמה זה מתאים"></textarea><div class="row"><button class="btn" data-close>ביטול</button><button class="btn hot" id="dmsend" data-id="${esc(o.id)}">שליחה</button></div>`);
+}
+function sendDM(id){
+  const t=document.getElementById("dm").value.trim();if(!t)return toast("כתוב משהו קצר לפני השליחה");
+  const r=R(),o=byId(id),cid="c"+Date.now();r.sent.n++;r.likes.push(id);
+  r.convos.unshift({id:cid,other:id,kind:"direct",st:isBiz()?"open":"pend",msgs:[{f:"me",t,ts:Date.now()}],unread:0});
+  save();close();cur=cid;toast("ההודעה נשלחה");render();
+  if(!isBiz()){const role=S.role;setTimeout(()=>{const c=S[role].convos.find(c=>c.id===cid);if(!c)return;const yes=Math.random()*100<o.reply;c.st=yes?"yes":"no";
+    c.msgs.push({f:"sys",t:yes?"בעל העסק סימן: רלוונטי":"בעל העסק סימן: לא רלוונטי",ts:Date.now()});if(yes){c.msgs.push({f:"them",t:"תודה על הפנייה, נשמח לשמוע עוד. מתי נוח לדבר?",ts:Date.now()});S[role].stats.msgsIn++}
+    c.unread=1;S[role].notifs.push({t:o.name+(yes?" ענה: רלוונטי":" ענה: לא רלוונטי"),who:id,ts:Date.now(),n:true});save();if(S.role===role)render();toast(o.name+" ענה על ההודעה")},5000)}
+}
+function sim(){
+  const r=R(),me=r.me,biz=!isBiz(),rnd=a=>a[Math.floor(Math.random()*a.length)];
+  const cats=[rnd(me.cats)];if(Math.random()<.5)cats.push(rnd(CATS)[0]);
+  const o={id:"x"+Date.now(),side:S.role==="seek"?"biz":"seek",name:biz?rnd(NEWB):rnd(NEWN)+" "+rnd(NEWF),title:biz?"מחפשים עובד ל"+CAT[cats[0]].l:"מחפש עבודה ב"+CAT[cats[0]].l,about:biz?"עסק שהצטרף עכשיו ומחפש עובד מתאים.":"הצטרף עכשיו, מחפש עבודה בתחום.",
+    cats:[...new Set(cats)],area:Math.random()<.6?me.area:rnd(Object.keys(AREAS)),scope:Math.random()<.6?me.scope:rnd(Object.keys(SCOPES)),sal:Math.round(me.sal*(.85+Math.random()*.35)/100)*100,likes:Math.random()<.6,reply:70+Math.floor(Math.random()*30),pts:Math.floor(Math.random()*90),flex:Math.random()<.5};
+  S.extra.push(o);const x=score(me,o);r.stats.views+=3;
+  if(o.likes){r.stats.likesIn++}
+  if(x.sc>=me.th){r.notifs.push({t:(isBiz()?"פוטנציאל לעובד חדש: ":"פוטנציאל לעבודה חדשה: ")+o.name+" מתאים לך ב-"+x.sc+"%",who:o.id,ts:Date.now(),n:true});toast("התראה חדשה: התאמה של "+x.sc+"%")}
+  else toast(o.name+" הצטרף, התאמה של "+x.sc+"%, מתחת לסף ההתראה");
+  save();render();
+}
+function bindCard(){
+  const c=document.getElementById("card");if(!c)return;let x0=null,dx=0;
+  c.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;x0=e.clientX;c.style.transition="none"});
+  c.addEventListener("pointermove",e=>{if(x0===null)return;dx=e.clientX-x0;c.style.transform=`translateX(${dx}px) rotate(${dx/30}deg)`});
+  const up=()=>{if(x0===null)return;x0=null;c.style.transition="";c.style.transform="";if(Math.abs(dx)>110)decide(dx>0?"like":"pass");dx=0};
+  c.addEventListener("pointerup",up);c.addEventListener("pointercancel",up);
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,a");if(!t)return;
+  if(t.dataset.role){S.role=t.dataset.role;cur=null;save();render();return}
+  if(t.dataset.act==="reset"){R().pass=[];R().likes=R().likes.filter(id=>R().convos.some(c=>c.other===id));save();render();return}
+  if(t.dataset.act==="sim")return sim();
+  if(t.dataset.act)return decide(t.dataset.act);
+  if(t.id==="dmsend")return sendDM(t.dataset.id);
+  if(t.dataset.convo){cur=t.dataset.convo;render();return}
+  if(t.dataset.ans){const c=R().convos.find(c=>c.id===cur);c.st=t.dataset.ans;c.msgs.push({f:"sys",t:t.dataset.ans==="yes"?"סימנת: רלוונטי. המועמד קיבל התראה":"סימנת: לא רלוונטי. המועמד קיבל תשובה מנומסת",ts:Date.now()});save();render();toast("התשובה נשלחה");return}
+  if(t.dataset.cat){t.setAttribute("aria-pressed",t.getAttribute("aria-pressed")!=="true");return}
+  if(t.dataset.flex){document.querySelectorAll("#p-flex button").forEach(b=>b.setAttribute("aria-pressed",b===t));return}
+  if(t.dataset.plan){R().pro=t.dataset.plan==="1";save();render();toast(R().pro?"שודרגת לפרו (הדמיה)":"חזרת למסלול החינמי");return}
+});
+document.addEventListener("input",e=>{if(e.target.id==="p-th")document.getElementById("thv").textContent=e.target.value});
+document.addEventListener("submit",e=>{
+  e.preventDefault();
+  if(e.target.id==="compose"){const i=document.getElementById("txt"),t=i.value.trim();if(!t)return;const c=R().convos.find(c=>c.id===cur);c.msgs.push({f:"me",t,ts:Date.now()});save();render();document.getElementById("txt")?.focus();return}
+  if(e.target.id==="pf"){const cats=[...document.querySelectorAll("#p-cats button[aria-pressed=true]")].map(b=>b.dataset.cat);if(!cats.length)return toast("בחר לפחות תחום אחד");
+    const v=id=>document.getElementById(id).value;
+    Object.assign(R().me,{name:v("p-name").trim()||R().me.name,title:v("p-title").trim(),about:v("p-about").trim(),cats,flex:document.querySelector("#p-flex [aria-pressed=true]").dataset.flex==="1",area:v("p-area"),scope:v("p-scope"),sal:+v("p-sal")||0,th:+v("p-th")});
+    R().pass=[];save();toast("נשמר. ההתאמות עודכנו");location.hash="#matches";render()}
+});
+window.addEventListener("hashchange",render);
+render();
+}
+</script>
+</body>
+</html>
