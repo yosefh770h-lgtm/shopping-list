@@ -1838,6 +1838,7 @@ def test_geocode_cities_settlement_only_and_fixes_old_wrong_coords(tmp_path, mon
     geo = importlib.reload(geo)
     monkeypatch.setattr(geo.time, "sleep", lambda s: None)
     street_in_jlm = {"lat": "31.7901", "lon": "35.2032", "class": "highway", "type": "residential", "addresstype": "road"}
+    ariel_quarter = {"lat": "32.0632", "lon": "34.8420", "class": "place", "type": "quarter", "addresstype": "quarter"}
     ariel_town = {"lat": "32.1046", "lon": "35.1745", "class": "boundary", "type": "administrative", "addresstype": "town"}
     calls = []
 
@@ -1849,7 +1850,7 @@ def test_geocode_cities_settlement_only_and_fixes_old_wrong_coords(tmp_path, mon
     def get(url, params=None, timeout=None):
         calls.append(params)
         if params.get("city") == "אריאל" or params.get("q") == "אריאל":
-            return R([street_in_jlm, ariel_town])
+            return R([street_in_jlm, ariel_quarter, ariel_town])
         return R([street_in_jlm])  # "כפר דמיוני": רק רחוב → אין מיקום
     monkeypatch.setattr(geo.requests.Session, "get", lambda self, url, **k: get(url, **k))
     con = db.connect(str(tmp_path / "p.db"))
