@@ -25,7 +25,12 @@ function openOnboarding28(start,opts){opts=opts||{};if(!authUser||(state.follow&
   const ov=document.createElement('div');ov.id='onb28';ov.className='qp15 open';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-labelledby','onb28t');document.body.appendChild(ov);
   const p=prof28();p.where=p.where||{};
   if(p.adults==null&&p.people){p.adults=Math.min(+p.people,2);p.kids=Math.max(0,+p.people-2);p.babies=0;}
-  const chains=()=>Array.from(new Set(allChainNames().concat((meData().stores||[]).map(s=>s.name)).filter(Boolean))).slice(0,60);
+  /* כל הרשתות, בלי חיתוך (קודם נחתכו אחרי 60 ונעלמו רמי לוי, שופרסל, שוק העיר, שערי רווחה): קודם החנויות שלי, אחר כך מהסוג שמתאים לשורה, ואז "עוד חנויות" */
+  const fit28={super:['supermarket','grocery'],veg:['produce','supermarket','grocery'],meat:['butcher','supermarket'],bread:['bakery','supermarket','grocery'],pharm:['pharm','supermarket'],online:['online']};
+  const byName=(a,b)=>a.localeCompare(b,'he');
+  const chainGroups=k=>{const mine=Array.from(new Set((meData().stores||[]).map(s=>s.name).filter(Boolean)));
+    const all=allChains().filter(c=>c.status!=='pending').map(c=>c.name).filter(n=>n&&!mine.includes(n));const f=fit28[k]||[];
+    return {mine,fit:all.filter(n=>f.includes(chainCategory(n))).sort(byName),rest:all.filter(n=>!f.includes(chainCategory(n))).sort(byName)};};
   const chip=(k,v,label,on)=>'<button type="button" data-'+k+'="'+esc(String(v))+'" aria-pressed="'+(on?'true':'false')+'">'+label+'</button>';
   const draw=()=>{const dots='<div class="dots" aria-hidden="true">'+[1,2,3].map(i=>'<i class="'+(i<=step?'on':'')+'"></i>').join('')+'</div>';let h='';
     if(step===1)h='<h3 id="onb28t">👋 '+T('נעים להכיר! כמה שאלות קצרות','Nice to meet you!')+'</h3><p class="muted-note" style="margin:0">'+T('ככה האתר ויאמי ידעו כמויות לבד, יציעו מה צריך ויחשבו איפה הכי זול בשבילכם. (1 מתוך 3)','So the site and Yami can suggest amounts and what you need. (1 of 3)')+'</p>'+
@@ -34,8 +39,11 @@ function openOnboarding28(start,opts){opts=opts||{};if(!authUser||(state.follow&
       '<label class="il" for="onb28city"><b>📍 '+T('באיזו עיר גרים?','Which city?')+'</b></label><input id="onb28city" list="onb28cl" maxlength="40" autocomplete="off" value="'+esc(meData().city||'')+'" placeholder="'+T('התחילו להקליד — למשל בני ברק','Start typing')+'"><datalist id="onb28cl">'+Object.keys(CITIES).map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
       '<p class="err" id="onb28err" role="alert" hidden></p><div class="nav"><button id="onb28next">'+T('הבא ←','Next')+'</button></div>';
     if(step===2)h='<h3 id="onb28t">🏪 '+T('איפה קונים כל דבר?','Where do you buy what?')+'</h3><p class="muted-note" style="margin:0">'+T('ככה הרשימה תתחלק לפי חנויות, ו"איפה הכי זול" יחשב לפי המקומות שלכם. (2 מתוך 3)','Splits your list by store. (2 of 3)')+'</p><div class="wh">'+
-      WHERE28.map(([k,ic,l])=>{const cur=p.where[k]||'';const opts=['',...chains(),LOCAL28[k],'—'].filter((x,i,a)=>x!==undefined&&a.indexOf(x)===i);if(cur&&!opts.includes(cur))opts.splice(1,0,cur);
-        return '<label for="onb28w_'+k+'">'+ic+' '+T(l,l)+'</label><select id="onb28w_'+k+'" data-w="'+k+'">'+opts.filter(x=>x!==null).map(o=>'<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+(o===''?T('בחרו...','Choose...'):o==='—'?T('לא קונים את זה','We don\'t buy this'):esc(o))+'</option>').join('')+'</select>';}).join('')+'</div>'+
+      WHERE28.map(([k,ic,l])=>{const cur=p.where[k]||'';const g=chainGroups(k),loc=LOCAL28[k];const seen=new Set();
+        const one=o=>{if(seen.has(o))return '';seen.add(o);return '<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+(o===''?T('בחרו...','Choose...'):o==='—'?T('לא קונים את זה','We don\'t buy this'):esc(o))+'</option>';};
+        const grp=(lab,arr)=>{const h=arr.map(one).join('');return h?'<optgroup label="'+esc(lab)+'">'+h+'</optgroup>':'';};
+        const top=one('')+(cur&&![...g.mine,...g.fit,...g.rest,loc,'—'].includes(cur)?one(cur):'')+(loc?one(loc):'')+one('—');
+        return '<label for="onb28w_'+k+'">'+ic+' '+T(l,l)+'</label><select id="onb28w_'+k+'" data-w="'+k+'">'+top+grp(T('החנויות שלי','My stores'),g.mine)+grp(T('מתאים לכאן','Fits here'),g.fit)+grp(T('עוד חנויות','More stores'),g.rest)+'</select>';}).join('')+'</div>'+
       '<div class="nav"><button class="btn sec" id="onb28later">'+T('אחר כך','Later')+'</button><button id="onb28next">'+T('הבא ←','Next')+'</button></div>';
     if(step===3)h='<h3 id="onb28t">📅 '+T('הקצב של הבית','Your shopping rhythm')+'</h3><p class="muted-note" style="margin:0">'+T('ככה יאמי תזכיר יום לפני ותציע מה כנראה נגמר. (3 מתוך 3)','So Yami can remind you the day before. (3 of 3)')+'</p>'+
       '<b>'+T('באיזה יום הקנייה הגדולה?','Big shopping day?')+'</b><div class="chips">'+[0,1,2,3,4,5,6].map(d=>chip('day',d,orderDayName(d),+p.day===d&&p.day!=null&&p.day!=='')).join('')+chip('day','',T('אין יום קבוע','No fixed day'),p.day==='')+'</div>'+

@@ -838,6 +838,7 @@ def test_sub_brands_shown_separately():
     assert api.shown_chain("NETIV_HASED", "שירה מרקט", "") == "שירה מרקט"
     # כל סופר בשם שלו, גם כשהוא יושב בקבצים של רשת אחרת
     assert api.shown_chain("SHUFERSAL", "יש Good", "גוד מרקט בני ברק") == "גוד מרקט"
+    assert api.shown_chain("SHUFERSAL", "שערי רווחה", "שערי רווחה ירושלים") == "שערי רווחה"
     assert api.shown_chain("SHUFERSAL", "ישבשכונה", "") == "יש בשכונה"
     assert api.shown_chain("COFIX", "", "ר.ל.בשכונה עפולה") == "רמי לוי בשכונה"
     assert api.shown_chain("FRESH_MARKET_AND_SUPER_DOSH", "", "יודה - אבן יהודה") == "סופר יודה"

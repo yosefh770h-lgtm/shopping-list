@@ -732,7 +732,12 @@ await test('👋 היכרות חובה: נפשות+עיר חובה, חנויות
   assert(await page.isVisible('#onb28'), 'Esc סגר את שלב החובה');
   for (let i = 0; i < 2; i++) await page.click('[data-inc="adults"]');
   for (let i = 0; i < 3; i++) await page.click('[data-inc="kids"]');
+  // יותר מ-60 רשתות: אף אחת לא נחתכת (שוק העיר ושערי רווחה היו בסוף הרשימה ונעלמו), והסופרים בקבוצה "מתאים לכאן"
+  await page.evaluate(() => { chainsCache = Array.from({ length: 70 }, (_, i) => ({ name: 'חנות ' + i, kind: 'store', category: 'other' })).concat([{ name: 'שוק העיר', kind: 'store', category: 'supermarket' }, { name: 'שערי רווחה', kind: 'store', category: 'supermarket' }]); });
   await page.fill('#onb28city', 'בני ברק'); await page.click('#onb28next');
+  const fits = await page.$$eval('#onb28w_super optgroup:nth-of-type(1) option', (o) => o.map((x) => x.value));
+  assert(fits.includes('שוק העיר') && fits.includes('שערי רווחה') && fits.includes('רמי לוי'), 'חסרות רשתות באשף: ' + fits.join(','));
+  assert(await page.$$eval('#onb28w_super option', (o) => o.length) > 70, 'רשימת החנויות באשף נחתכה');
   await page.selectOption('#onb28w_super', 'מכולת שכונתית'); await page.selectOption('#onb28w_veg', 'ירקן שכונתי');
   await page.selectOption('#onb28w_meat', 'אטליז שכונתי'); await page.selectOption('#onb28w_bread', 'מאפייה שכונתית');
   await page.click('#onb28next');
