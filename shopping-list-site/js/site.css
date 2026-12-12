@@ -3233,3 +3233,10 @@ body.dark #usb101 ol.u1steps li::before,body.dark #usb101 ol.u1fix li::before{ba
 #usb101 .u1st.ok{color:#2e7d32}#usb101 .u1st.warn{color:#9a5b00}
 body.dark #usb101 .u1st.ok{color:#7ddba7}body.dark #usb101 .u1st.warn{color:#e6b35c}
 #usb101 .u1foot{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+/* ✨ עדכוני מחירים: מה חדש מאז הביקור הקודם (js/095-updates.js) */
+.upd95r.new{background:rgba(236,138,168,.1);background:color-mix(in srgb,var(--pink,#ec8aa8) 10%,transparent);border-inline-start:3px solid var(--pink,#ec8aa8);padding-inline-start:6px;border-radius:6px}
+.upd95nw{display:inline-block;margin-inline-end:6px;padding:0 6px;border-radius:999px;background:var(--pink,#ec8aa8);color:#fff;font-size:10px;font-weight:700;font-style:normal;line-height:16px;vertical-align:1px}
+.upd95nb{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:6px 0;padding:8px 10px;border-radius:10px;background:rgba(236,138,168,.12);background:color-mix(in srgb,var(--pink,#ec8aa8) 12%,transparent);font-size:13px;font-weight:600}
+.upd95nb.none{display:block;background:none;color:var(--muted);font-weight:400;padding:4px 2px}
+.upd95chip.new .upd95cn b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--pink,#ec8aa8);margin-inline-start:6px;vertical-align:middle}
+.u95dot{position:absolute;top:6px;inset-inline-end:calc(50% - 18px);width:8px;height:8px;border-radius:50%;background:var(--pink,#ec8aa8);box-shadow:0 0 0 2px var(--hbg,#fff);pointer-events:none;font-style:normal}
