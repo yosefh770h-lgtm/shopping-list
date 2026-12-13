@@ -11,7 +11,6 @@ const SVG43={
   reply:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>',
   edit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
   img:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>',
-  cart:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L22 7H6"/></svg>',
   ok:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
   copy:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   close:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
@@ -32,7 +31,14 @@ const who43=(m,staff)=>mine43(m,staff)?T('אני','Me'):m.from_staff?(m.author_n
 /* ראשי תיבות וצבע קבוע לכל משתמש (לתמונה העגולה) */
 const ini96=s=>{const w=String(s||'').replace(/[^\p{L}\p{N}\s]/gu,' ').trim().split(/\s+/).filter(Boolean);return w.length?(w[0][0]+(w[1]?w[1][0]:'')).toUpperCase():'?';};
 const hue96=id=>{let h=0;String(id||'').split('').forEach(c=>h=(h*31+c.charCodeAt(0))>>>0);return h%5;};
-const avatar96=(name,id,cls)=>'<span class="av96 c'+hue96(id)+(cls?' '+cls:'')+'" aria-hidden="true">'+esc(ini96(name))+'</span>';
+/* 📷 תמונת הפרופיל של המשתמש (js/104-me.js) — רק המנהל רואה אותה כאן (RLS "profiles admin read"). בלי תמונה: ראשי תיבות */
+const PIC96={};const okPic96=p=>typeof p==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p);
+const avIn96=(name,id)=>PIC96[id]?'<img alt="" src="'+PIC96[id]+'">':esc(ini96(name));
+const avatar96=(name,id,cls)=>'<span class="av96 c'+hue96(id)+(cls?' '+cls:'')+(PIC96[id]?' pic':'')+'" data-av96="'+esc(id||'')+'" data-avn="'+esc(name||'')+'" aria-hidden="true">'+avIn96(name,id)+'</span>';
+async function pics96(ids){ids=[...new Set(ids.filter(id=>id&&!(id in PIC96)))];if(!ids.length||!sb)return;ids.forEach(id=>{PIC96[id]='';});
+  for(let i=0;i<ids.length;i+=40){let data=null;try{({data}=await sb.from('profiles').select('id,avatar').in('id',ids.slice(i,i+40)));}catch(e){return;}
+    (data||[]).forEach(r=>{if(okPic96(r.avatar))PIC96[r.id]=r.avatar;});}
+  document.querySelectorAll('.av96[data-av96]').forEach(a=>{const id=a.dataset.av96;if(PIC96[id]&&!a.classList.contains('pic')){a.classList.add('pic');a.innerHTML=avIn96(a.dataset.avn,id);}});}
 /* שורת הכתיבה: תיבה עגולה עם אימוג'י (ו-📷 למנהל) וכפתור שליחה עגול */
 function composer96(id,sendId,opt){opt=opt||{};
   return '<div class="cmp96"><div class="box96">'+(opt.pic?'<button type="button" class="ib96" data-c43="pic" title="'+T('שליחת תמונה','Send an image')+'" aria-label="'+T('שליחת תמונה','Send an image')+'" data-noicon>'+SVG43.img+'</button>':'')+
@@ -185,7 +191,7 @@ openChat=async function(){
   if(!sb||!authUser){b.innerHTML='<p class="muted-note">'+T('צריך להיות מחוברים כדי להתכתב 🙂','Sign in to chat 🙂')+'</p>';return;}
   /* מהירות: אם ההודעות כבר נטענו ברקע — מציגים אותן מיד, ובינתיים שלוש הבקשות יוצאות יחד (לא אחת אחרי השנייה) */
   let ch=null,gr=null;const draw=()=>{const pic=grantOn96(gr);const open=!supStatus||supStatus.status==='open';const newTicket=!chatMsgs.length||(supStatus&&supStatus.status==='closed');const draft=$43('#chatText')?$43('#chatText').value:'';
-    keep96(b,'<div class="c96 cu96"><div class="hd96"><span class="av96 brand" aria-hidden="true" data-noicon>'+SVG43.cart+'</span><div class="who96"><b>'+T('צוות רשימת קניות','Shopping List team')+'</b><small>'+T('עונים בדרך כלל תוך כמה שעות · א׳–ה׳ 9:00–21:00','Usually replies within a few hours')+'</small></div>'+
+    keep96(b,'<div class="c96 cu96"><div class="hd96"><span class="av96 brand" aria-hidden="true" data-noicon><img alt="" src="/icons/app-192.png" width="44" height="44"></span><div class="who96"><b>'+T('צוות רשימת קניות','Shopping List team')+'</b><small>'+T('עונים בדרך כלל תוך כמה שעות · א׳–ה׳ 9:00–21:00','Usually replies within a few hours')+'</small></div>'+
         (chatMsgs.length?'<span class="st96 '+(open?'open':'closed')+'">'+(open?T('פנייה פתוחה','Open'):T('טופל ✓','Resolved ✓'))+'</span>':'')+
         '<button type="button" class="x96" data-close96 aria-label="'+T('סגירה','Close')+'" title="'+T('סגירה','Close')+'" data-noicon>'+SVG43.close+'</button></div>'+
       (supStatus&&supStatus.topic&&open?'<div class="tp96">📌 '+T('נושא: ','Topic: ')+esc(supStatus.topic)+'</div>':'')+
@@ -235,7 +241,7 @@ const item96=(t,on)=>{const closed=(t.status||'open')==='closed';
 const top96=(title,back)=>'<div class="hd96">'+(back?'<button type="button" class="bk96" data-back161 aria-label="'+T('חזרה','Back')+'" title="'+T('חזרה','Back')+'" data-noicon>'+SVG43.back+'</button>':'')+'<div class="who96"><b>'+title+'</b></div></div>';
 async function drawThreads161(b,quiet){
   const {data,error}=await sb.rpc('support_threads');if(error){b.innerHTML='<p class="muted-note">⚠️ '+esc(error.message)+'</p>';return;}
-  adm161.threads=data||[];const qi=$43('#adm161q');if(quiet&&qi&&document.activeElement===qi)return;
+  adm161.threads=data||[];pics96(adm161.threads.map(t=>t.user_id));const qi=$43('#adm161q');if(quiet&&qi&&document.activeElement===qi)return;
   const q0=qi?qi.value:'',all=adm161.threads,unread=all.reduce((a,t)=>a+(t.unread||0),0);
   b.innerHTML='<div id="adm161" class="c96 al96"><div class="lh96"><b>💬 '+T('שיחות','Conversations')+' · '+all.length+'</b>'+(unread?'<span class="n96">'+unread+' '+T('לא נקראו','unread')+'</span>':'')+'</div>'+
     '<div class="acts96"><button type="button" class="hb96 pri" id="adm161new">✉️ '+T('הודעה למשתמש','Message a user')+'</button><button type="button" class="hb96" id="adm161all">📣 '+T('הודעה לכולם','Message everyone')+'</button></div>'+
@@ -311,7 +317,7 @@ async function side96(sd,t){
 window.boView&&window.boView('support',async function(){const main=$43('#boMain');const seq=++sup96.seq;
   const {data,error}=await sb.rpc('support_threads');if(seq!==sup96.seq)return;
   if(error){main.innerHTML='<div class="card"><p class="muted">⚠️ צריך להריץ שוב את קוד ה-SQL מ"⚙️ הגדרה ראשונית".</p></div>';return;}
-  sup96.threads=data||[];if(sup96.uid&&!sup96.threads.some(t=>t.user_id===sup96.uid))sup96.uid=null;
+  sup96.threads=data||[];pics96(sup96.threads.map(t=>t.user_id));if(sup96.uid&&!sup96.threads.some(t=>t.user_id===sup96.uid))sup96.uid=null;
   const all=sup96.threads,cnt=s=>all.filter(t=>(t.status||'open')===s).length,unread=all.reduce((a,t)=>a+(t.unread||0),0);
   main.innerHTML='<div class="c96 in96'+(sup96.uid?' has':'')+'"><aside class="ls96" aria-label="פניות">'+
       '<div class="lh96"><b>💬 פניות</b>'+(unread?'<span class="n96">'+unread+' לא נקראו</span>':'')+'</div>'+

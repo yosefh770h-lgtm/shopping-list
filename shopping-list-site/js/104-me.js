@@ -2,7 +2,7 @@
    1) תמונת פרופיל (רשות): לחיצה על העיגול בכרטיס הפרופיל ← העלאה / החלפה / הסרה.
       התמונה מוקטנת במכשיר ל-192×192 (JPEG, בערך 10KB) ונשמרת:
         • במכשיר: localStorage 'yam_pic104' = {u: מזהה המשתמש, p: התמונה, ts, d: עוד לא נשלחה לחשבון}
-        • בחשבון: profiles.avatar (רק המשתמש עצמו קורא וכותב — ה-SQL ב-supabase/schema.sql). עד שמריצים את ה-SQL התמונה נשארת במכשיר בלבד.
+        • בחשבון: profiles.avatar (המשתמש עצמו קורא וכותב; מנהלים רואים ויכולים להסיר בבק אופיס ← משתמשים — js/016.js). עד שמריצים את ה-SQL התמונה נשארת במכשיר בלבד.
       מוצגת רק למשתמש עצמו: בכרטיס הפרופיל, בעיגול שבראש המסך במחשב (#r2av) ובכרטיס שבראש ההגדרות (.r2pc .r2pa).
    2) מסך הפתיחה של האזור האישי (לשונית "פרטים וכתובת"): כרטיס פרופיל, קיצורי דרך, ואז כל הכרטיסים כרשימה מקופלת —
       שורה אחת לכל נושא (כותרת + תקציר), נפתחת בלחיצה. מה שנפתח נשאר פתוח גם כששומרים (המסך נבנה מחדש). */
@@ -60,7 +60,7 @@ function closeMenu(){const m=$('#pic104m');if(m)m.remove();const a=$('#me104av')
 function menu(){const a=$('#me104av');if(!a)return;if($('#pic104m')){closeMenu();return;}
   if(!pic()){input().click();return;}
   a.setAttribute('aria-expanded','true');
-  a.closest('.mehero').insertAdjacentHTML('afterend','<div id="pic104m" class="pic104m" role="menu"><button type="button" role="menuitem" data-p104="new">'+L('החלפת התמונה','Change photo')+'</button><button type="button" role="menuitem" data-p104="del" class="danger">'+L('הסרת התמונה','Remove photo')+'</button><small>'+L('התמונה מוצגת רק לך.','Only you see this photo.')+'</small></div>');
+  a.closest('.mehero').insertAdjacentHTML('afterend','<div id="pic104m" class="pic104m" role="menu"><button type="button" role="menuitem" data-p104="new">'+L('החלפת התמונה','Change photo')+'</button><button type="button" role="menuitem" data-p104="del" class="danger">'+L('הסרת התמונה','Remove photo')+'</button><small>'+L('התמונה מוצגת רק לך ולצוות האתר (לתמיכה ולשמירה על תוכן הולם), לא למשתמשים אחרים.','Only you and the site staff (for support and moderation) see this photo, not other users.')+'</small></div>');
   const f=$('#pic104m button');if(f)f.focus();}
 document.addEventListener('click',e=>{
   if(e.target.closest('#me104av')){e.preventDefault();menu();return;}
