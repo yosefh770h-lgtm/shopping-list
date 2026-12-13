@@ -116,7 +116,7 @@ await test('יציאה מהחשבון: כל הניקויים רצים פעם א�
     out.loggedOut = authUser === null;
     out.cleared = JSON.stringify(state.stock) === '{}' && state.missingHome.length === 0 && state.templates.length === 0 && state.errands.length === 0 && JSON.stringify(state.homeMod) === '{}' && !!state.budget && !state.budget.x && inbox.length === 0;
     out.acts = acts.join(',');
-    out.oneHookEach = typeof onLogout === 'function' && LOGOUT_HOOKS.guard.length === 1 && LOGOUT_HOOKS.reset.length === 4;
+    out.oneHookEach = typeof onLogout === 'function' && LOGOUT_HOOKS.guard.length === 1 && LOGOUT_HOOKS.reset.length === 5;
     return out;
   });
   assert(r.cancelKept, 'ביטול היציאה בלי אינטרנט בכל זאת ניקה/יצא');
