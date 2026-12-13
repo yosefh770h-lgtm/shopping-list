@@ -435,7 +435,7 @@ purchasesHtml=function(){
 const _v9RenderMe=renderMe;
 renderMe=function(){if(meTab==='rep'){_v9RenderMe();$9('#meBody').innerHTML='<div class="empty">'+T('טוען...','Loading...')+'</div>';repHtml().then(h=>{if(meTab==='rep')$9('#meBody').innerHTML=h;});return;}
   _v9RenderMe();
-  if(meTab==='info'){$9('#meBody').insertAdjacentHTML('beforeend','<div class="mecard"><h4>🚪 '+T('החשבון','Account')+'</h4><div class="row2"><button class="btn sec" data-q9="chat">💬 '+T('התכתבות עם האתר','Chat with us')+'</button><button class="btn sec" data-q9="biz">🏪 '+T('יש לי עסק','I own a business')+'</button></div><button class="btn sec" data-q9="logout" style="width:100%;margin-top:8px;color:var(--bad,#b23b3b)">🚪 '+T('יציאה מהחשבון','Sign out')+'</button></div>');
+  if(meTab==='info'){$9('#meBody').insertAdjacentHTML('beforeend','<div class="mecard" id="me9acct"><h4>🚪 '+T('החשבון','Account')+'</h4><div class="row2"><button class="btn sec" data-q9="chat">💬 '+T('התכתבות עם האתר','Chat with us')+'</button><button class="btn sec" data-q9="biz">🏪 '+T('יש לי עסק','I own a business')+'</button></div><button class="btn sec" data-q9="logout" style="width:100%;margin-top:8px;color:var(--bad,#b23b3b)">🚪 '+T('יציאה מהחשבון','Sign out')+'</button></div>');
     const tiles=$9('#meBody .metiles');if(tiles)tiles.insertAdjacentHTML('beforeend','<button class="metile" data-q9="inv"><span>📦</span>'+T('מה יש לי בבית','My home stock')+'</button><button class="metile" data-q9="rep"><span>🏅</span>'+T('המוניטין שלי','My reputation')+'</button>');}
 };
 $9('#meBody').addEventListener('click',async e=>{const q=e.target.closest('[data-q9]');

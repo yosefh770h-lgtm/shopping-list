@@ -89,8 +89,10 @@ function nudge28(){if(!authUser||state.follow)return;const pct=profilePct28();if
 document.addEventListener('click',e=>{const it=e.target.closest('[data-id^="onb-"],[data-nid^="onb-"]');if(it)setTimeout(()=>openOnboarding28(),50);});
 /* ---------- 📊 באזור האישי: אחוז מילוי + מה חסר ---------- */
 const _v28RenderMe=renderMe;renderMe=function(){const r=_v28RenderMe.apply(this,arguments);try{if(meTab==='info'&&authUser){const b=$28('#meBody');if(b&&!b.querySelector('#me28')){const pct=profilePct28(),miss=profileChecks28().filter(x=>!x[1]).map(x=>x[0]);
-  b.insertAdjacentHTML('afterbegin','<div class="mecard" id="me28"><h4>📊 '+T('הפרופיל שלך מולא','Your profile is')+' '+pct+'%</h4><div class="pbar28" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'" aria-label="'+T('מילוי הפרופיל','Profile completion')+'"><i style="width:'+pct+'%"></i></div>'+
-    (miss.length?'<p class="muted-note" style="margin:4px 0">'+T('חסר: ','Missing: ')+esc(miss.join(' · '))+'</p><button id="me28go">'+T('להשלים עכשיו','Complete now')+'</button>':'<p style="margin:4px 0">💚 '+T('הכל מולא — יאמי מכירה אתכם!','All set!')+'</p><button class="btn sec" id="me28go">'+T('עריכה','Edit')+'</button>')+'</div>');
+  /* שורה קטנה בתוך כרטיס הפרופיל (ולא כרטיס נפרד): פס מילוי + "להשלים". מה חסר — ברחיפה/בקורא מסך */
+  const slot=b.querySelector('.mehero .mehp');const html='<div id="me28" class="me28s"><span class="me28t">'+T('הפרופיל מולא','Profile')+' <b>'+pct+'%</b></span><div class="pbar28" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'" aria-label="'+T('מילוי הפרופיל','Profile completion')+'"'+(miss.length?' title="'+esc(T('חסר: ','Missing: ')+miss.join(' · '))+'"':'')+'><i style="width:'+pct+'%"></i></div>'+
+    '<button type="button" class="me28go" id="me28go">'+(miss.length?T('להשלים','Complete'):T('עריכה','Edit'))+'</button></div>';
+  if(slot)slot.innerHTML=html;else b.insertAdjacentHTML('afterbegin','<div class="mecard">'+html+'</div>');
   b.querySelector('#me28go').onclick=()=>{$28('#meOverlay').classList.remove('open');openOnboarding28(needStep1_28()?1:(miss.some(m=>/סופר|ירקות|supermarket|produce/i.test(m))?2:(miss.length?3:1)),{force:true,back:true});};}}}catch(e){}return r;};
 /* ---------- 🔢 כמויות לבד ---------- */
 /* כמה קונים לנפש לשבוע (הערכה); [כמות לנפש, יחידה, מינימום] */
