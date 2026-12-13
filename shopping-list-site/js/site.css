@@ -437,6 +437,8 @@ body.dark #bo{--bg:#0d1118;--card:#1c2420;--text:#e6e6da;--muted:#8fa096;--line:
 #bo textarea.sql{font-family:monospace;font-size:12px;direction:ltr;text-align:left;min-height:260px}
 .flash{z-index:90}.undo{z-index:91}
 #boMain .cityrow{position:relative;display:flex;justify-content:space-between;align-items:center;width:100%;margin:4px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inputbg);color:var(--text);font:inherit;cursor:pointer;overflow:hidden;text-align:start}#boMain .cityrow span,#boMain .cityrow b{position:relative;z-index:1}#boMain .cityrow i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--hdr2);opacity:.18}
+#boMain .uav16{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--inputbg);overflow:hidden;cursor:pointer;font-size:16px}#boMain .uav16 img{width:100%;height:100%;object-fit:cover;display:block}
+.upv16{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)}.upv16b{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:min(92vw,340px);padding:18px;border-radius:16px;background:var(--card,#fff);color:var(--text)}.upv16b img{width:192px;height:192px;max-width:100%;border-radius:50%;object-fit:cover}
 #boMain ol.steps{padding-inline-start:22px;margin:6px 0}#boMain ol.steps li{margin:6px 0;line-height:1.7}#boMain ol.steps code{background:var(--line);padding:1px 6px;border-radius:6px}
 /* ---- v7: כמות לכל מוצר, סימון מה נקנה, פעמון, הגדרות, אזור אישי, חוות דעת, התאמה למחשב ולטלפון ---- */
 :root{--appw:560px}
@@ -2636,6 +2638,9 @@ details.ways66 .btn,details.ways66 .apkdl53{display:block;width:100%;margin-top:
 :is(#bo,body) .av96{width:42px;height:42px;border-radius:50%;display:inline-grid;place-items:center;flex:0 0 auto;color:#fff;font-weight:700;font-size:15px;background:linear-gradient(135deg,var(--c-acc2),var(--c-acc))}
 :is(#bo,body) .av96.c1{background:linear-gradient(135deg,#8b7be0,#5a4bb8)}:is(#bo,body) .av96.c2{background:linear-gradient(135deg,#eaa05a,#c46a1f)}:is(#bo,body) .av96.c3{background:linear-gradient(135deg,#5b9bd6,#2563a8)}:is(#bo,body) .av96.c4{background:linear-gradient(135deg,#9aa0a8,#666c75)}
 :is(#bo,body) .av96.brand svg{width:22px;height:22px}
+/* בצ'אט עם האתר כפתור הנגישות עולה מעל התשובות המהירות ושורת הכתיבה (לא מסתיר אותן) */
+body:has(#v8Sheet.cu96s.open) #a11yFab:not(.mv32){top:auto!important;bottom:150px!important}
+:is(#bo,body) .av96.pic,:is(#bo,body) .av96.brand:has(img){background:var(--inputbg,#fff);overflow:hidden}:is(#bo,body) .av96 img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 :is(#bo,body) .st96{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;flex:0 0 auto}
 :is(#bo,body) .st96.open{background:#e2f5ea;color:#1d6b43}:is(#bo,body) .st96.closed, :is(#bo,body) .st96.tp{background:var(--c-soft);color:var(--c-muted)}
 :is(#zz96,body.dark) .c96 .st96.open{background:#173327;color:#7fdcae}

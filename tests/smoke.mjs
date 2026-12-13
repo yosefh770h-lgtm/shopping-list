@@ -728,6 +728,30 @@ await test('💌 הזמנות: המנהל רואה בבק אופיס מי נרש
   await ctx.close();
 });
 
+await test('📷 בק אופיס ← משתמשים: מי העלה תמונת פרופיל, התמונה בגדול, סינון והסרה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const n = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.fillStyle = '#4a8'; x.fillRect(0, 0, 8, 8); const pic = c.toDataURL('image/jpeg', .8);
+    window.__upd = []; sb = __stub({ 'rpc:admin_user_list': [{ id: 'u1', name: 'משה', email: 'm@x.com', created_at: '2026-12-01T09:00:00Z', last_seen: '2026-12-12T09:00:00Z', confirmed: true, role: '' }, { id: 'u2', name: 'דוד', email: 'd@x.com', created_at: '2026-12-02T09:00:00Z', last_seen: '2026-12-12T09:00:00Z', confirmed: true, role: '' }, { id: 'u3', name: 'יעקב', email: 'y@x.com', created_at: '2026-12-03T09:00:00Z', last_seen: '2026-12-12T09:00:00Z', confirmed: true, role: '' }],
+      profiles: [{ id: 'u1', avatar: pic }, { id: 'u3', avatar: 'data:text/html,<b>x</b>' }] });
+    const f = sb.from; sb.from = (t) => { const q = f(t); if (t !== 'profiles') return q; return new Proxy(q, { get(tg, p) { if (p === 'update') return (v) => { window.__upd.push(v); return q; }; return tg[p]; } }); };
+    authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; state.user = { id: 'me', name: 'מנהל', email: 'owner@x.com' }; openBO('users'); return 1; });
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => ({ btn: [...document.querySelectorAll('#utb [data-pic]')].map((b) => b.dataset.pic), img: [...document.querySelectorAll('#utb [data-pic] img')].map((i) => i.closest('[data-pic]').dataset.pic), lbl: document.querySelector('#upic').parentNode.textContent }));
+  assert(r.btn.join() === 'u1,u3' && r.img.join() === 'u1' && r.lbl.includes('(2)'), 'תמונות בטבלה (תמונה לא תקינה לא מוצגת): ' + JSON.stringify(r));
+  await page.click('#upic');
+  assert(await page.evaluate(() => document.querySelectorAll('#utb tr').length) === 2, 'הסינון "רק עם תמונה" לא עובד');
+  await page.click('#utb [data-pic="u1"]');
+  const d = await page.evaluate(() => { const v = document.querySelector('.upv16'); return v ? { img: !!v.querySelector('img[src^="data:image/jpeg"]'), name: v.textContent.includes('משה') } : null; });
+  assert(d && d.img && d.name, 'התמונה בגדול לא נפתחה: ' + JSON.stringify(d));
+  await page.evaluate(() => { window.uiConfirm = () => Promise.resolve(true); });
+  await page.click('.upv16 [data-pdel]'); await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({ upd: window.__upd, open: !!document.querySelector('.upv16'), rows: document.querySelectorAll('#utb tr').length }));
+  assert(after.upd.length === 1 && after.upd[0].avatar === null && !after.open && after.rows === 1, 'הסרת התמונה: ' + JSON.stringify(after));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('👀 אורח: בלי יאמי, נספר אנונימית, ובבק אופיס רואים כמה ניסו ומי נרשם; ⚠️ אלרגיות; 📖 ספריא בבק אופיס', async () => {
   const { ctx, page, errors } = await newPage();
   const calls = await page.evaluate(() => { window.__rpc = []; sb = __stub({ 'rpc:admin_guest_stats': { total: 40, d7: 12, d30: 30, returned: 9, converted: 8, list: [{ first_at: '2026-10-10T08:00:00Z', converted_at: '2026-10-12T09:00:00Z', visits: 3, name: 'חיים', email: 'c@x.com' }] } });
