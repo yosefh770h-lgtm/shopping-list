@@ -42,6 +42,10 @@ document.addEventListener('click',function(e){var t=e.target&&e.target.closest&&
 document.addEventListener('error',function(e){var t=e.target;if(!t||t.tagName!=='IMG'||!t.hasAttribute('data-gone'))return;var r=t.getAttribute('data-gone')==='parent'?t.parentNode:t;if(r&&r.parentNode)r.remove();},true);
 /* 🧩 "מה יופיע אצלי" (דצמבר 2026): כל משתמש בוחר מה מוצג במסך. מי שחדש במכשיר מתחיל ב"פשוט", מי שכבר השתמש כאן מתחיל ב"מלא" (כמו שהיה).
    שום דבר לא נמחק — מה שמכבים רק לא מוצג, ונשאר זמין בתפריט. כאן (לפני הציור) כדי שלא יקפצו כפתורים ויעלמו */
+/* 📲 מכשיר חדש לגמרי (לפני שהאתר שמר בו משהו) — בשביל ההצעה להוריד את האפליקציה בכניסה הראשונה (js/105-getapp.js) */
+try{window.__fresh105=!(localStorage.getItem('yamh_app_v1')||localStorage.getItem('yamh_prefs')||localStorage.getItem('yam_view97'));}catch(e){window.__fresh105=false;}
+/* קישור עם מטרה (הצטרפות לרשימה, הרשמה, הורדה ישירה וכו') — נבדק כאן, לפני שהקוד מנקה את הכתובת */
+window.__link105=!!(location.hash&&location.hash!=='#')||/[?&](apk|offapk|appunf|signup|nid|tab|view|th|a)(=|&|$)/i.test(location.search);
 window.VIEW97={keys:['cal','favs','sel','sharesite','off','chat','yami','tips'],simple:['cal','sel','sharesite','off','tips'],
   get:function(){var v=null;try{v=JSON.parse(localStorage.getItem('yam_view97')||'null');}catch(e){}
     if(!v||!v.m){var old=false;try{old=!!(localStorage.getItem('yamh_app_v1')||localStorage.getItem('yamh_prefs'));}catch(e){}

@@ -3346,3 +3346,14 @@ html.r2m body.r2 #meBody{padding-bottom:90px}
   #meBody{padding:0 20px 24px 24px;border-inline-start:1px solid var(--line)}
   #meBody #me104av{width:72px;height:72px;font-size:30px}
 }
+/* 📲 כניסה ראשונה: להוריד את האפליקציה או להמשיך באתר (js/105-getapp.js) */
+.a105{display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:center}
+.a105 .a105i{align-self:center;border-radius:18px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.a105 h3{margin:4px 0 0;font-size:20px}.a105>p{margin:0;line-height:1.6}
+.a105 .btn{width:100%;padding:13px;font-size:16px}
+.a105 .a105go{background:#1e3a5f;color:#fff}
+body.dark .a105 .a105go{background:#2f5d8f}
+.a105ios ol{margin:0;padding-inline-start:22px;line-height:1.9;text-align:start}
+.a105ios[hidden],.a105 [hidden]{display:none!important}
+.apks53.first53 .new57,.apks53.first53 .fol57{display:none}
+#app105 .qpcard:focus-visible{outline:none!important;border-radius:20px 20px 0 0}
