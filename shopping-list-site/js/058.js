@@ -18,6 +18,8 @@
         '<p class="muted-note">'+T('מחברים את הטלפון או הנגן בכבל, והאתר מתקין בעצמו. עובד גם לטלפון בלי אינטרנט.','Connect the phone or player by cable and the site installs it. Works even for a phone with no internet.')+'</p>')+
       '<p class="muted-note">🔒 '+T('הקובץ חתום ומגיע ישר מהאתר שלנו. כל עדכון באתר מגיע לאפליקציה מעצמו.','The file is signed and comes straight from our site. Site updates reach the app automatically.')+'</p></div>');
     const a=b.querySelector('#apkDl53');if(a)a.addEventListener('click',()=>{setTimeout(()=>flash('⬇️ '+T('ההורדה התחילה','Download started')),300);if(window.apkLog55)apkLog55('download',typeof src==='string'?src:'');});
+    /* מי שהגיע מהשאלה בכניסה הראשונה (js/105-getapp.js) — בלי "מה חדש בגרסה" ובלי מעקב עדכונים, רק ההורדה וההוראות */
+    if(src==='first'){const x=b.querySelector('.apks53');if(x)x.classList.add('first53');}
     if(window.apkInfo57)apkInfo57(b.querySelector('#apkInfo57'));
   }
   window.openApk53=sheet;

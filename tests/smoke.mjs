@@ -2414,7 +2414,7 @@ await test('🧹 סידור: 💬 צ\'אט ושיתוף האתר בראש המס
   assert(await page.locator('#btnShareSite').isVisible(), '"שתפו אותי" לא מופיע ליד הפעמון');
   await page.click('#btnMenu');
   assert(!(await page.locator('#miShareSite').count()) && !(await page.locator('#miNotif').isVisible()), 'שיתוף / התראות עדיין כפולים בתפריט');
-  assert(await page.evaluate(() => !!document.querySelector('#hMenu details[data-g="talk"] #miChatSite')), 'הצ\'אט לא נשאר ב"קשר עם האתר"');
+  assert(!(await page.locator('#miChatSite').isVisible()), 'הצ\'אט עדיין כפול בהגדרות (יש אותו בראש המסך ובאזור האישי)');
   await page.evaluate(() => document.querySelector('#btnMenu').click()); // בעיצוב 2.0 ההגדרות הן עמוד מלא (סגירה בחץ חזרה)
   assert(!(await page.locator('#favs .favx').count()) && !(await page.locator('#favs .favhide').count()), 'יש ✕ בשורת המוצרים המהירים');
   const bb = await page.locator('#favs [data-fav="לחם"]').boundingBox();
@@ -3939,6 +3939,59 @@ await test('🪄 אשף הגדרה בפתיחה הראשונה: פשוט/מלא,
   await ctx.close();
 });
 
+await test('📲 כניסה ראשונה מטלפון: להוריד את האפליקציה (מומלץ) או להמשיך באתר — פעם אחת בלבד', async () => {
+  const AND = 'Mozilla/5.0 (Linux; Android 14; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  const fresh = async (ua, opts = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1, locale: 'he-IL', userAgent: ua, colorScheme: opts.dark ? 'dark' : 'light' });
+    await ctx.route(/supabase\.(co|js)|fonts\.(googleapis|gstatic)|\/api\/prices\//, (r) => r.abort());
+    await ctx.addInitScript(() => { window.__fakeSb = true; });
+    await ctx.addInitScript(STUB);
+    await ctx.addInitScript(() => { Object.defineProperty(window, 'supabase', { configurable: true, get() { return { createClient: () => window.__stub({}) }; } }); });
+    if (opts.init) await ctx.addInitScript(opts.init);
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    return { ctx, page, errors };
+  };
+  // אנדרואיד, פעם ראשונה: השאלה מופיעה מעל מסך הכניסה
+  let { ctx, page, errors } = await fresh(AND);
+  await page.goto(BASE); await page.waitForSelector('#app105', { timeout: 6000 });
+  assert(await page.locator('#app105 [data-go105]').textContent().then((t) => t.includes('מומלץ')), 'אין כפתור הורדה מומלץ');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/1-אנדרואיד-שאלה-בכניסה.png' });
+  await page.click('#app105 [data-go105]'); await page.waitForTimeout(500);
+  assert(await page.locator('#v8Sheet.open #apkDl53').isVisible(), 'חלון ההורדה לא נפתח');
+  assert(await page.evaluate(() => localStorage.getItem('yam_app105')) === 'app', 'הבחירה לא נשמרה');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/2-אנדרואיד-חלון-ההורדה.png' });
+  await page.reload(); await page.waitForTimeout(1800);
+  assert(!(await page.locator('#app105').count()), 'השאלה הופיעה שוב אחרי רענון');
+  assert(!errors.length, errors.join(' | ')); await ctx.close();
+  // "להמשיך באתר" — נסגר ולא חוזר, ומסך הכניסה נשאר
+  ({ ctx, page, errors } = await fresh(AND, { dark: true }));
+  await page.goto(BASE); await page.waitForSelector('#app105', { timeout: 6000 });
+  if (process.env.SHOTS) { await page.evaluate(() => document.body.classList.add('dark')); await page.screenshot({ path: process.env.SHOTS + '/4-אנדרואיד-מצב-כהה.png' }); }
+  await page.click('#app105 .a105 > [data-x165]'); await page.waitForTimeout(300);
+  assert(!(await page.locator('#app105').count()) && await page.evaluate(() => localStorage.getItem('yam_app105')) === 'site', 'להמשיך באתר לא עבד');
+  assert(await page.evaluate(() => document.querySelector('#login').classList.contains('open')), 'מסך הכניסה לא נשאר אחרי "להמשיך באתר"');
+  await ctx.close();
+  // אייפון: הוראות להוספה למסך הבית
+  ({ ctx, page, errors } = await fresh(IOS));
+  await page.goto(BASE); await page.waitForSelector('#app105', { timeout: 6000 });
+  await page.click('#app105 [data-go105]'); await page.waitForTimeout(200);
+  assert(await page.locator('#app105 .a105ios').isVisible(), 'אין הוראות לאייפון');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/3-אייפון-מסך-הבית.png' });
+  await ctx.close();
+  // לא מוצג: בתוך האפליקציה, במחשב, למי שכבר השתמש, ובקישור עם מטרה (#join)
+  for (const [ua, url, init, why] of [
+    [AND + ' YamShoppingApp/2.3', BASE, null, 'בתוך האפליקציה'],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', BASE, null, 'במחשב'],
+    [AND, BASE, () => { if (!localStorage.getItem('yamh_prefs')) localStorage.setItem('yamh_prefs', '{}'); }, 'למשתמש ותיק'],
+    [AND, BASE + '#join-' + 'a'.repeat(32), null, 'בקישור הצטרפות']]) {
+    ({ ctx, page, errors } = await fresh(ua, { init }));
+    await page.goto(url); await page.waitForTimeout(1800);
+    assert(!(await page.locator('#app105').count()), 'השאלה הופיעה ' + why);
+    await ctx.close();
+  }
+});
+
 await test('📱 מסכי האבטחה בבק אופיס לא גולשים הצידה בטלפון (נתיב ארוך, IPv6, מייל ארוך)', async () => {
   const { ctx, page, errors } = await newPage({ viewport: { width: 360, height: 780 } });
   const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
@@ -4197,7 +4250,30 @@ await test('↩️ "חזור" בהגדרות חוזר צעד אחד: מסך מה
   } finally { await web.ctx.close(); }
 });
 
-await test('📱 מכשירים מחוברים: בהגדרות, "המכשיר הזה", ניתוק באישור בלחיצה שנייה, ויציאה רק מהמכשיר הזה', async () => {
+await test('🧹 בלי כפילויות: תקציב, חיסכון, אלרגיות, התכתבות וכל החשבון — רק באזור האישי, לא בהגדרות', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { authUser = { id: 'tester', email: 't@example.com' }; document.querySelector('#btnMenu').click(); });
+  await page.waitForTimeout(300);
+  const dup = await page.evaluate(() => ['#miBudget50', '#miSave26', '#miAlg27', '#miChatSite', '#miMembers', '#miMerge20', '#miAcct', '#miDelete', '#miLogout', 'details.mgrp[data-g="acct"]', '[data-r2s="out"]', '[data-r2s="devs"]']
+    .filter((q) => { const e = document.querySelector('#hMenu ' + q); return e && e.offsetParent !== null; }));
+  assert(!dup.length, 'עדיין מופיעים בהגדרות: ' + dup.join(', '));
+  assert(await page.evaluate(() => ['miBudget50', 'miSave26', 'miAlg27', 'miChatSite', 'miMembers', 'miMerge20', 'miAcct', 'miDelete'].every((id) => document.getElementById(id))), 'כפתור נמחק — יאמי וקיצורי דרך עוד לוחצים עליו');
+  await page.evaluate(() => openMe('info')); await page.waitForTimeout(300);
+  const me = await page.evaluate(() => ({ bud: !!document.querySelector('#meBody [data-bdgo]'), alg: !!document.querySelector('#me27alg #me27a'), chat: !!document.querySelector('#me9acct [data-q9="chat"]'), out: !!document.querySelector('#me9acct [data-q9="logout"]'),
+    acct: [...document.querySelectorAll('#me9acct [data-me104acct]')].map((b) => b.dataset.me104acct).join(',') }));
+  assert(me.bud && me.alg && me.chat && me.out && me.acct === 'devs,miMembers,miMerge20,miAcct,miDelete', 'חסר באזור האישי: ' + JSON.stringify(me));
+  await page.evaluate(() => { document.querySelector('.mesec[data-k="me9acct"]').open = true; }); await page.click('#me9acct [data-me104acct="miMerge20"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => !document.querySelector('#meOverlay').classList.contains('open') && !document.querySelector('#hMenu').classList.contains('open')), 'איחוד חשבונות מהאזור האישי לא נפתח כמו שצריך');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+  const pc = await newPage({ viewport: { width: 1400, height: 900 } });
+  await pc.page.evaluate(() => openMe('info')); await pc.page.waitForTimeout(300);
+  const t = await pc.page.evaluate(() => [...document.querySelectorAll('#meBody .metiles .metile')].filter((e) => e.offsetParent !== null).map((e) => e.textContent.trim()));
+  assert(!t.some((x) => /תקציב הבית|המוניטין|נותני שירות|מה קניתי/.test(x)), 'במחשב אריח חוזר על לשונית בצד: ' + t.join(' | '));
+  await pc.ctx.close();
+});
+
+await test('📱 מכשירים מחוברים: באזור האישי, "המכשיר הזה", ניתוק באישור בלחיצה שנייה, ויציאה רק מהמכשיר הזה', async () => {
   const { ctx, page, errors } = await newPage();
   await page.evaluate(() => {
     const now = Date.now(), iso = (m) => new Date(now - m * 60e3).toISOString();
@@ -4208,11 +4284,13 @@ await test('📱 מכשירים מחוברים: בהגדרות, "המכשיר ה
       'rpc:my_device_off': 1 });
     const rpc = sb.rpc; sb.rpc = (n, a) => { window.__rpc.push(n); return rpc(n, a); };
     authUser = { id: 'tester', email: 't@example.com' };
-    document.querySelector('#btnMenu').click();
+    openMe('info');
   });
   await page.waitForTimeout(300);
-  assert(await page.evaluate(() => !!document.querySelector('#r2s3 [data-r2s="devs"] .nw100')), 'אין שורת "מכשירים מחוברים" עם "חדש" בהגדרות');
-  await page.click('#r2s3 [data-r2s="devs"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => !document.querySelector('#r2s3 [data-r2s="devs"]')), '"מכשירים מחוברים" עדיין כפול בהגדרות');
+  await page.evaluate(() => { document.querySelector('.mesec[data-k="me9acct"]').open = true; });
+  assert(await page.evaluate(() => !!document.querySelector('#me9acct [data-me104acct="devs"] .nw100')), 'אין "מכשירים מחוברים" עם "חדש" בכרטיס "החשבון" באזור האישי');
+  await page.click('#me9acct [data-me104acct="devs"]'); await page.waitForTimeout(400);
   const r = await page.evaluate(() => ({ rows: document.querySelectorAll('.dv101').length, cur: document.querySelectorAll('.dv101.cur .dvme').length, offs: document.querySelectorAll('.dv101 [data-off]').length,
     app: /באפליקציה/.test(document.querySelector('[data-dv="s2"]').textContent), ios: /iOS · Safari/.test(document.querySelector('[data-dv="s3"]').textContent), all: !!document.querySelector('[data-offall]') }));
   assert(r.rows === 3 && r.cur === 1 && r.offs === 2 && r.app && r.ios && r.all, 'הרשימה לא נכונה: ' + JSON.stringify(r));
