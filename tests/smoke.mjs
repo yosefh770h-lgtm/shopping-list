@@ -4329,6 +4329,35 @@ await test('📉 אחרי שחלון האתר נסגר מחוסר זיכרון �
   } finally { await b.ctx.close(); }
 });
 
+// 🔄 גרסה חדשה של האתר נטענת לבד כשעוברים בין מסכים, וחוזרים לאותו מסך (js/064.js onScreen66 + js/102-restore.js + sw.js yam-fresh-home)
+await test('🔄 גרסה חדשה נטענת לבד במעבר בין מסכים — לא באמצע הקלדה, ובלי טעינות חוזרות', async () => {
+  const { ctx, page, errors } = await newPage();
+  try {
+    // מחכים ל-Service Worker, ובודקים שהוא מוריד את הגרסה החדשה לפני הטעינה מחדש
+    await page.waitForFunction(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: 8000 }).catch(() => {});
+    assert(await page.evaluate(() => fresh66()), 'ה-Service Worker לא הוריד את הגרסה החדשה');
+    const fake = () => page.evaluate(() => { window.__et = '"a"'; const f = window.fetch; window.fetch = (u, o) => (u === '/' && o && o.method === 'HEAD' ? Promise.resolve(new Response(null, { headers: { etag: window.__et } })) : f(u, o)); });
+    await fake();
+    await page.evaluate(async () => { UPD66.at = Date.now(); setTab('list'); UPD66.base = ''; await check66(false); window.__et = '"b"'; await check66(false); window.__mark = 1; });
+    assert(await page.evaluate(() => UPD66.next === '"b"' && !!document.querySelector('#upd66')), 'הגרסה החדשה לא זוהתה: ' + JSON.stringify(await page.evaluate(() => UPD66)));
+    // באמצע כתיבה ליאמי — לא טוענים מחדש
+    await page.evaluate(() => { document.querySelector('#botText').value = 'חלב'; setTab('hist'); });
+    await page.waitForTimeout(800);
+    assert(await page.evaluate(() => window.__mark === 1), 'נטען מחדש באמצע הקלדה');
+    // כבר ניסינו פעמיים לאותה גרסה — לא טוענים שוב (בלי לולאה)
+    await page.evaluate(() => { document.querySelector('#botText').value = ''; localStorage.setItem('yam_auto66', JSON.stringify({ s: '"b"', n: 2, t: Date.now() })); setTab('list'); });
+    await page.waitForTimeout(800);
+    assert(await page.evaluate(() => window.__mark === 1), 'נטען שוב ושוב לאותה גרסה');
+    // מעבר רגיל למסך אחר — נטען לבד ופותח את אותו מסך
+    await page.evaluate(() => localStorage.removeItem('yam_auto66'));
+    await Promise.all([page.waitForEvent('load', { timeout: 10000 }), page.evaluate(() => setTab('hist'))]);
+    await page.waitForFunction(() => typeof tab !== 'undefined' && tab === 'hist', null, { timeout: 8000 }).catch(() => {});
+    const r = await page.evaluate(() => [window.__mark, tab, Date.now() - (+window.__updAt || 0) < 60000]);
+    assert(r[0] === undefined && r[1] === 'hist' && r[2], 'אחרי העדכון: ' + JSON.stringify(r));
+    assert(!errors.length, errors.join(' | '));
+  } finally { await ctx.close(); }
+});
+
 await test('🛡️ אף בדיקה לא נתקלה בקוד שנחסם (CSP)', async () => { assert(!cspHits.size, [...cspHits].join(' | ')); });
 
 await test('🥚 "ביצים L" בלי מספר — יאמי שואלת כמה ביצים (צ\'אט והקלטה), והתשובה מוסיפה "ביצים L 30"', async () => {

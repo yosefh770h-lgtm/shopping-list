@@ -75,20 +75,45 @@ function busy66(){const a=document.activeElement;if(a&&(a.tagName==='TEXTAREA'||
   if(document.querySelector('.overlay.open,.qp15.open,#updPop:not([hidden]),.ybpop:not([hidden])'))return true;
   /* 📡 חיבור בלוטות' לאפליקציה האופליין שטעינה מחדש הייתה מנתקת בלי חיבור חוזר לבד (js/087-offsync.js) — מציגים "יש גרסה חדשה" במקום */
   try{if(typeof window.offSyncBusy==='function'&&window.offSyncBusy())return true;}catch(e){}
+  /* 🛍️ מצב קנייה, חלון שמחכה לתשובה, או מיקרופון / מצלמה שעובדים עכשיו (הקלטה, סריקה) */
+  if([...document.querySelectorAll('#shop26:not([hidden]),[aria-modal="true"]:not([hidden])')].some(e=>e.getClientRects().length))return true;
+  if(MEDIA66.some(m=>m.getTracks().some(k=>k.readyState==='live')))return true;
   const t=$66('#botText');return !!(t&&t.value.trim());}
-function reload66(){ls66('yam_upd66',String(Date.now()));try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});}catch(e){}
-  setTimeout(()=>location.reload(),150);}
+/* זוכרים מיקרופון / מצלמה שנפתחו, כדי לא לטעון מחדש באמצע הקלטה או סריקה */
+const MEDIA66=[];
+try{const md=navigator.mediaDevices,g=md&&md.getUserMedia;if(g)md.getUserMedia=function(){return g.apply(md,arguments).then(s=>{MEDIA66.push(s);if(MEDIA66.length>8)MEDIA66.shift();return s;});};}catch(e){}
+/* 🔄 דצמבר 2026: לפני הטעינה מחדש מבקשים מה-Service Worker (sw.js, yam-fresh-home) להוריד עכשיו את הגרסה החדשה עם כל קבצי ה-js שלה.
+   בלי זה, בקליטה חלשה הטעינה מחדש פתחה שוב את העותק הישן מהשמור (אחרי 1.5 שניות), והמכשיר נשאר על גרסה ישנה.
+   Service Worker ישן שלא מכיר את הבקשה לא עונה — אחרי 5 שניות טוענים בכל זאת, כמו קודם */
+function fresh66(){return new Promise(ok=>{try{const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c||typeof MessageChannel==='undefined')return ok(false);
+  const ch=new MessageChannel(),t=setTimeout(()=>ok(false),5000);ch.port1.onmessage=e=>{clearTimeout(t);ok(!!(e.data&&e.data.ok));};c.postMessage({type:'yam-fresh-home'},[ch.port2]);}catch(e){ok(false);}});}
+/* auto: טעינה לבד (לא מהכפתור) — אם בזמן ההורדה המשתמש התחיל להקליד / פתח חלון, לא טוענים ומציגים "יש גרסה חדשה" */
+async function reload66(auto){try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});}catch(e){}
+  await fresh66();if(auto===true&&busy66()){pill66();return;}
+  ls66('yam_upd66',String(Date.now()));setTimeout(()=>location.reload(),150);}
+/* עדכון לבד — לכל היותר פעמיים לאותה גרסה ברבע שעה. אם אחרי זה המכשיר עדיין על הגרסה הישנה (סינון, קליטה) — רק הכפתור, בלי טעינות חוזרות */
+function canAuto66(s){if(busy66())return false;let r=null;try{r=JSON.parse(ls66('yam_auto66')||'null');}catch(e){}
+  return !(r&&r.s===s&&Date.now()-r.t<15*60000&&r.n>=2);}
+function auto66(s){let r=null;try{r=JSON.parse(ls66('yam_auto66')||'null');}catch(e){}
+  const n=r&&r.s===s&&Date.now()-r.t<15*60000?r.n+1:1;ls66('yam_auto66',JSON.stringify({s,n,t:Date.now()}));reload66(true);}
 function pill66(){if(UPD.shown||$66('#upd66'))return;UPD.shown=true;const d=document.createElement('div');d.id='upd66';d.setAttribute('role','status');
   d.innerHTML='<span>✨ '+T('יש גרסה חדשה','A new version is ready')+'</span><button type="button" class="go">'+T('לעדכן עכשיו','Update now')+'</button><button type="button" class="x" aria-label="'+T('אחר כך','Later')+'">✕</button>';
   document.body.appendChild(d);requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('show')));
-  d.querySelector('.go').onclick=reload66;d.querySelector('.x').onclick=()=>{d.classList.remove('show');setTimeout(()=>d.remove(),400);};}
-async function check66(resumed){if(UPD.busy||!navigator.onLine)return;UPD.busy=true;
-  try{const s=await sig();if(!s)return;if(!UPD.base){UPD.base=s;return;}if(s===UPD.base)return;
-    if(resumed&&!busy66())reload66();else pill66();}finally{UPD.busy=false;}}
+  d.querySelector('.go').onclick=()=>reload66();d.querySelector('.x').onclick=()=>{d.classList.remove('show');setTimeout(()=>d.remove(),400);};}
+/* resumed: חזרו לאפליקציה אחרי הפסקה, או עברו עכשיו למסך אחר — אז אפשר לטעון מחדש לבד */
+async function check66(resumed){if(UPD.busy||!navigator.onLine)return;UPD.busy=true;UPD.at=Date.now();
+  try{const s=await sig();if(!s)return;if(!UPD.base){UPD.base=s;return;}if(s===UPD.base)return;UPD.next=s;
+    if(resumed&&canAuto66(s))auto66(s);else pill66();}finally{UPD.busy=false;}}
 window.check66=check66;
+/* 🔄 מעבר בין מסכים (setTab, js/006.js): כמו מעבר בין דפים באתר רגיל — אם עלתה גרסה חדשה, היא נטענת עכשיו ונפתח אותו מסך (js/102-restore.js).
+   כך גם מכשיר שלא סוגרים אף פעם את האפליקציה, או שהתעלמו בו מ"יש גרסה חדשה", מגיע לגרסה האחרונה. בודקים מול השרת לכל היותר פעם בשתי דקות */
+window.onScreen66=function(){if(OFF_APP||!(location.protocol==='https:'||/^(localhost|127\.)/.test(location.hostname)))return;
+  if(UPD.next&&UPD.next!==UPD.base){if(canAuto66(UPD.next))auto66(UPD.next);return;}
+  if(!UPD.busy&&Date.now()-(UPD.at||0)>120000)check66(true);};
+window.fresh66=fresh66;window.UPD66=UPD;
 /* הדף נפתח מהעותק השמור (מהיר), ובשרת כבר יש גרסה חדשה יותר — היא נשמרה לפתיחה הבאה.
    מציגים "✨ יש גרסה חדשה", ו-UPD.base מקבל את הגרסה שפתוחה עכשיו — כך שכשחוזרים לאפליקציה היא מתעדכנת לבד (check66) */
-window.onNewVer66=function(d){if(d&&d.served)UPD.base=verKey66(d.served);if(d&&d.latest&&verKey66(d.latest)===UPD.base)return;pill66();};
+window.onNewVer66=function(d){if(d&&d.served)UPD.base=verKey66(d.served);if(d&&d.latest&&verKey66(d.latest)===UPD.base)return;if(d&&d.latest)UPD.next=verKey66(d.latest);pill66();};
 if(window.__yamNewVer)window.onNewVer66(window.__yamNewVer);
 if(location.protocol==='https:'||/^(localhost|127\.)/.test(location.hostname)){
   setTimeout(()=>check66(false),4000);
@@ -97,7 +122,7 @@ if(location.protocol==='https:'||/^(localhost|127\.)/.test(location.hostname)){
   setInterval(()=>{if(!document.hidden)check66(false);},20*60000);
   addEventListener('online',()=>check66(false));}
 /* אחרי עדכון: הודעה קטנה */
-{const t=+ls66('yam_upd66');if(t){ls66('yam_upd66',null);if(Date.now()-t<60000)setTimeout(()=>flash('✨ '+T('האפליקציה עודכנה לגרסה החדשה','Updated to the latest version')),1200);}}
+{const t=+ls66('yam_upd66');if(t){ls66('yam_upd66',null);window.__updAt=t;if(Date.now()-t<60000)setTimeout(()=>flash('✨ '+T('האפליקציה עודכנה לגרסה החדשה','Updated to the latest version')),1200);}}
 
 /* ---------- 🆕 "מה חדש באתר" גם למי שלא נכנס לחשבון (למשל רק הוריד את האפליקציה) ---------- */
 async function guestNews66(force){if(!sb)return;const prof=authUser&&!authUser.is_anonymous;if(prof&&!force)return;
