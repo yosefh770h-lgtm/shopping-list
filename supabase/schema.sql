@@ -10611,3 +10611,19 @@ alter table public.profiles add column if not exists avatar text;
 alter table public.profiles drop constraint if exists profiles_avatar_chk;
 alter table public.profiles add constraint profiles_avatar_chk check (avatar is null or (length(avatar) <= 40000 and avatar like 'data:image/jpeg;base64,%'));
 grant update (avatar) on public.profiles to authenticated;
+/* ---------- 📱 הטלפון שלי (רשות) — js/104-me.js ----------
+   מספר אחיד 972XXXXXXXXX. בעתיד הקו הטלפוני מזהה לפיו את המתקשר — רק אחרי אימות (phone_verified_at, ממלא רק השרת).
+   המשתמש קורא וכותב רק את שלו; החלפת מספר מבטלת את האימות. */
+alter table public.profiles add column if not exists phone text;
+alter table public.profiles add column if not exists phone_verified_at timestamptz;
+alter table public.profiles drop constraint if exists profiles_phone_chk;
+alter table public.profiles add constraint profiles_phone_chk check (phone is null or phone ~ '^972([2-489][0-9]{7}|[57][0-9]{8})$');
+grant update (phone) on public.profiles to authenticated;
+create index if not exists profiles_phone_idx on public.profiles (phone) where phone is not null;
+create or replace function public.profiles_phone_unverify() returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.phone is distinct from old.phone then new.phone_verified_at := null; end if;
+  return new;
+end $$;
+drop trigger if exists profiles_phone_unverify on public.profiles;
+create trigger profiles_phone_unverify before update of phone on public.profiles for each row execute function public.profiles_phone_unverify();

@@ -669,7 +669,7 @@ await test('👀 ניסיון בלי הרשמה + 📲 קיצור דרך למצ�
   await ctx.close();
 });
 
-await test('👤 אזור אישי: כרטיס פרופיל, רשימה מקופלת, תמונת פרופיל (העלאה, הסרה, נשמרת בחשבון)', async () => {
+await test('👤 אזור אישי: כרטיס פרופיל, רשימה מקופלת, תמונת פרופיל (העלאה, הסרה, נשמרת בחשבון), טלפון', async () => {
   const { ctx, page, errors } = await newPage();
   await page.evaluate(() => { window.__upd = []; const st = __stub({ 'profiles:one': { avatar: null } }); const f = st.from; st.from = (n) => { const c = f(n); if (n !== 'profiles') return c; return new Proxy(c, { get(t, p) { if (p === 'update') return (v) => { window.__upd.push(v); return c; }; return t[p]; } }); }; sb = st; authUser = { id: 'me', email: 'x@y.z' }; openMe('info'); });
   await page.waitForTimeout(300);
@@ -689,6 +689,12 @@ await test('👤 אזור אישי: כרטיס פרופיל, רשימה מקופ
   await page.click('#me104av'); await page.click('[data-p104="del"]'); await page.waitForTimeout(200);
   const D = await page.evaluate(() => ({ img: !!document.querySelector('#me104av img'), txt: document.querySelector('#me104av').textContent, sent: window.__upd.slice(-1)[0] }));
   assert(!D.img && D.txt === 'ב' && D.sent && D.sent.avatar === null, 'הסרה: ' + JSON.stringify(D));
+  // טלפון (רשות): מספר לא תקין לא נשמר; תקין נשמר בחשבון בצורה אחידה 972...
+  await page.click('.mesec[data-k="me104tel"]>summary'); await page.fill('#meTel', '12345'); await page.click('#meTelSave'); await page.waitForTimeout(200);
+  assert(await page.evaluate(() => !window.__upd.some((v) => 'phone' in v)), 'מספר לא תקין נשמר');
+  await page.fill('#meTel', '050-123 4567'); await page.click('#meTelSave'); await page.waitForTimeout(300);
+  const TL = await page.evaluate(() => ({ sent: window.__upd.filter((v) => 'phone' in v).map((v) => v.phone), sum: document.querySelector('.mesec[data-k="me104tel"] .mess').textContent }));
+  assert(TL.sent.join() === '972501234567' && TL.sum === '050-1234567', 'טלפון: ' + JSON.stringify(TL));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
