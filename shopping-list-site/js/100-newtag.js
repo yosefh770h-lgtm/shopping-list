@@ -20,7 +20,8 @@ const NEW100=[
   {id:'upd95',    v:31, sel:'#upd95>h3', hit:'#upd95', via:['.tab[data-t="prices"]','.seg [data-sview="upd"]']},
   {id:'usb53',    v:35, sel:'.usb53,[data-r2s="usb"]', via:['#btnMenu']},
   {id:'apps150',  v:38, sel:'#r2s4>h4', hit:'#r2s4', via:['#btnMenu'], when:()=>!window.OFF_APP},
-  {id:'devs101',  v:42, sel:'[data-r2s="devs"]', via:['#btnMenu']}
+  {id:'devs101',  v:42, sel:'[data-r2s="devs"]', via:['#btnMenu']},
+  {id:'pic104',   v:48, sel:'.mehero .mehi>b', hit:'#me104av', via:['#btnMenu','.r2pc','#r2av']}
 ];
 const DAYS=45;
 const L=(he,en)=>typeof prefs!=='undefined'&&prefs.lang==='en'?en:he;

@@ -669,6 +669,30 @@ await test('👀 ניסיון בלי הרשמה + 📲 קיצור דרך למצ�
   await ctx.close();
 });
 
+await test('👤 אזור אישי: כרטיס פרופיל, רשימה מקופלת, תמונת פרופיל (העלאה, הסרה, נשמרת בחשבון)', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { window.__upd = []; const st = __stub({ 'profiles:one': { avatar: null } }); const f = st.from; st.from = (n) => { const c = f(n); if (n !== 'profiles') return c; return new Proxy(c, { get(t, p) { if (p === 'update') return (v) => { window.__upd.push(v); return c; }; return t[p]; } }); }; sb = st; authUser = { id: 'me', email: 'x@y.z' }; openMe('info'); });
+  await page.waitForTimeout(300);
+  const L = await page.evaluate(() => { const b = document.querySelector('#meBody'); return { first: b.children[0].className, second: b.children[1].className, secs: [...b.querySelectorAll('.mesec')].map((d) => d.dataset.k), open: [...b.querySelectorAll('.mesec')].some((d) => d.open), me28: !!b.querySelector('.mehero #me28') }; });
+  assert(L.first === 'mehero' && L.second === 'metiles' && L.me28, 'סדר: ' + JSON.stringify(L));
+  assert(['me7info', 'me7addr', 'me27alg', 'me26inv', 'me9acct'].every((k) => L.secs.includes(k)) && L.secs[L.secs.length - 1] === 'me9acct' && !L.open, 'רשימה מקופלת: ' + JSON.stringify(L));
+  // נפתח — ונשאר פתוח אחרי שמירה (המסך נבנה מחדש)
+  await page.click('.mesec[data-k="me7addr"]>summary'); await page.fill('#maStreet', 'הרצל 1'); await page.click('#meSaveAddr'); await page.waitForTimeout(200);
+  await page.evaluate(() => renderMe());
+  assert(await page.evaluate(() => document.querySelector('.mesec[data-k="me7addr"]').open && document.querySelector('.mesec[data-k="me7addr"] .mess').textContent.includes('הרצל 1')), 'הכתובת לא נשמרה או הקטע נסגר');
+  // תמונה: לחיצה על העיגול פותחת בחירת קובץ, התמונה מוקטנת ונשלחת לחשבון
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('#me104av')]);
+  await fc.setFiles({ name: 'p.png', mimeType: 'image/png', buffer: png }); await page.waitForTimeout(500);
+  const P = await page.evaluate(() => ({ img: !!document.querySelector('#me104av img.av104'), sent: window.__upd.some((v) => /^data:image\/jpeg;base64,/.test(v.avatar || '')), len: JSON.parse(localStorage.getItem('yam_pic104')).p.length }));
+  assert(P.img && P.sent && P.len < 40000, 'תמונה: ' + JSON.stringify(P));
+  await page.click('#me104av'); await page.click('[data-p104="del"]'); await page.waitForTimeout(200);
+  const D = await page.evaluate(() => ({ img: !!document.querySelector('#me104av img'), txt: document.querySelector('#me104av').textContent, sent: window.__upd.slice(-1)[0] }));
+  assert(!D.img && D.txt === 'ב' && D.sent && D.sent.avatar === null, 'הסרה: ' + JSON.stringify(D));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('💌 הזמנות: המנהל רואה בבק אופיס מי נרשם ודרך מי; המשתמש רואה באזור האישי כמה נרשמו דרכו', async () => {
   const { ctx, page, errors } = await newPage();
   const D = { 'rpc:my_referrals': 4, 'rpc:my_badges': [{ e: '🎖️', l: 'שגריר' }], 'rpc:my_share_people': [{ name: 'יעקב', at: '2026-10-14T09:00:00Z', new: true, channel: 'wa', place: 'group: משפחה' }, { name: 'שרה', at: '2026-10-13T09:00:00Z', new: false, channel: '', place: '' }], 'rpc:admin_referrals': [

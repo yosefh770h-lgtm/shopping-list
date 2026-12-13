@@ -10522,3 +10522,11 @@ begin
 end $$;
 revoke all on function public.my_devices_off_others() from public, anon;
 grant execute on function public.my_devices_off_others() to authenticated;
+
+/* ---------- 👤 תמונת פרופיל (רשות) — js/104-me.js ----------
+   תמונה קטנה (JPEG 192×192 כ-data URL) שהמשתמש העלה באזור האישי. רק הוא קורא וכותב (profiles self read/update),
+   לא מוצגת לאף משתמש אחר, ונמחקת עם החשבון (on delete cascade). */
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles drop constraint if exists profiles_avatar_chk;
+alter table public.profiles add constraint profiles_avatar_chk check (avatar is null or (length(avatar) <= 40000 and avatar like 'data:image/jpeg;base64,%'));
+grant update (avatar) on public.profiles to authenticated;

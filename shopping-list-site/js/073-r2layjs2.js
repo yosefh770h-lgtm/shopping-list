@@ -54,7 +54,7 @@
       const t=e.target.closest('[data-r2th]');if(t){e.stopPropagation();if(window.th36Set)th36Set(t.dataset.r2th);setTimeout(fill,50);}});}
   function fill(){if(!m)return;const u=(typeof state!=='undefined'&&state.user)||{},pro=window.pro2&&pro2.isPro&&pro2.isPro();
     const em=(typeof authUser!=='undefined'&&authUser&&authUser.email)||u.email||'';
-    m.querySelector('.r2pc').innerHTML='<span class="r2pa">'+esc((u.name||'·').trim()[0]||'·')+'</span><span class="r2pn"><b>'+esc(u.name||tt('אורח','Guest'))+'</b><small dir="ltr">'+esc(em)+'</small></span>'+(pro?'<span class="pro2tag">PRO</span>':'');
+    m.querySelector('.r2pc').innerHTML='<span class="r2pa">'+esc((u.name||'·').trim()[0]||'·')+'</span><span class="r2pn"><b>'+esc(u.name||tt('אורח','Guest'))+'</b><small dir="ltr">'+esc(em)+'</small></span>'+(pro?'<span class="pro2tag">PRO</span>':'');if(window.meAv104)meAv104(m.querySelector('.r2pc .r2pa'));
     const cur=window.th36Get?th36Get():'sea';
     m.querySelector('.r2tc').innerHTML='<div class="r2tl">'+tt('צבע הלוגו והאייקון','Logo & icon color')+' <span class="pro2tag">PRO</span></div><div class="r2tg">'+(window.TH36||[]).map(t=>{const lock=t[t.length-1]&&!pro;
       return '<button type="button" class="r2tt'+(t[0]===cur?' on':'')+'" data-r2th="'+t[0]+'"><span class="r2sw" style="background:'+(t[0]==='night'?'#1d2129':t[0]==='sea'?'#1e3a5f':'#fff')+';'+(t[0]!=='sea'&&t[0]!=='night'?'box-shadow:inset 0 0 0 1px var(--line)':'')+'">'+
