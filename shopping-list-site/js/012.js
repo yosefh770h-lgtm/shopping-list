@@ -58,7 +58,7 @@ async function nmLoadDeals(g,dealsP,box){box=box||$12('#nmDeals');if(!box||!deal
   box.innerHTML='<div class="rank"><h3>🔥 '+T('מבצעים בסניפים הקרובים','Deals at nearby branches')+'</h3>'+
     '<p class="muted-note" style="margin:0 0 6px">'+T('מקבצי המבצעים הרשמיים של הרשתות (מתעדכן כל שעה). מבצעי מועדון ובכרטיס אשראי לא מופיעים. כדאי לוודא בקופה.','From the chains\' official deal files (updated hourly). Club and card-only deals are not shown.')+'</p>'+
     list.map((x,i)=>{const s=x.store;const km=g&&s.lat!=null?distKm(g.lat,g.lng,s.lat,s.lng):null;
-      return '<details class="nmdl"'+(i===0?' open':'')+'><summary><span class="grow"><b>'+esc(s.chain_name||s.chain||'')+'</b> · '+x.deals.length+' '+T('מבצעים','deals')+'<small>'+esc(srvAddr(s))+dist(km)+'</small></span>'+
+      return '<details class="nmdl"'+(i===0?' open':'')+'><summary><span class="grow"><b>'+(window.logo103?logo103(s.chain_name||s.chain||''):'')+esc(s.chain_name||s.chain||'')+'</b> · '+x.deals.length+' '+T('מבצעים','deals')+'<small>'+esc(srvAddr(s))+dist(km)+'</small>'+(window.hr103?hr103(s):'')+'</span>'+
         '<a class="mini" href="'+esc(wazeUrl([s.chain_name,s.address,s.city].filter(Boolean).join(' ')))+'" target="_blank" rel="noopener">🧭 Waze</a></summary>'+
         x.deals.map(p=>'<div class="merow"><span>🏷️</span><span class="grow"><b>'+esc(p.name||'')+'</b><small>'+esc(p.text||'')+(p.more>0?' · '+T('ועוד '+p.more+' מוצרים','+'+p.more+' more items'):'')+until(p.until)+'</small></span>'+
           '<span class="nmdp"><s>'+fmtPrice(p.regular)+'</s><b>'+(p.qty>1?p.qty+' '+T('יח׳ ב-','for ')+fmtPrice(p.deal_price):fmtPrice(p.deal_price))+'</b>'+(p.pct>0?'<small>−'+p.pct+'%</small>':'')+'</span></div>').join('')+

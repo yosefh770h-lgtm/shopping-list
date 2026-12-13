@@ -64,7 +64,7 @@ function chainsHtml(){const p=U().p;let list=p.chain?allChains:V.chains;
   const u=U();
   return '<div class="upd95c">'+list.map(c=>{const on=p.chain===c.chain&&(!p.cname||p.cname===c.name);
     const f=followOf(c.chain,c.name,p),fol=u.follow.some(x=>sameF(x,f));
-    return '<div class="upd95chip'+(on?' on':'')+(lv95&&c.updated>lv95?' new':'')+'"><button type="button" class="upd95cn" data-u95chain="'+esc(c.chain)+'" data-u95cname="'+esc(c.name)+'" aria-pressed="'+on+'"><b>'+esc(c.name)+'</b>'+
+    return '<div class="upd95chip'+(on?' on':'')+(lv95&&c.updated>lv95?' new':'')+'"><button type="button" class="upd95cn" data-u95chain="'+esc(c.chain)+'" data-u95cname="'+esc(c.name)+'" aria-pressed="'+on+'"><b>'+(window.logo103?logo103(c.name):'')+esc(c.name)+'</b>'+
       '<small>'+(c.updated?ago95(c.updated)+' · ':'')+c.changes+' '+T('שינויים','changes')+(on?' · ✕':'')+'</small></button>'+
       '<button type="button" class="upd95bell'+(fol?' on':'')+'" data-u95fol="'+esc(c.chain)+'" data-u95fname="'+esc(c.name)+'" aria-pressed="'+fol+'" title="'+(fol?T('במעקב — לחיצה מפסיקה','Following — tap to stop'):T('לקבל התראה כשהרשת מעלה מחירים חדשים','Get notified when this chain posts new prices'))+'" aria-label="'+(fol?T('להפסיק לעקוב אחרי ','Unfollow '):T('לעקוב אחרי ','Follow '))+esc(c.name)+'">'+(fol?'🔔':'🔕')+'</button></div>';}).join('')+'</div>'+
     (u.follow.length?'':'<p class="upd95hint">'+T('לוחצים 🔕 ליד רשת כדי לקבל התראה כשהיא מעלה מחירים חדשים.','Tap 🔕 next to a chain to get notified when it posts new prices.')+'</p>');}

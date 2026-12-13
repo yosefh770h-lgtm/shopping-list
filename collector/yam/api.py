@@ -27,11 +27,12 @@ from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from . import chains as C
-from . import db, receipts, seo, watch, xmlparse
+from . import db, logos, receipts, seo, watch, xmlparse
 
+DATA_DIR = os.environ.get("DATA_DIR", "/var/lib/yamshopping")
 DB_PATH = os.environ.get("DB_PATH", os.path.join(os.environ.get("DATA_DIR", "/var/lib/yamshopping"), "prices.db"))
 ORIGINS = os.environ.get("ALLOWED_ORIGINS_REGEX", r"^https://(www\.)?yamshopping\.com$")
 RATE = int(os.environ.get("RATE_PER_MIN", "120"))
@@ -216,6 +217,13 @@ async def limits(req: Request, call_next):
             res.headers["Cache-Control"] = "public, max-age=1800"
         res.headers.update(SEO_HEADERS)
         return res
+    if path.startswith("/logo/"):
+        # 🏷️ סמל רשת: תמונה קטנה שנשמרת במטמון יום — לא נספרת במכסת ה-API (עמוד אחד מציג עשרות סמלים)
+        if blocklist.blocked(ip, peer):
+            return JSONResponse({"error": "הגישה נחסמה"}, status_code=403)
+        res = await call_next(req)
+        res.headers.update(SEC_HEADERS)
+        return res
     bad = _check(ip, peer, via)
     if bad:
         _note(req, ip, peer, site, bad[0])
@@ -224,7 +232,7 @@ async def limits(req: Request, call_next):
     _note(req, ip, peer, site, res.status_code)
     if path.startswith("/receipt"):
         res.headers["Cache-Control"] = "private, no-store"  # קבלה אישית — לא נשמרת בשום מטמון
-    elif res.status_code == 200:
+    elif res.status_code == 200 and "cache-control" not in res.headers:
         res.headers["Cache-Control"] = "public, max-age=300"
     res.headers.update(SEC_HEADERS)
     return res
@@ -882,6 +890,28 @@ def health():
     st = c.execute("select max(last_ok) t, count(*) n from chain_status where last_ok is not null").fetchone()
     return {"ok": True, "stores": c.execute("select count(*) from stores").fetchone()[0],
             "chains": st["n"], "updated": st["t"]}
+
+
+@app.get("/logos")
+def logos_list():
+    """🏷️ הסמלים הרשמיים שנשמרו (yam/logos.py): שם הרשת כפי שמוצג ← קוד, לכתובת /logo/<קוד>"""
+    idx = logos.index(DATA_DIR)
+    return {v.get("name") or C.hebrew(k): k for k, v in idx.items() if v.get("type") and k in logos.SITES}
+
+
+@app.get("/logo/{code}")
+def logo_file(code: str):
+    if code not in logos.SITES:
+        raise HTTPException(404, "אין סמל")
+    k = (logos.index(DATA_DIR).get(code) or {}).get("type")
+    try:
+        with open(os.path.join(DATA_DIR, "logos", code), "rb") as f:
+            b = f.read(logos.MAX_BYTES + 1)
+    except OSError:
+        raise HTTPException(404, "אין סמל")
+    if not k or logos.kind_of(b) != k:
+        raise HTTPException(404, "אין סמל")
+    return Response(b, media_type=logos.TYPES[k], headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/chains")
