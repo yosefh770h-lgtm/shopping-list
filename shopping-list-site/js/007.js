@@ -519,12 +519,12 @@ function renderMe(){
   const shared='<p class="muted-note">🔒 '+T('נשמר בחשבון שלך ומשותף רק עם מי שמחובר לרשימות המשפחתיות שלך.','Saved to your account, shared only with your family list members.')+'</p>';
   if(meTab==='info'){
     const a=me.address;
-    h+='<div class="mecard"><h4>👤 '+T('הפרטים שלי','My details')+'</h4>'+
+    h+='<div class="mecard" id="me7info"><h4>👤 '+T('הפרטים שלי','My details')+'</h4>'+
       '<label class="il" for="meName">'+T('השם שלי (כך יופיע באתר)','My name')+'</label><input id="meName" maxlength="40" value="'+esc((state.user&&state.user.name)||'')+'">'+
       ((state.user&&state.user.email)?'<label class="il">'+T('מייל','Email')+'</label><input value="'+esc(state.user.email)+'" readonly dir="ltr" style="text-align:right">':'')+
       '<label class="il" for="meCity">'+T('העיר שלי (לזמני שבת ולמבצעים באזור)','My city')+'</label><input id="meCity" list="meCityList" maxlength="40" autocomplete="off" placeholder="'+T('התחילו להקליד — למשל בני ברק','Start typing a city')+'" value="'+esc(meData().city||state.city||'')+'"><datalist id="meCityList">'+Object.keys(CITIES).map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
       '<div class="row2"><button id="meSaveInfo">💾 '+T('שמירה','Save')+'</button>'+(sb&&authUser?'<button class="btn sec" id="meCode">🔑 '+T('שינוי קוד כניסה','Change my code')+'</button>':'')+'</div></div>';
-    h+='<div class="mecard"><h4>🚚 '+T('כתובת למשלוח','Delivery address')+'</h4><div class="grid2">'+
+    h+='<div class="mecard" id="me7addr"><h4>🚚 '+T('כתובת למשלוח','Delivery address')+'</h4><div class="grid2">'+
       '<div><label class="il" for="maStreet">'+T('רחוב ומספר','Street & number')+'</label><input id="maStreet" maxlength="80" value="'+esc(a.street||'')+'"></div>'+
       '<div><label class="il" for="maCity">'+T('עיר','City')+'</label><input id="maCity" maxlength="40" list="maCities" value="'+esc(a.city||'')+'"><datalist id="maCities">'+Object.keys(CITIES).map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist></div>'+
       '<div><label class="il" for="maApt">'+T('קומה / דירה / כניסה','Floor / apt')+'</label><input id="maApt" maxlength="40" value="'+esc(a.apt||'')+'"></div>'+

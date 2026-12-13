@@ -10604,3 +10604,10 @@ drop policy if exists "logos read" on public.chain_logos;
 drop policy if exists "logos staff" on public.chain_logos;
 create policy "logos read" on public.chain_logos for select using (true);
 create policy "logos staff" on public.chain_logos for all using (public.is_staff()) with check (public.is_staff());
+/* ---------- 👤 תמונת פרופיל (רשות) — js/104-me.js ----------
+   תמונה קטנה (JPEG 192×192 כ-data URL) שהמשתמש העלה באזור האישי. רק הוא קורא וכותב (profiles self read/update),
+   לא מוצגת לאף משתמש אחר, ונמחקת עם החשבון (on delete cascade). */
+alter table public.profiles add column if not exists avatar text;
+alter table public.profiles drop constraint if exists profiles_avatar_chk;
+alter table public.profiles add constraint profiles_avatar_chk check (avatar is null or (length(avatar) <= 40000 and avatar like 'data:image/jpeg;base64,%'));
+grant update (avatar) on public.profiles to authenticated;
