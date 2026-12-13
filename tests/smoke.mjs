@@ -3939,6 +3939,59 @@ await test('🪄 אשף הגדרה בפתיחה הראשונה: פשוט/מלא,
   await ctx.close();
 });
 
+await test('📲 כניסה ראשונה מטלפון: להוריד את האפליקציה (מומלץ) או להמשיך באתר — פעם אחת בלבד', async () => {
+  const AND = 'Mozilla/5.0 (Linux; Android 14; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  const fresh = async (ua, opts = {}) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: process.env.SHOTS ? 2 : 1, locale: 'he-IL', userAgent: ua, colorScheme: opts.dark ? 'dark' : 'light' });
+    await ctx.route(/supabase\.(co|js)|fonts\.(googleapis|gstatic)|\/api\/prices\//, (r) => r.abort());
+    await ctx.addInitScript(() => { window.__fakeSb = true; });
+    await ctx.addInitScript(STUB);
+    await ctx.addInitScript(() => { Object.defineProperty(window, 'supabase', { configurable: true, get() { return { createClient: () => window.__stub({}) }; } }); });
+    if (opts.init) await ctx.addInitScript(opts.init);
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    return { ctx, page, errors };
+  };
+  // אנדרואיד, פעם ראשונה: השאלה מופיעה מעל מסך הכניסה
+  let { ctx, page, errors } = await fresh(AND);
+  await page.goto(BASE); await page.waitForSelector('#app105', { timeout: 6000 });
+  assert(await page.locator('#app105 [data-go105]').textContent().then((t) => t.includes('מומלץ')), 'אין כפתור הורדה מומלץ');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/1-אנדרואיד-שאלה-בכניסה.png' });
+  await page.click('#app105 [data-go105]'); await page.waitForTimeout(500);
+  assert(await page.locator('#v8Sheet.open #apkDl53').isVisible(), 'חלון ההורדה לא נפתח');
+  assert(await page.evaluate(() => localStorage.getItem('yam_app105')) === 'app', 'הבחירה לא נשמרה');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/2-אנדרואיד-חלון-ההורדה.png' });
+  await page.reload(); await page.waitForTimeout(1800);
+  assert(!(await page.locator('#app105').count()), 'השאלה הופיעה שוב אחרי רענון');
+  assert(!errors.length, errors.join(' | ')); await ctx.close();
+  // "להמשיך באתר" — נסגר ולא חוזר, ומסך הכניסה נשאר
+  ({ ctx, page, errors } = await fresh(AND, { dark: true }));
+  await page.goto(BASE); await page.waitForSelector('#app105', { timeout: 6000 });
+  if (process.env.SHOTS) { await page.evaluate(() => document.body.classList.add('dark')); await page.screenshot({ path: process.env.SHOTS + '/4-אנדרואיד-מצב-כהה.png' }); }
+  await page.click('#app105 .a105 > [data-x165]'); await page.waitForTimeout(300);
+  assert(!(await page.locator('#app105').count()) && await page.evaluate(() => localStorage.getItem('yam_app105')) === 'site', 'להמשיך באתר לא עבד');
+  assert(await page.evaluate(() => document.querySelector('#login').classList.contains('open')), 'מסך הכניסה לא נשאר אחרי "להמשיך באתר"');
+  await ctx.close();
+  // אייפון: הוראות להוספה למסך הבית
+  ({ ctx, page, errors } = await fresh(IOS));
+  await page.goto(BASE); await page.waitForSelector('#app105', { timeout: 6000 });
+  await page.click('#app105 [data-go105]'); await page.waitForTimeout(200);
+  assert(await page.locator('#app105 .a105ios').isVisible(), 'אין הוראות לאייפון');
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/3-אייפון-מסך-הבית.png' });
+  await ctx.close();
+  // לא מוצג: בתוך האפליקציה, במחשב, למי שכבר השתמש, ובקישור עם מטרה (#join)
+  for (const [ua, url, init, why] of [
+    [AND + ' YamShoppingApp/2.3', BASE, null, 'בתוך האפליקציה'],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', BASE, null, 'במחשב'],
+    [AND, BASE, () => { if (!localStorage.getItem('yamh_prefs')) localStorage.setItem('yamh_prefs', '{}'); }, 'למשתמש ותיק'],
+    [AND, BASE + '#join-' + 'a'.repeat(32), null, 'בקישור הצטרפות']]) {
+    ({ ctx, page, errors } = await fresh(ua, { init }));
+    await page.goto(url); await page.waitForTimeout(1800);
+    assert(!(await page.locator('#app105').count()), 'השאלה הופיעה ' + why);
+    await ctx.close();
+  }
+});
+
 await test('📱 מסכי האבטחה בבק אופיס לא גולשים הצידה בטלפון (נתיב ארוך, IPv6, מייל ארוך)', async () => {
   const { ctx, page, errors } = await newPage({ viewport: { width: 360, height: 780 } });
   const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
