@@ -39,7 +39,7 @@ async function myStLoadCity(){const c=mySt.city.trim(),f=mySt.filter.trim();if(!
   myStDrawPick();}
 /* תוצאה: סניף אחד — המוצרים שנמצאו בו */
 function myStDrawOne(d){const cur=myCurrency();const s=d.store||{};
-  let h='<div class="mystres1"><p class="muted-note">🏪 <b>'+esc(myStLabel(s))+'</b>'+(myStAddr(s)?' · '+esc(myStAddr(s)):'')+'</p>';
+  let h='<div class="mystres1"><p class="muted-note">'+(window.logo103?logo103(s.chain_name):'🏪 ')+'<b>'+esc(myStLabel(s))+'</b>'+(myStAddr(s)?' · '+esc(myStAddr(s)):'')+(window.hr103?' '+hr103(s):'')+'</p>';
   (d.items||[]).forEach(it=>{
     h+=(d.items.length>1?'<h4 class="mysth">'+esc(it.q)+(it.qty>1?' ×'+it.qty:'')+'</h4>':'');
     h+=it.matches&&it.matches.length?it.matches.map((m,i)=>'<div class="merow"><span>'+(i===0?'✅':'▫️')+'</span>'+thumb53(m.code,m.name,it.q)+'<span class="grow">'+esc(m.name)+'<small>'+(m.deal?'🔥 '+esc(m.deal.text||T('מבצע','deal'))+(m.deal.until?' · '+T('עד ','until ')+esc(m.deal.until):''):'')+(m.pack?eggTag(m.pack,cur):unitTag18(m.name,m.price,cur,m.deal?' · ':''))+'</small></span><b>'+(m.deal&&m.cost<m.regular?'<s class="was18">'+fmtPrice(m.regular,cur)+'</s> ':'')+fmtPrice(m.cost,cur)+'</b></div>').join(''):'<p class="muted-note">🤷 '+T('לא נמצא בחנות הזו','Not found in this store')+'</p>';});
@@ -51,7 +51,7 @@ function myStDrawMany(d){const cur=myCurrency();const MED=['🥇','🥈','🥉']
   let h='';
   if(best&&worst&&worst.total>best.total)h+='<p class="up18best">✅ '+T('הכי זול: '+esc(myStLabel(best))+' — '+fmtPrice(best.total,cur)+'. חוסכים '+fmtPrice(rnd2(worst.total-best.total),cur)+' לעומת היקר.','Cheapest: '+esc(myStLabel(best)))+'</p>';
   h+=st.map((s,i)=>{const one=n===1?s.lines[0]:null;const save=rnd2(s.regular-s.total);
-    return '<div class="rkrow"><span class="rkn">'+(s.found?(MED[i]||(i+1)):'—')+'</span><span><b>'+esc(s.chain_name)+'</b> '+esc(s.name||'')+'<small> · '+esc(myStAddr(s))+'</small></span><span class="amt">'+(s.found?(save>0?'<s class="was18">'+fmtPrice(s.regular,cur)+'</s> ':'')+fmtPrice(s.total,cur):'—')+'</span>'+
+    return '<div class="rkrow"><span class="rkn">'+(s.found?(MED[i]||(i+1)):'—')+'</span><span><b>'+(window.logo103?logo103(s.chain_name):'')+esc(s.chain_name)+'</b> '+esc(s.name||'')+'<small> · '+esc(myStAddr(s))+'</small>'+(window.hr103?hr103(s):'')+'</span><span class="amt">'+(s.found?(save>0?'<s class="was18">'+fmtPrice(s.regular,cur)+'</s> ':'')+fmtPrice(s.total,cur):'—')+'</span>'+
       '<small>'+(one?(one.found?thumb53(one.code,one.name,one.q,'xs')+esc(one.name)+(one.deal?' · 🔥 '+esc(one.deal.text||''):''):T('אין בחנות','not in this store')):T('יש מחיר ל-'+s.found+' מתוך '+n+' מוצרים',s.found+' of '+n+' items')+(save>0?' · 🔥 '+T('חוסכים ','save ')+fmtPrice(save,cur):''))+'</small></div>';}).join('');
   if(n>1){const cols=st.slice(0,MYST_MAX);
     h+='<div class="mysttw"><table class="mysttab"><thead><tr><th>'+T('מוצר','Item')+'</th>'+cols.map(s=>'<th>'+esc(s.chain_name)+'<small>'+esc(s.name||'')+'</small></th>').join('')+'</tr></thead><tbody>'+

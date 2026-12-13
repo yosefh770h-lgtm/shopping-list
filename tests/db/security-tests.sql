@@ -2398,3 +2398,23 @@ do $$ begin
   reset role;
 end $$;
 select 'PASS auth_user_state server-only';
+-- 🕐 store_hours + chain_logos
+do $$ begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+  insert into public.store_hours(store, kind) values ('7290000000000-001', 'open');
+  insert into public.store_hours(store, kind, sunthu, fri) values ('7290000000000-001', 'hours', '07:00-23:00', '07:00-14:00');
+  begin insert into public.store_hours(store, kind, sunthu) values ('s', 'hours', '7 עד 11'); raise exception 'FAIL bad hours accepted'; exception when check_violation then null; end;
+  begin insert into public.store_hours(store, kind, user_id) values ('s', 'open', '00000000-0000-0000-0000-000000000001'); raise exception 'FAIL report as other user'; exception when insufficient_privilege then null; end;
+  begin insert into public.store_hours(store, kind, note, until) values ('s', 'special', 'סגור בחג', current_date + 400); raise exception 'FAIL far until'; exception when insufficient_privilege then null; end;
+  begin perform 1 from public.store_hours; if found then raise exception 'FAIL users read store_hours directly'; end if; exception when insufficient_privilege then null; end;
+  if (select count(*) from public.store_hours_get(array['7290000000000-001'])) <> 2 then raise exception 'FAIL store_hours_get count'; end if;
+  begin insert into public.chain_logos(name, logo) values ('x', 'data:image/png;base64,AAAA'); raise exception 'FAIL user wrote chain logo'; exception when insufficient_privilege then null; end;
+  set local role anon;
+  perform set_config('request.jwt.claim.sub', '', true);
+  if (select count(*) from public.store_hours_get(array['7290000000000-001'])) <> 2 then raise exception 'FAIL anon store_hours_get'; end if;
+  if exists (select 1 from public.store_hours_get(array['7290000000000-001']) where mine) then raise exception 'FAIL anon sees mine'; end if;
+  begin insert into public.store_hours(store, kind) values ('s', 'open'); raise exception 'FAIL anon reported'; exception when insufficient_privilege then null; end;
+  reset role;
+end $$;
+select 'PASS store_hours + chain_logos';
