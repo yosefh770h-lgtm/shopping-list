@@ -19,7 +19,7 @@ import time
 import traceback
 
 from . import chains as C
-from . import db, geo, geoip, scrape, shabbat, watch, xmlparse
+from . import db, geo, geoip, logos, scrape, shabbat, watch, xmlparse
 from .supa import Supa, iso
 
 log = logging.getLogger("yam")
@@ -379,6 +379,11 @@ class Runner:
                 geo.geocode_cities(self.con, max_new=20 if self.mode == "test" else 300)
             except Exception as e:
                 log.warning("מיקום סניפים: %s", e)
+        if self.mode == "full":
+            try:  # 🏷️ הסמל הרשמי של כל רשת מהאתר שלה — פעם בשבוע לכל רשת (yam/logos.py)
+                logos.refresh(self.data)
+            except Exception as e:
+                log.warning("סמלי רשתות: %s", e)
         if self.mode == "test":
             db.rebuild_popularity(self.con)
         self.heartbeat(seconds=int(time.time() - started))

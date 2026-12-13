@@ -18,11 +18,17 @@ function loadLogos(){if(logosLoaded||typeof sb==='undefined'||!sb)return;logosLo
   cachedLoad('chainlogos103',6*HOUR_MS,async()=>{const {data:d,error}=await sb.from('chain_logos').select('name,logo').limit(300);return error?null:(d||[]);},
     d=>{const m={};(d||[]).forEach(x=>{if(x&&x.name&&x.logo)m[x.name]=x.logo;});const ch=JSON.stringify(Object.keys(m))!==JSON.stringify(Object.keys(logos));logos=m;if(ch)paintLogos();})
     .catch(()=>{logosLoaded=false;});}
-const logoSrc=n=>safeImg(logos[n])||(typeof chainLogo==='function'?chainLogo(n):'');
+/* 🏷️ הסמל הרשמי מהאתר של הרשת (השרת בישראל מוריד אותו פעם בשבוע, collector/yam/logos.py). שם עם תוספת ("שופרסל דיל") — לפי שם הרשת שבתחילתו */
+let srvLogos={},srvLogosAsked=false;
+function loadSrvLogos(){if(srvLogosAsked||typeof priceApi!=='function'||!(window.srvShown&&srvShown()))return;srvLogosAsked=true;
+  priceApi('/logos').then(d=>{if(d&&typeof d==='object'&&!Array.isArray(d)){srvLogos=d;paintLogos();}}).catch(()=>{srvLogosAsked=false;});}
+function srvLogo(n){let best='';Object.keys(srvLogos).forEach(k=>{if((n===k||n.indexOf(k+' ')===0)&&k.length>best.length)best=k;});
+  const code=best&&srvLogos[best];return code&&/^[A-Z0-9_]+$/.test(code)?PRICE_API+'/logo/'+code:'';}
+const logoSrc=n=>safeImg(logos[n])||(typeof chainLogo==='function'?chainLogo(n):'')||srvLogo(n);
 const hue=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))%360;return h;};
 window.logo103=function(name){name=String(name||'').trim();if(!name)return '';
   return '<span class="lg103" data-lg103="'+esc(name)+'" aria-hidden="true">'+inner(name)+'</span>';};
-function inner(name){const s=logoSrc(name);if(s)return '<img src="'+esc(s)+'" alt="" loading="lazy">';
+function inner(name){const s=logoSrc(name);if(s)return '<img src="'+esc(s)+'" alt="" loading="lazy" data-lg103f="1">';
   const ch=(name.replace(/^[^\p{L}\p{N}]+/u,'')[0]||'?');return '<i style="background:hsl('+hue(name)+',45%,42%)">'+esc(ch)+'</i>';}
 function paintLogos(){document.querySelectorAll('[data-lg103]').forEach(e=>{e.innerHTML=inner(e.dataset.lg103);});}
 
@@ -136,10 +142,13 @@ document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
     send(kd==='hours'?{kind:'hours',sunthu:r.sunthu,fri:r.fri,sat:r.sat}:kd==='special'?{kind:'special',note:r.note,until:r.until}:{kind:kd});return;}
   const del=t.closest('[data-hr103del]');if(del){(async()=>{const {error}=await sb.from('store_hours').delete().eq('id',+del.dataset.hr103del);
     if(error){flash('⚠️ '+error.message);return;}asked.delete(cur.k);data[cur.k]=null;queue.add(cur.k);await fetchQ();redraw();})();}},true);
+/* סמל שלא נטען — חוזרים לאות הצבעונית */
+document.addEventListener('error',e=>{const im=e.target;if(!im||!im.dataset||!im.dataset.lg103f)return;const w=im.closest('[data-lg103]');if(!w)return;const n=w.dataset.lg103;
+  const ch=(n.replace(/^[^\p{L}\p{N}]+/u,'')[0]||'?');w.innerHTML='<i style="background:hsl('+hue(n)+',45%,42%)">'+esc(ch)+'</i>';},true);
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.closest||!t.closest('#v8SheetBody'))return;
   if(t.id==='hr103logo'){logoUp(t.files&&t.files[0]);return;}
   const m=/^(sunthu|fri|sat)x$/.exec(t.dataset&&t.dataset.h||'');if(m)t.closest('.hr103row').querySelectorAll('input[type=time]').forEach(i=>i.disabled=t.checked);});
 /* כל דקה: "פתוח עד..." משתנה לבד, ודיווח "פתוח עכשיו" נעלם אחרי שעתיים */
 setInterval(()=>{if(document.visibilityState==='visible')Object.keys(data).forEach(paint);},60000);
-setTimeout(loadLogos,1500);
+setTimeout(()=>{loadLogos();loadSrvLogos();},1500);
 })();

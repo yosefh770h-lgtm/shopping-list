@@ -10593,7 +10593,7 @@ $$;
 revoke all on function public.store_hours_get(text[]) from public;
 grant execute on function public.store_hours_get(text[]) to anon, authenticated;
 
--- לוגו לרשתות של שרת המחירים, לפי השם שמוצג (כל סופר בשם שלו — "שופרסל דיל" לחוד). רק הצוות מעלה; כולם רואים
+-- לוגו לרשתות של שרת המחירים, לפי השם שמוצג (כל סופר בשם שלו — "שופרסל דיל" לחוד). רק הצוות מעלה (משתמשים רגילים לא); כולם רואים
 create table if not exists public.chain_logos (
   name text primary key check (char_length(name) between 1 and 60),
   logo text not null check (char_length(logo) <= 60000 and logo ~ '^data:image/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$'),
