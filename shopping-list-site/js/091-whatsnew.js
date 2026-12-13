@@ -193,44 +193,59 @@ async function openWhatsNew(tab){
     if(e.target.closest('[data-wn91up]')){const s=$91('#apkGo56');if(s)s.click();else location.href='/#apk';}};}
 window.openWhatsNew=openWhatsNew;
 
-/* ---------- 🔔 הודעה אחת אחרי עדכון גרסה: כרטיס לכל שינוי, עם ציור קטן שמראה איך זה נראה ----------
-   מוצגת פעם אחת למי שכבר היה באתר בגרסה קודמת (לא למשתמש חדש, ולא באפליקציה, שיש לה חלון משלה).
-   מי שפספס כמה גרסאות מקבל את כולן בהודעה אחת. מדפדפים ב"הבא" או בהחלקה, והאחרון "הבנתי, תודה".
-   הציורים בנויים מ-HTML ולא מתמונות (נטפרי חוסם תמונות), בצבעי האתר, ומתאימים למצב כהה.
-   כשמוסיפים שורה ל-CHANGELOG: מוסיפים כאן ציור עם אותה כותרת (מה שלפני " — "). בלי ציור — הכרטיס מציג אייקון כללי */
-const pill91=(t,c)=>'<span class="vp91" style="--c:'+c+'">'+t+'</span>';
-const PIC91={
-  'שעות פתיחה ליד כל סניף':'<div class="vm91 row"><span class="vl91" style="--c:#2f7d4f">ש</span><div><b>הסניף ליד הבית</b><small>רחוב הרצל 12</small></div>'+pill91('פתוח עד 21:00','#1f8a4c')+'</div>'+
-    '<div class="vm91 row dim"><span class="vl91" style="--c:#b5472f">ר</span><div><b>הסניף במרכז</b><small>שדרות העצמאות 3</small></div>'+pill91('נפתח ב-07:00','#8a6a1f')+'</div><div class="vk91">✓ מאומת ע״י 3 קונים</div>',
-  'נקודות גם על דיווח שעות':'<div class="vpt91"><div><span>+2</span><small>דיווח ראשון</small></div><div class="s"><span>+1</span><small>אישור</small></div><div class="s"><span>+1</span><small>אישור</small></div></div>',
-  'לוגו לכל רשת':'<div class="vlg91">'+[['#2f7d4f','ש'],['#b5472f','ר'],['#2f5fa8','י'],['#8a3fa0','ח']].map(x=>'<span class="vl91 big" style="--c:'+x[0]+'">'+x[1]+'</span>').join('')+'</div>',
-  'אזור אישי מסודר':'<div class="vm91 me"><span class="vav91"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="9" r="4" fill="currentColor"/><path d="M4 21c1.5-4.5 4.5-6 8-6s6.5 1.5 8 6" fill="currentColor"/></svg></span><div><b>השם שלך</b><small>הפרופיל מולא ב-80%</small></div></div>'+
-    ['הפרטים שלי','כתובת למשלוח','החשבון'].map(t=>'<div class="vm91 line"><span>'+t+'</span><i>‹</i></div>').join(''),
-  'שיתוף סיכום החודש':'<div class="vm91 sum"><small>סיכום החודש</small><b>₪1,240</b><small>חסכתם ₪96 לעומת החודש שעבר</small></div><div class="vsh91">'+['וואטסאפ','מייל','העתקה'].map(t=>'<span>'+t+'</span>').join('')+'</div>'};
+/* ---------- 🔔 אחרי עדכון גרסה: הודעה קטנה בתחתית, ו"תראו לי" = סיור על המסך עצמו ----------
+   בלי חלון קופץ באמצע העבודה. ההודעה מופיעה פעם אחת למי שכבר היה באתר בגרסה קודמת (לא למשתמש חדש, ולא באפליקציה, שיש לה חלון משלה),
+   ומי שפספס כמה גרסאות מקבל את כולן יחד. "תראו לי" מאיר בכל צעד את המקום האמיתי באתר שבו נמצא השינוי, עם הסבר קצר.
+   כשמוסיפים שורה ל-CHANGELOG: מוסיפים כאן צעד עם אותה כותרת (מה שלפני " — "): sel = מה להאיר (הראשון שגלוי), where = איפה זה נמצא.
+   שינוי בלי צעד (או שהמקום לא גלוי במסך) מוצג באמצע המסך, בלי הארה */
+const TOUR91={
+  'שעות פתיחה ליד כל סניף':{sel:['.tab[data-t="prices"]'],where:'מחירים וחנויות'},
+  'נקודות גם על דיווח שעות':{sel:['.tab[data-t="prices"]'],where:'מחירים וחנויות ← שעות הפתיחה של הסניף'},
+  'לוגו לכל רשת':{sel:['.tab[data-t="prices"]'],where:'מחירים וחנויות'},
+  'אזור אישי מסודר':{sel:['#r2av','.r2pc','#btnMenu'],where:'האזור האישי'},
+  'שיתוף סיכום החודש':{sel:['.tab[data-t="home"]'],where:'הבית שלי ← תקציב הבית'}};
+const vis91=el=>{if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(el).visibility!=='hidden';};
+function tour91(items,done){let k=0;
+  const sp=document.createElement('div'),tip=document.createElement('div');sp.className='sp91';tip.className='tp91';
+  tip.setAttribute('role','dialog');tip.setAttribute('aria-modal','true');tip.setAttribute('aria-labelledby','tp91h');
+  document.body.append(sp,tip);
+  const end=()=>{removeEventListener('resize',place);document.removeEventListener('keydown',key);sp.remove();tip.remove();done();};
+  function place(){const it=items[k],t=TOUR91[it.t],el=t&&t.sel.map(x=>document.querySelector(x)).find(vis91);
+    tip.style.cssText='';tip.className='tp91';
+    if(!el){sp.className='sp91 none';sp.style.cssText='';tip.classList.add('mid');return;}
+    const r=el.getBoundingClientRect(),pad=6;sp.className='sp91';
+    sp.style.cssText='left:'+(r.left-pad)+'px;top:'+(r.top-pad)+'px;width:'+(r.width+pad*2)+'px;height:'+(r.height+pad*2)+'px';
+    const tw=Math.min(320,innerWidth-24),th=tip.offsetHeight,cx=r.left+r.width/2;
+    let left=Math.max(12,Math.min(innerWidth-tw-12,cx-tw/2));const below=r.top+r.height/2<innerHeight/2;
+    tip.classList.add(below?'up':'down');tip.style.width=tw+'px';tip.style.left=left+'px';
+    tip.style.top=(below?r.bottom+pad+12:Math.max(12,r.top-pad-12-th))+'px';tip.style.setProperty('--ax',Math.max(18,Math.min(tw-18,cx-left))+'px');}
+  function draw(){const it=items[k],t=TOUR91[it.t],last=k===items.length-1;
+    tip.innerHTML='<small>'+L('חדש','New')+(items.length>1?' · '+(k+1)+' '+L('מתוך','of')+' '+items.length:'')+'</small>'+
+      (it.t?'<b id="tp91h">'+esc(it.t)+'</b>':'<b id="tp91h">'+L('מה התחדש באתר','What\'s new')+'</b>')+'<p>'+esc(it.d)+'</p>'+
+      (t&&t.where?'<p class="tp91w">'+L('איפה: ','Where: ')+esc(t.where)+'</p>':'')+
+      '<div class="tp91n">'+(last?'<button type="button" data-tp91all>'+L('לכל העדכונים','All updates')+'</button>':'<button type="button" data-tp91x>'+L('דילוג','Skip')+'</button>')+
+      '<button type="button" class="go" data-tp91go>'+(last?L('סיום','Done'):L('הבא','Next'))+'</button></div>';
+    place();requestAnimationFrame(place);const g=tip.querySelector('[data-tp91go]');if(g)g.focus();}
+  const key=e=>{if(e.key==='Escape')end();};
+  tip.onclick=e=>{if(e.target.closest('[data-tp91x]'))end();else if(e.target.closest('[data-tp91all]')){end();openWhatsNew('site');}
+    else if(e.target.closest('[data-tp91go]')){if(k<items.length-1){k++;draw();}else end();}};
+  sp.onclick=end;addEventListener('resize',place);document.addEventListener('keydown',key);draw();}
 setTimeout(()=>{try{const seenV=localStorage.getItem('yam_ver_seen');if(seenV===APP_VERSION||!state.user)return;
   const done=()=>{try{localStorage.setItem('yam_ver_seen',APP_VERSION);}catch(e){}};
   if(myApp||myOff||!seenV){done();return;}
-  const pop=$91('#updPop');if(!pop||!pop.hidden)return;
+  const pop=$91('#updPop');if(pop&&!pop.hidden)return;
   const from=parseFloat(seenV)||0,vers=CHANGELOG.filter(c=>parseFloat(c[0])>from);if(!vers.length){done();return;}
   const items=[].concat.apply([],vers.map(c=>lines91(c[3]))).slice(0,8).map(x=>{x=x.replace(/^[\p{Extended_Pictographic}️‍\s]+/u,'');const i=x.indexOf(' — ');
     return i>0&&i<48?{t:x.slice(0,i),d:x.slice(i+3)}:{t:'',d:x};});
-  const title=$91('#updTitle'),body=$91('#updBody'),ok=$91('#updOk'),hint=$91('#updHint'),t0=title.textContent,ok0=ok.textContent,prev=ok.onclick;
-  let k=0;
-  const draw=()=>{const it=items[k];
-    body.innerHTML='<div class="vn91" aria-live="polite"><div class="vpic91">'+(PIC91[it.t]||'<div class="vgen91">✦</div>')+'</div>'+
-      (it.t?'<h4>'+esc(it.t)+'</h4>':'')+'<p>'+esc(it.d)+'</p>'+
-      '<div class="vnav91">'+(items.length>1?'<span class="vdots91">'+items.map((x,i)=>'<button type="button" data-vn91i="'+i+'" aria-label="'+(i+1)+'"'+(i===k?' class="on" aria-current="true"':'')+'></button>').join('')+'</span>':'')+
-      '<button type="button" class="vn91all" data-vn91all>'+L('לכל העדכונים','All updates')+'</button></div></div>';
-    ok.textContent=k<items.length-1?L('הבא','Next'):L('הבנתי, תודה','Got it');};
-  title.textContent=L('מה התחדש באתר','What\'s new on the site')+' · '+L('גרסה ','v')+APP_VERSION;
-  hint.hidden=true;ok.disabled=false;draw();pop.hidden=false;body.scrollTop=0;
-  const close=()=>{done();pop.hidden=true;title.textContent=t0;ok.textContent=ok0;ok.onclick=prev;body.onclick=body.ontouchstart=body.ontouchend=null;};
-  ok.onclick=()=>{if(k<items.length-1){k++;draw();}else close();};
-  body.onclick=e=>{const d=e.target.closest('[data-vn91i]');if(d){k=+d.dataset.vn91i;draw();return;}if(e.target.closest('[data-vn91all]')){close();openWhatsNew('site');}};
-  /* החלקה: ימינה/שמאלה (בעברית — החלקה שמאלה = הבא) */
-  let x0=null;body.ontouchstart=e=>{x0=e.touches[0].clientX;};
-  body.ontouchend=e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<40)return;
-    k=Math.max(0,Math.min(items.length-1,k+(dx<0?1:-1)));draw();};
+  const names=items.map(x=>x.t).filter(Boolean).slice(0,3);
+  const n=items.length,ts=document.createElement('div');ts.className='ts91';ts.setAttribute('role','status');
+  ts.innerHTML='<span class="ts91i" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>'+
+    '<div><b>'+(n>1?n+' '+L('שיפורים חדשים באתר','new improvements'):L('שיפור חדש באתר','A new improvement'))+'</b><span>'+esc(names.join(', '))+'</span></div>'+
+    '<button type="button" class="go" data-ts91go>'+L('תראו לי','Show me')+'</button><button type="button" class="x" data-ts91x aria-label="'+L('סגירה','Close')+'">×</button>';
+  document.body.appendChild(ts);requestAnimationFrame(()=>ts.classList.add('on'));
+  const hide=()=>{clearTimeout(auto);ts.classList.remove('on');setTimeout(()=>ts.remove(),300);};
+  const auto=setTimeout(()=>{done();hide();},30000); /* לא נגעו — נעלמת אחרי חצי דקה ולא חוזרת. אפשר לקרוא הכל ב"מה חדש" שבתפריט */
+  ts.onclick=e=>{if(e.target.closest('[data-ts91x]')){done();hide();}else if(e.target.closest('[data-ts91go]')){hide();tour91(items,done);}};
 }catch(e){}},6000);
 
 /* ---------- ☰ תחתית התפריט: שתי הגרסאות + הקרדיט ---------- */
@@ -266,18 +281,15 @@ const st=document.createElement('style');st.textContent=
   'a.yk91{text-decoration:none;cursor:pointer}.yk91{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:6px auto 2px;color:var(--muted)}.yk91t{font-size:10.5px;line-height:1.2}'+
   '.yk91logo{display:block;color:#14223d;max-width:100%;height:auto;--yk91h:#fff}html.dark .yk91logo,body.dark .yk91logo{color:#fff;--yk91h:#161a22;--yk91t:#fff;--yk91y:#14223d}'+
   '.yk91.big{margin:18px auto 6px;padding:12px 20px 10px;border:1px solid var(--chipbr);border-radius:16px;width:max-content;max-width:100%;box-sizing:border-box;background:linear-gradient(135deg,var(--inputbg),var(--chipbg))}.yk91.big .yk91t{font-size:12px}'+
-  '.vn91{display:grid;gap:8px;text-align:center}.vn91 h4{margin:4px 0 0;font-size:17px;color:var(--text)}.vn91 p{margin:0;font-size:14.5px;line-height:1.65;color:var(--text);min-height:4.9em}'+
-  '.vpic91{background:var(--chat);border:1px solid var(--line);border-radius:16px;padding:14px 12px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:7px;text-align:start}'+
-  '.vm91{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;align-items:center;gap:9px;box-shadow:0 1px 3px rgba(0,0,0,.06)}.vm91>div{flex:1;min-width:0;display:grid}.vm91 b{font-size:13.5px;color:var(--text)}.vm91 small{font-size:11.5px;color:var(--muted)}.vm91.dim{opacity:.75}'+
-  '.vl91{flex:none;width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-size:15px}.vl91.big{width:52px;height:52px;font-size:24px;box-shadow:0 2px 6px rgba(0,0,0,.15)}'+
-  '.vp91{flex:none;font-size:11.5px;font-weight:700;color:var(--c);border:1px solid var(--c);border-radius:20px;padding:3px 8px;background:var(--panel)}.vk91{font-size:12px;font-weight:700;color:#2f6fd0;text-align:center}'+
-  '.vpt91{display:flex;justify-content:center;gap:10px}.vpt91>div{display:grid;justify-items:center;gap:4px}.vpt91 span{direction:ltr;width:64px;height:64px;border-radius:50%;background:#e0a800;color:#fff;font-size:24px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(224,168,0,.4)}.vpt91 .s span{width:48px;height:48px;font-size:18px;background:#c9a23a;margin-top:8px}.vpt91 small{font-size:11.5px;color:var(--muted)}'+
-  '.vlg91{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}'+
-  '.vav91{flex:none;width:42px;height:42px;border-radius:50%;background:var(--hdr2);color:#fff;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}.vm91.me{padding:10px}.vm91.line{justify-content:space-between;padding:7px 12px;font-size:13px;color:var(--text)}.vm91.line i{font-style:normal;color:var(--muted)}'+
-  '.vm91.sum{flex-direction:column;align-items:center;gap:2px}.vm91.sum b{font-size:24px}.vsh91{display:flex;justify-content:center;gap:6px}.vsh91 span{font-size:12px;border:1px solid var(--line);border-radius:20px;padding:5px 11px;background:var(--panel);color:var(--text)}'+
-  '.vgen91{font-size:46px;color:var(--hdr2);text-align:center}'+
-  '.vnav91{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}.vdots91{display:flex;gap:6px}.vdots91 button{width:8px;height:8px;border-radius:8px;border:0;padding:0;background:var(--line);cursor:pointer}.vdots91 button.on{width:22px;background:var(--hdr2)}'+
-  '.vn91all{background:none;border:0;padding:4px 0;font:inherit;font-size:13px;color:var(--hdr2);text-decoration:underline;cursor:pointer;margin-inline-start:auto}'+
+  '.ts91{position:fixed;z-index:85;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;transition:.25s;background:var(--hdr2);color:#fff;border-radius:16px;padding:10px 10px 10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.28);width:max-content;max-width:calc(100vw - 24px)}'+
+  '.ts91.on{transform:translate(-50%,0);opacity:1}@media(min-width:900px){.ts91{bottom:28px}}'+
+  '.ts91i{flex:none;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}.ts91>div{min-width:0;display:grid}.ts91 b{font-size:14.5px}.ts91 span{font-size:12.5px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+  '.ts91 button{font:inherit;cursor:pointer;border:0}.ts91 .go{flex:none;background:#fff;color:var(--hdr2);font-weight:700;font-size:13.5px;border-radius:10px;padding:8px 12px}.ts91 .x{flex:none;background:none;color:#fff;opacity:.75;font-size:20px;padding:0 6px}'+
+  '.sp91{position:fixed;z-index:90;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,25,20,.62),0 0 0 3px #fff;transition:.25s;cursor:pointer}.sp91.none{inset:0;border-radius:0;box-shadow:none;background:rgba(15,25,20,.62)}'+
+  '.tp91{position:fixed;z-index:91;background:var(--panel);color:var(--text);border-radius:16px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.3);box-sizing:border-box;width:320px;max-width:calc(100vw - 24px)}'+
+  '.tp91.mid{left:50%;top:50%;transform:translate(-50%,-50%)}.tp91 small{font-size:11.5px;font-weight:700;color:#c2410c}html.dark .tp91 small,body.dark .tp91 small{color:#f0a36b}.tp91 b{display:block;font-size:16px;margin:4px 0}.tp91 p{margin:0;font-size:13.5px;color:var(--muted);line-height:1.55}.tp91 .tp91w{margin-top:6px;font-size:12.5px;color:var(--text)}'+
+  '.tp91n{display:flex;align-items:center;justify-content:space-between;margin-top:12px}.tp91n button{font:inherit;border:0;background:none;color:var(--muted);font-size:13px;cursor:pointer;padding:6px 0}.tp91n .go{background:var(--hdr2);color:#fff;border-radius:10px;padding:8px 18px;font-weight:700;font-size:13.5px}'+
+  '.tp91:after{content:"";position:absolute;width:14px;height:14px;background:var(--panel);transform:rotate(45deg);left:calc(var(--ax,50%) - 7px)}.tp91.down:after{bottom:-7px}.tp91.up:after{top:-7px}.tp91.mid:after{display:none}'+
   '#verFoot91{border-top:1px solid var(--line);margin-top:4px;padding:6px 0 2px;text-align:center}#hMenu #verBtn91{display:block;width:100%;text-align:center;font-size:11.5px;color:var(--muted);padding:6px 4px}'+
   '.ver16{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;font-size:13px;color:var(--muted);margin:14px 0 0}.ver16 b{color:var(--text)}.ver16 .btn{flex-basis:100%;max-width:320px}';
 document.head.appendChild(st);

@@ -1488,26 +1488,34 @@ await test('📲 התקנת האפליקציה: הכפתור תמיד בראש �
   await app.ctx.close();
 });
 
-await test('🆕 הודעת "מה התחדש": כרטיס עם ציור לכל שינוי, מדפדפים ב"הבא", ורק באתר — לא באפליקציה', async () => {
+await test('🆕 אחרי עדכון גרסה: הודעה קטנה בתחתית, "תראו לי" מאיר כל שינוי במקומו באתר, ורק באתר — לא באפליקציה', async () => {
   const init = () => { localStorage.setItem('yam_ver_seen', '46'); };
-  const { ctx, page, errors } = await newPage({ init });
-  await page.waitForTimeout(7500);
-  const st = () => page.evaluate(() => ({ shown: !document.querySelector('#updPop').hidden, title: document.querySelector('#updTitle').textContent, h: (document.querySelector('#updBody h4') || {}).textContent || '',
-    pic: !!document.querySelector('#updBody .vpic91 .vm91, #updBody .vpic91 .vpt91, #updBody .vpic91 .vlg91'), dots: document.querySelectorAll('#updBody .vdots91 button').length, ok: document.querySelector('#updOk').textContent, txt: document.querySelector('#updBody').textContent, v: APP_VERSION }));
-  let r = await st();
-  assert(r.shown && r.title.includes('מה התחדש באתר') && r.title.includes(r.v), 'ההודעה לא מראה את הגרסה: ' + r.title);
-  assert(r.h && r.pic && r.dots >= 2 && r.ok === 'הבא', 'כרטיס ראשון: ' + JSON.stringify(r).slice(0, 200));
-  const seen = new Set([r.h]);
-  for (let i = 1; i < r.dots; i++) { await page.click('#updOk'); const x = await st(); assert(x.pic && !seen.has(x.h), 'כרטיס ' + (i + 1) + ': ' + x.h); seen.add(x.h); r = x; }
-  assert(r.ok === 'הבנתי, תודה', 'בכרטיס האחרון: ' + r.ok);
-  assert(!/[\u{1F300}-\u{1FAFF}]/u.test(r.txt), 'אימוג\'י בהודעה: ' + r.txt.slice(0, 120));
-  await page.click('#updOk');
-  assert(await page.evaluate(() => document.querySelector('#updPop').hidden && localStorage.getItem('yam_ver_seen') === APP_VERSION && document.querySelector('#updTitle').textContent.trim() === 'מה חדש באתר'), 'אחרי "הבנתי": ' + await page.evaluate(() => JSON.stringify([document.querySelector('#updPop').hidden, localStorage.getItem('yam_ver_seen'), document.querySelector('#updTitle').textContent])));
-  assert(!errors.length, errors.join(' | '));
-  await ctx.close();
+  for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    const { ctx, page, errors } = await newPage({ init, viewport: vp });
+    await page.waitForTimeout(7500);
+    const t = await page.evaluate(() => { const x = document.querySelector('.ts91'); return x && { txt: x.textContent, pop: !document.querySelector('#updPop').hidden }; });
+    assert(t && /שיפורים חדשים באתר/.test(t.txt) && !t.pop, 'אין הודעה קטנה בתחתית: ' + JSON.stringify(t));
+    await page.click('[data-ts91go]');
+    const st = () => page.evaluate(() => { const tp = document.querySelector('.tp91'), sp = document.querySelector('.sp91'); if (!tp) return null;
+      const r = tp.getBoundingClientRect(); return { h: tp.querySelector('b').textContent, go: tp.querySelector('[data-tp91go]').textContent, lit: !sp.classList.contains('none'),
+        inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, txt: tp.textContent }; });
+    let r = await st(), lit = 0; const seen = new Set();
+    for (let i = 0; i < 10 && r; i++) {
+      assert(r.h && !seen.has(r.h) && r.inView, 'צעד ' + (i + 1) + ': ' + JSON.stringify(r));
+      assert(!/[\u{1F300}-\u{1FAFF}]/u.test(r.txt), 'אימוג\'י בסיור: ' + r.txt);
+      seen.add(r.h); if (r.lit) lit++;
+      if (r.go === 'סיום') break;
+      await page.click('[data-tp91go]'); await page.waitForTimeout(100); r = await st();
+    }
+    assert(seen.size >= 3 && lit >= 2 && r.go === 'סיום', 'הסיור: ' + seen.size + ' צעדים, ' + lit + ' מוארים, ' + (r && r.go));
+    await page.click('[data-tp91go]');
+    assert(await page.evaluate(() => !document.querySelector('.tp91,.sp91') && localStorage.getItem('yam_ver_seen') === APP_VERSION), 'אחרי "סיום" הסיור לא נסגר');
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
   const app = await newPage({ init, userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile YamShoppingApp/2.2' });
   await app.page.waitForTimeout(7500);
-  assert(await app.page.evaluate(() => document.querySelector('#updPop').hidden), 'חלון עדכון האתר קופץ גם באפליקציה');
+  assert(await app.page.evaluate(() => !document.querySelector('.ts91') && document.querySelector('#updPop').hidden), 'הודעת העדכון של האתר קופצת גם באפליקציה');
   await app.ctx.close();
 });
 
