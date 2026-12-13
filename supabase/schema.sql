@@ -10528,7 +10528,8 @@ grant execute on function public.my_devices_off_others() to authenticated;
 --   open / closed — "פתוח עכשיו" / "סגור עכשיו" (מוצג כשעתיים)
 --   hours         — שעות קבועות: א׳-ה׳, ו׳, מוצ״ש (טווח "07:00-23:00", "סגור" או ריק = לא ידוע)
 --   special       — הודעה מיוחדת (חג, סגירה, שעות חריגות) עד תאריך
--- store = מזהה הסניף בשרת המחירים. מי דיווח לא נחשף לאף אחד (קוראים רק דרך store_hours_get).
+-- store = מזהה הסניף בשרת המחירים. ליד דיווח מוצג השם מהפרופיל (כמו בדיווחי מחיר); מזהה המשתמש לא נחשף (קוראים רק דרך store_hours_get).
+-- אישור = אותו דיווח ממשתמש אחר. 3 אנשים שונים = מאומת (כחול), פחות = "ככל הנראה" (כתום).
 create table if not exists public.store_hours (
   id bigint generated always as identity primary key,
   store text not null check (char_length(store) between 1 and 60),
@@ -10544,7 +10545,23 @@ create table if not exists public.store_hours (
   check (kind <> 'hours' or (sunthu || fri || sat) <> ''),
   check (kind <> 'special' or (char_length(btrim(note)) >= 3 and until is not null))
 );
+alter table public.store_hours add column if not exists by_name text not null default '' check (char_length(by_name) <= 40);
 create index if not exists store_hours_store on public.store_hours (store, created_at desc);
+-- השם תמיד מהפרופיל; אותו משתמש לא יכול לאשר את אותו דבר פעמיים (פתוח/סגור — פעם בחצי שעה)
+create or replace function public.store_hours_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.by_name := left(public.my_name(), 40);
+  if exists (select 1 from public.store_hours h where h.user_id = new.user_id and h.store = new.store and h.kind = new.kind
+             and (case when new.kind in ('open','closed') then h.created_at > now() - interval '30 minutes'
+                       when new.kind = 'hours' then h.sunthu = new.sunthu and h.fri = new.fri and h.sat = new.sat and h.created_at > now() - interval '180 days'
+                       else h.note = new.note and h.until is not distinct from new.until end)) then
+    raise exception 'כבר דיווחת את זה' using errcode = 'P0001', hint = 'dup';
+  end if;
+  return new;
+end $$;
+drop trigger if exists store_hours_guard on public.store_hours;
+create trigger store_hours_guard before insert on public.store_hours for each row execute function public.store_hours_guard();
 create index if not exists store_hours_user on public.store_hours (user_id, created_at desc);
 alter table public.store_hours enable row level security;
 drop policy if exists "hours add" on public.store_hours;
@@ -10559,10 +10576,12 @@ drop trigger if exists rate_limit on public.store_hours;
 create trigger rate_limit before insert on public.store_hours for each row
   execute function public.rate_limit_guard('user_id', '20', 'יותר מדי דיווחי שעות — נסו שוב בעוד שעה');
 -- קריאה לכולם (גם בלי חשבון): הדיווחים של עד 40 סניפים, בלי מי דיווח. mine = דיווח שלי (כדי שאפשר למחוק)
+drop function if exists public.store_hours_get(text[]);
 create or replace function public.store_hours_get(p_stores text[])
-returns table(id bigint, store text, kind text, sunthu text, fri text, sat text, note text, until date, created_at timestamptz, mine boolean)
+returns table(id bigint, store text, kind text, sunthu text, fri text, sat text, note text, until date, created_at timestamptz, mine boolean, by_name text, who text)
 language sql stable security definer set search_path = public as $$
-  select h.id, h.store, h.kind, h.sunthu, h.fri, h.sat, h.note, h.until, h.created_at, h.user_id = auth.uid()
+  -- who = מזהה מוסתר של המדווח, שונה בכל סניף: רק כדי לספור כמה אנשים שונים אישרו
+  select h.id, h.store, h.kind, h.sunthu, h.fri, h.sat, h.note, h.until, h.created_at, h.user_id = auth.uid(), h.by_name, left(md5(h.user_id::text || ':' || h.store), 10)
   from public.store_hours h
   where h.store = any (p_stores[1:40])
     and (case h.kind when 'hours' then h.created_at > now() - interval '180 days'
