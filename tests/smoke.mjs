@@ -676,6 +676,13 @@ await test('👤 אזור אישי: כרטיס פרופיל, רשימה מקופ
   const L = await page.evaluate(() => { const b = document.querySelector('#meBody'); return { first: b.children[0].className, second: b.children[1].className, secs: [...b.querySelectorAll('.mesec')].map((d) => d.dataset.k), open: [...b.querySelectorAll('.mesec')].some((d) => d.open), me28: !!b.querySelector('.mehero #me28') }; });
   assert(L.first.includes('mehero') && L.second === 'metiles' && L.me28, 'סדר: ' + JSON.stringify(L));
   assert(['me7info', 'me7addr', 'me27alg', 'me26inv', 'me9acct'].every((k) => L.secs.includes(k)) && L.secs[L.secs.length - 1] === 'me9acct' && !L.open, 'רשימה מקופלת: ' + JSON.stringify(L));
+  // טלפון: בלי שורת לשוניות כפולה; דף שאין לו קיצור דרך — שורה ברשימה, ובתוכו חץ חזרה
+  const NV = await page.evaluate(() => ({ seg: getComputedStyle(document.querySelector('#meSeg')).display, links: [...document.querySelectorAll('#meBody [data-golink]')].map((x) => x.dataset.golink) }));
+  assert(NV.seg === 'none' && ['products', 'stores', 'orders', 'habits'].every((k) => NV.links.includes(k)) && !NV.links.includes('budget'), 'ניווט: ' + JSON.stringify(NV));
+  await page.click('[data-golink="stores"]'); await page.waitForTimeout(150);
+  assert(await page.evaluate(() => meTab === 'stores' && !document.querySelector('#me104back').hidden), 'לא עבר לדף החנויות / אין חץ חזרה');
+  await page.click('#me104back'); await page.waitForTimeout(150);
+  assert(await page.evaluate(() => meTab === 'info' && document.querySelector('#me104back').hidden), 'החץ לא חזר לאזור האישי');
   // נפתח — ונשאר פתוח אחרי שמירה (המסך נבנה מחדש)
   await page.click('.mesec[data-k="me7addr"]>summary'); await page.fill('#maStreet', 'הרצל 1'); await page.click('#meSaveAddr'); await page.waitForTimeout(200);
   await page.evaluate(() => renderMe());
