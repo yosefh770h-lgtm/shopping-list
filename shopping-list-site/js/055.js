@@ -128,9 +128,10 @@ function bdHtml(){const b=B(),cur=myCurrency(),m=bdM=bdM||mk(nowTs()),now=mk(now
   return h;}
 function fmtDateShort(ts){try{return new Intl.DateTimeFormat(prefs.lang==='en'?'en-US':'he-IL',{day:'numeric',month:'short'}).format(new Date(ts));}catch(e){return dayKey(ts);}}
 function bdRender(){if(meTab!=='budget')return;const body=$b('#meBody'),y=body?body.scrollTop:0;renderMe();const nb=$b('#meBody');if(nb)nb.scrollTop=y;}
-function bdShareText(){const b=B(),cur=myCurrency(),m=bdM||mk(nowTs()),d=bdMonth(m);
+/* foot=false: בלי שורת האתר בסוף — חלון הבחירה (openShare18) מוסיף אותה עם הקישור */
+function bdShareText(foot){const b=B(),cur=myCurrency(),m=bdM||mk(nowTs()),d=bdMonth(m);
   return '💰 '+T('תקציב הבית — ','Home budget — ')+mName26(m)+'\n'+T('הוצאנו: ','Spent: ')+fmtPrice(d.spent,cur)+(b.limit?' '+T('מתוך','of')+' '+fmtPrice(b.limit,cur):'')+'\n\n'+
-    BD_CATS.filter(c=>d.by[c[0]]).sort((a,c)=>d.by[c[0]]-d.by[a[0]]).map(c=>c[1]+' '+T(c[2],c[3])+': '+fmtPrice(d.by[c[0]],cur)).join('\n')+'\n\n'+T('מתוך ים שופינג — www.yamshopping.com','via yamshopping.com');}
+    BD_CATS.filter(c=>d.by[c[0]]).sort((a,c)=>d.by[c[0]]-d.by[a[0]]).map(c=>c[1]+' '+T(c[2],c[3])+': '+fmtPrice(d.by[c[0]],cur)).join('\n')+(foot===false?'':'\n\n'+T('מתוך ים שופינג — www.yamshopping.com','via yamshopping.com'));}
 
 /* ---------- פעולות ---------- */
 function addExp(amt,cat,note,ts){amt=num(amt);if(!(amt>0&&amt<10000000)){flash('⚠️ '+T('כתבו סכום','Enter an amount'));return null;}
@@ -167,7 +168,12 @@ document.addEventListener('click',async e=>{const t=e.target.closest('#meBody [d
     if(lines.length<2){flash(T('אין עדיין הוצאות לייצא','No expenses to export yet'));return;}
     const inApp=saveTextFile('yam-budget-'+mk(nowTs())+'.csv','text/csv','\ufeff'+lines.map(l=>l.map(q).join(',')).join('\r\n'));
     if(!inApp)flash('📥 '+T('הקובץ הורד — נפתח באקסל','Downloaded — opens in Excel'));return;}
-  if(a==='share'){const txt=bdShareText();if(navigator.share)navigator.share({text:txt}).catch(()=>{});else window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');return;}
+  /* 📤 שיתוף: באפליקציה ובטלפון נפתח חלון השיתוף של הטלפון (וואטסאפ, מייל, SMS...); במחשב — בועת בחירה (וואטסאפ, ג׳ימייל, מייל, SMS, העתקה) */
+  if(a==='share'){const txt=bdShareText(),ya=window.YamApp;
+    if(ya&&typeof ya.shareText==='function'){try{ya.shareText(txt);return;}catch(err){}}
+    if(navigator.share&&matchMedia('(pointer:coarse)').matches){navigator.share({text:txt}).catch(()=>{});return;}
+    if(typeof openShare18==='function'){shAnchor18=t;openShare18({what:T('סיכום החודש','Month summary'),title:T('תקציב הבית — ','Home budget — ')+mName26(bdM||mk(nowTs())),text:bdShareText(false)});return;}
+    window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank','noopener');return;}
   if(a==='savings'){$b('#meOverlay').classList.remove('open');openSavings26();return;}
 },true);
 document.addEventListener('change',e=>{const s=e.target.closest('#meBody [data-bdtc]');if(!s)return;setPaid(s.dataset.bdtc,null,s.value);flash('🏷️ '+T('הקטגוריה עודכנה','Category updated'));bdRender();},true);
