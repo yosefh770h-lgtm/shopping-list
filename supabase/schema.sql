@@ -10620,7 +10620,7 @@ alter table public.profiles drop constraint if exists profiles_phone_chk;
 alter table public.profiles add constraint profiles_phone_chk check (phone is null or phone ~ '^972([2-489][0-9]{7}|[57][0-9]{8})$');
 grant update (phone) on public.profiles to authenticated;
 create index if not exists profiles_phone_idx on public.profiles (phone) where phone is not null;
-create or replace function public.profiles_phone_unverify() returns trigger language plpgsql as $$
+create or replace function public.profiles_phone_unverify() returns trigger language plpgsql set search_path = public as $$
 begin
   if new.phone is distinct from old.phone then new.phone_verified_at := null; end if;
   return new;
