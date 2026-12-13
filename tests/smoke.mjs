@@ -674,7 +674,7 @@ await test('👤 אזור אישי: כרטיס פרופיל, רשימה מקופ
   await page.evaluate(() => { window.__upd = []; const st = __stub({ 'profiles:one': { avatar: null } }); const f = st.from; st.from = (n) => { const c = f(n); if (n !== 'profiles') return c; return new Proxy(c, { get(t, p) { if (p === 'update') return (v) => { window.__upd.push(v); return c; }; return t[p]; } }); }; sb = st; authUser = { id: 'me', email: 'x@y.z' }; openMe('info'); });
   await page.waitForTimeout(300);
   const L = await page.evaluate(() => { const b = document.querySelector('#meBody'); return { first: b.children[0].className, second: b.children[1].className, secs: [...b.querySelectorAll('.mesec')].map((d) => d.dataset.k), open: [...b.querySelectorAll('.mesec')].some((d) => d.open), me28: !!b.querySelector('.mehero #me28') }; });
-  assert(L.first === 'mehero' && L.second === 'metiles' && L.me28, 'סדר: ' + JSON.stringify(L));
+  assert(L.first.includes('mehero') && L.second === 'metiles' && L.me28, 'סדר: ' + JSON.stringify(L));
   assert(['me7info', 'me7addr', 'me27alg', 'me26inv', 'me9acct'].every((k) => L.secs.includes(k)) && L.secs[L.secs.length - 1] === 'me9acct' && !L.open, 'רשימה מקופלת: ' + JSON.stringify(L));
   // נפתח — ונשאר פתוח אחרי שמירה (המסך נבנה מחדש)
   await page.click('.mesec[data-k="me7addr"]>summary'); await page.fill('#maStreet', 'הרצל 1'); await page.click('#meSaveAddr'); await page.waitForTimeout(200);

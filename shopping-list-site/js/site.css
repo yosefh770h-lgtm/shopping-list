@@ -3246,10 +3246,10 @@ body.dark #usb101 .u1st.ok{color:#7ddba7}body.dark #usb101 .u1st.warn{color:#e6b
 #meSeg.meseg button{flex:0 0 auto;background:none;color:var(--muted);font-weight:600;font-size:13.5px;border-radius:0;padding:10px 8px 9px;border-bottom:2px solid transparent;margin-bottom:-1px}
 #meSeg.meseg button.on{background:none;color:var(--accent,var(--hdr2));border-bottom-color:var(--accent,var(--hdr2));font-weight:700}
 #meSeg.meseg button svg{opacity:.85}
-#meBody .mehero,body.r2 #meBody .mehero{background:var(--recv);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:16px;gap:14px;align-items:center;margin-bottom:12px}
-#meBody .mehero .av{width:64px;height:64px;font-size:26px;background:var(--hdr);color:#fff;border:0;padding:0;margin:0;position:relative;cursor:pointer;font-family:inherit;overflow:visible;flex-shrink:0}
-#meBody .mehero .av::after{content:'';position:absolute;bottom:-2px;left:-2px;width:24px;height:24px;border-radius:50%;border:2px solid var(--recv);background:var(--hdr2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center/14px no-repeat}
-#meBody .mehero .av:focus-visible{outline-offset:3px!important;border-radius:50%}
+#meBody .mehero.me104,body.r2 #meBody .mehero.me104{background:var(--recv);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:16px;gap:14px;align-items:center;margin-bottom:12px}
+#meBody #me104av{width:64px;height:64px;font-size:26px;background:var(--hdr);color:#fff;border:0;padding:0;margin:0;position:relative;cursor:pointer;font-family:inherit;overflow:visible;flex-shrink:0}
+#meBody #me104av::after{content:'';position:absolute;bottom:-2px;left:-2px;width:24px;height:24px;border-radius:50%;border:2px solid var(--recv);background:var(--hdr2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h3l2-3h6l2 3h3v11H4z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E") center/14px no-repeat}
+#meBody #me104av:focus-visible{outline-offset:3px!important;border-radius:50%}
 img.av104{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 #r2av.hasimg,.r2pa.hasimg{padding:0}
 .mehi{flex:1 1 auto;min-width:0}
@@ -3298,5 +3298,5 @@ html.r2m body.r2 #meBody{padding-bottom:90px}
   #meSeg.meseg button{text-align:start;border:0;border-radius:10px;padding:10px 12px;margin:0;font-size:14px}
   #meSeg.meseg button.on{background:var(--chat)}
   #meBody{padding:0 20px 24px 24px;border-inline-start:1px solid var(--line)}
-  #meBody .mehero .av{width:72px;height:72px;font-size:30px}
+  #meBody #me104av{width:72px;height:72px;font-size:30px}
 }
