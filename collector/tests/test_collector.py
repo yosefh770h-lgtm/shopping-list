@@ -1864,7 +1864,7 @@ def test_geocode_cities_settlement_only_and_fixes_old_wrong_coords(tmp_path, mon
     pos = lambda k: tuple(con.execute("select lat, lng from stores where key=?", (k,)).fetchone())
     assert pos("1:1") == (32.1046, 35.1745)
     assert pos("1:2") == (None, None)
-    assert calls[0]["city"] == "אריאל" and calls[0]["countrycodes"] == "il"
+    assert calls[0]["city"] == "אריאל" and calls[0]["countrycodes"] == "il,ps"
     n = len(calls)
     assert geo.geocode_cities(con) == 0 and len(calls) == n  # כבר בגרסה החדשה — לא נבדק שוב
 

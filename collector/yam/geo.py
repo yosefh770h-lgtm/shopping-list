@@ -40,8 +40,10 @@ def load_city_codes(con):
 # גרסת החיפוש. 2 (דצמבר 2026): חיפוש לפי "יישוב" בלבד. קודם חיפשו את שם העיר כטקסט חופשי, ו-Nominatim החזיר לפעמים
 # רחוב בשם הזה בעיר אחרת — "אריאל", "אבן יהודה", "מתן" קיבלו מיקום של רחובות בירושלים.
 # 3: גם שכונה לא נחשבת — "אריאל" יצא שכונה ליד רמת גן ו"אורנים" שכונה בירושלים. רק עיר, מועצה, כפר או יישוב קטן.
+# 4: גם יישובים ביהודה ושומרון (ביתר עילית, מודיעין עילית, אריאל). ב-OpenStreetMap הם לא תחת il, אז חיפוש רק ב-il
+#    השאיר אותם בלי מיקום — מחפשים ב-il וב-ps, ותיבת הגבולות שלמטה עדיין מגבילה לאזור.
 # שורות בגרסה ישנה נבדקות שוב, ומיקום הסניפים מתעדכן לפיהן (גם אם כבר היה).
-GEO_V = 3
+GEO_V = 4
 SETTLEMENT = {"city", "town", "village", "hamlet", "municipality", "isolated_dwelling"}
 IL_BOX = (29.3, 33.5, 34.2, 35.95)  # lat מינ׳/מקס׳, lng מינ׳/מקס׳
 
@@ -62,7 +64,7 @@ def _pick(results):
 
 
 def _lookup(s, city):
-    base = {"format": "json", "limit": 5, "countrycodes": "il", "accept-language": "he"}
+    base = {"format": "json", "limit": 5, "countrycodes": "il,ps", "accept-language": "he"}
     for extra in ({"city": city}, {"q": city, "featureType": "settlement"}):
         try:
             r = s.get("https://nominatim.openstreetmap.org/search", params={**base, **extra}, timeout=20)
