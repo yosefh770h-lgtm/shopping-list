@@ -1488,14 +1488,18 @@ await test('📲 התקנת האפליקציה: הכפתור תמיד בראש �
   await app.ctx.close();
 });
 
-await test('🆕 הודעת "מה התחדש": אחת לכל הגרסאות שפוספסו, נקייה, ורק באתר — לא באפליקציה', async () => {
+await test('🆕 הודעת "מה התחדש": כרטיס עם ציור לכל שינוי, מדפדפים ב"הבא", ורק באתר — לא באפליקציה', async () => {
   const init = () => { localStorage.setItem('yam_ver_seen', '46'); };
   const { ctx, page, errors } = await newPage({ init });
   await page.waitForTimeout(7500);
-  const r = await page.evaluate(() => ({ shown: !document.querySelector('#updPop').hidden, title: document.querySelector('#updTitle').textContent, txt: document.querySelector('#updBody').textContent,
-    items: document.querySelectorAll('#updBody li').length, bold: document.querySelectorAll('#updBody li b').length, ok: !document.querySelector('#updOk').disabled, v: APP_VERSION }));
-  assert(r.shown && r.title === 'מה התחדש באתר' && r.txt.includes('גרסה ' + r.v), 'ההודעה לא מראה את הגרסה ' + r.v + ': ' + r.title + ' ' + r.txt.slice(0, 80));
-  assert(r.items >= 1 && r.items <= 8 && r.bold === r.items && r.ok, 'ההודעה: ' + JSON.stringify(r));
+  const st = () => page.evaluate(() => ({ shown: !document.querySelector('#updPop').hidden, title: document.querySelector('#updTitle').textContent, h: (document.querySelector('#updBody h4') || {}).textContent || '',
+    pic: !!document.querySelector('#updBody .vpic91 .vm91, #updBody .vpic91 .vpt91, #updBody .vpic91 .vlg91'), dots: document.querySelectorAll('#updBody .vdots91 button').length, ok: document.querySelector('#updOk').textContent, txt: document.querySelector('#updBody').textContent, v: APP_VERSION }));
+  let r = await st();
+  assert(r.shown && r.title.includes('מה התחדש באתר') && r.title.includes(r.v), 'ההודעה לא מראה את הגרסה: ' + r.title);
+  assert(r.h && r.pic && r.dots >= 2 && r.ok === 'הבא', 'כרטיס ראשון: ' + JSON.stringify(r).slice(0, 200));
+  const seen = new Set([r.h]);
+  for (let i = 1; i < r.dots; i++) { await page.click('#updOk'); const x = await st(); assert(x.pic && !seen.has(x.h), 'כרטיס ' + (i + 1) + ': ' + x.h); seen.add(x.h); r = x; }
+  assert(r.ok === 'הבנתי, תודה', 'בכרטיס האחרון: ' + r.ok);
   assert(!/[\u{1F300}-\u{1FAFF}]/u.test(r.txt), 'אימוג\'י בהודעה: ' + r.txt.slice(0, 120));
   await page.click('#updOk');
   assert(await page.evaluate(() => document.querySelector('#updPop').hidden && localStorage.getItem('yam_ver_seen') === APP_VERSION && document.querySelector('#updTitle').textContent.trim() === 'מה חדש באתר'), 'אחרי "הבנתי": ' + await page.evaluate(() => JSON.stringify([document.querySelector('#updPop').hidden, localStorage.getItem('yam_ver_seen'), document.querySelector('#updTitle').textContent])));
