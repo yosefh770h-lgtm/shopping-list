@@ -2127,7 +2127,9 @@ function setTab(t){tab=t;
   if(t==='stores')openStoresTab();
   if(t==='hist'&&paneStale.hist){paneStale.hist=0;renderHist();}
   if(t==='home'&&paneStale.home){paneStale.home=0;renderHome();}
-  state.lastTab=t;save(true);}
+  state.lastTab=t;save(true);
+  /* 🔄 גרסה חדשה של האתר נטענת במעבר בין מסכים (js/064.js) */
+  try{if(window.onScreen66)onScreen66();}catch(e){}}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 function sendCurrent(){const v=document.querySelector('#inText').value.trim();if(!v)return;
   if(hasProfanity(v)){flash('🙏 נא לכתוב בלשון נקייה');return;}

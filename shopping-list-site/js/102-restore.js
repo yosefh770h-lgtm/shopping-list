@@ -17,7 +17,9 @@
   document.addEventListener('click',later,true);
 
   const gone=(window.__appCrashes||[]).some(o=>o&&o.where==='onRenderProcessGone'&&Date.now()-(+o.at||0)<FRESH);
-  if(!gone)return;
+  /* 🔄 או שהאתר נטען מחדש לבד לגרסה חדשה (js/064.js, גם במעבר בין מסכים) — חוזרים לאותו מסך. ההודעה "עודכן" כבר מגיעה מ-064 */
+  const upd=Date.now()-(+window.__updAt||0)<60000;
+  if(!gone&&!upd)return;
   let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
   if(!d||Date.now()-(+d.t||0)>FRESH)return;
   try{
@@ -37,5 +39,5 @@
     const room=Math.max(document.documentElement.scrollHeight-innerHeight,p?p.scrollHeight-p.clientHeight:0);
     if(room+20<need&&n<30){setTimeout(scroll,300);return;}
     if(p&&d.py)p.scrollTop=d.py;if(d.y)window.scrollTo(0,d.y);
-    if(typeof flash==='function')flash('↩ '+T('חזרת לאותו מקום','Back where you were'));}
+    if(!upd&&typeof flash==='function')flash('↩ '+T('חזרת לאותו מקום','Back where you were'));}
 })();

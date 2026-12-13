@@ -206,6 +206,18 @@ self.addEventListener('fetch', (event) => {
   // כל השאר (השרת של Supabase, גופנים) — לא נוגעים, עובר רגיל
 });
 
+/* 🔄 הדף מצא גרסה חדשה ועומד להיטען מחדש (js/064.js, fresh66): מורידים עכשיו את העמוד החדש עם כל קבצי ה-js שלו, ורק אז עונים.
+   כך גם בקליטה חלשה (כשהטעינה מחדש נופלת לעותק השמור אחרי HOME_TIMEOUT) נפתחת הגרסה החדשה ולא הישנה */
+self.addEventListener('message', (event) => {
+  const d = event.data || {};
+  if (d.type !== 'yam-fresh-home') return;
+  const port = event.ports && event.ports[0];
+  event.waitUntil(fetch('./', { cache: 'no-cache' })
+    .then((res) => (res.ok && res.type === 'basic' && !res.redirected ? storeHome(res).then(() => true) : false))
+    .catch(() => false)
+    .then((ok) => { if (port) port.postMessage({ ok }); }));
+});
+
 // לחיצה על התראה — פותחת את האתר (או עוברת לחלון שכבר פתוח)
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
