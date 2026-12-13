@@ -1953,7 +1953,7 @@ const I18N=[
  ['#shWa','t','💬 וואטסאפ','💬 WhatsApp'],['#shGmail','t','📧 ג׳ימייל','📧 Gmail'],['#shCopy','t','📋 העתקה','📋 Copy'],['#shBackup','t','💾 גיבוי','💾 Backup'],['#shRestore','t','📥 שחזור','📥 Restore'],
  ['#catOverlay .phead b','t','כל המוצרים לפי קטגוריות','All products by category'],['#inCatSearch','p','🔍 חיפוש מוצר...','🔍 Search product...'],
  ['#aboutOverlay .phead b','t','ℹ️ אודות האתר','ℹ️ About'],
- ['#updTitle','t','🆕 מה חדש באתר','🆕 What\'s new'],['#updLater','t','אחר כך','Later'],['#updOk','t','קראתי ✔','I\'ve read it ✔'],['#updHint','t','גללו עד הסוף כדי לאשר 👇','Scroll to the end to confirm 👇'],
+ ['#updTitle','t','מה חדש באתר','What\'s new'],['#updLater','t','אחר כך','Later'],['#updOk','t','קראתי ✔','I\'ve read it ✔'],['#updHint','t','גללו עד הסוף כדי לאשר 👇','Scroll to the end to confirm 👇'],
  ['#intlTitle','t','🌍 שפה, מטבע ומיקום','🌍 Language, currency & location'],
  ['#btnGuest','t','התנסות ללא חשבון','Try without an account'],['#botFab small','t','יאמי','Yami'],['.ruthy-head b','t','יאמי','Yami']
 ];

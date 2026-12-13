@@ -1519,17 +1519,34 @@ await test('📲 התקנת האפליקציה: הכפתור תמיד בראש �
   await app.ctx.close();
 });
 
-await test('🆕 חלון "עודכנו לגרסה": מראה את הגרסה הנוכחית, ורק באתר — לא באפליקציה', async () => {
-  const init = () => { localStorage.setItem('yam_ver_seen', '1'); };
-  const { ctx, page, errors } = await newPage({ init });
-  await page.waitForTimeout(7500);
-  const r = await page.evaluate(() => ({ shown: !document.querySelector('#updPop').hidden, txt: document.querySelector('#updPop').textContent, v: APP_VERSION }));
-  assert(r.shown && r.txt.includes('לגרסה ' + r.v), 'החלון לא מראה את הגרסה ' + r.v + ': ' + r.txt.slice(0, 80));
-  assert(!errors.length, errors.join(' | '));
-  await ctx.close();
+await test('🆕 אחרי עדכון גרסה: הודעה קטנה בתחתית, "תראו לי" מאיר כל שינוי במקומו באתר, ורק באתר — לא באפליקציה', async () => {
+  const init = () => { localStorage.setItem('yam_ver_seen', '46'); };
+  for (const vp of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    const { ctx, page, errors } = await newPage({ init, viewport: vp });
+    await page.waitForTimeout(7500);
+    const t = await page.evaluate(() => { const x = document.querySelector('.ts91'); return x && { txt: x.textContent, pop: !document.querySelector('#updPop').hidden }; });
+    assert(t && /שיפורים חדשים באתר/.test(t.txt) && !t.pop, 'אין הודעה קטנה בתחתית: ' + JSON.stringify(t));
+    await page.click('[data-ts91go]');
+    const st = () => page.evaluate(() => { const tp = document.querySelector('.tp91'), sp = document.querySelector('.sp91'); if (!tp) return null;
+      const r = tp.getBoundingClientRect(); return { h: tp.querySelector('b').textContent, go: tp.querySelector('[data-tp91go]').textContent, lit: !sp.classList.contains('none'),
+        inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, txt: tp.textContent }; });
+    let r = await st(), lit = 0; const seen = new Set();
+    for (let i = 0; i < 10 && r; i++) {
+      assert(r.h && !seen.has(r.h) && r.inView, 'צעד ' + (i + 1) + ': ' + JSON.stringify(r));
+      assert(!/[\u{1F300}-\u{1FAFF}]/u.test(r.txt), 'אימוג\'י בסיור: ' + r.txt);
+      seen.add(r.h); if (r.lit) lit++;
+      if (r.go === 'סיום') break;
+      await page.click('[data-tp91go]'); await page.waitForTimeout(100); r = await st();
+    }
+    assert(seen.size >= 3 && lit >= 2 && r.go === 'סיום', 'הסיור: ' + seen.size + ' צעדים, ' + lit + ' מוארים, ' + (r && r.go));
+    await page.click('[data-tp91go]');
+    assert(await page.evaluate(() => !document.querySelector('.tp91,.sp91') && localStorage.getItem('yam_ver_seen') === APP_VERSION), 'אחרי "סיום" הסיור לא נסגר');
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
   const app = await newPage({ init, userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile YamShoppingApp/2.2' });
   await app.page.waitForTimeout(7500);
-  assert(await app.page.evaluate(() => document.querySelector('#updPop').hidden), 'חלון עדכון האתר קופץ גם באפליקציה');
+  assert(await app.page.evaluate(() => !document.querySelector('.ts91') && document.querySelector('#updPop').hidden), 'הודעת העדכון של האתר קופצת גם באפליקציה');
   await app.ctx.close();
 });
 
