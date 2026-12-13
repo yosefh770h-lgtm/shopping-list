@@ -1999,7 +1999,7 @@ await test('🏪 השוואת רשימה בין כל הסניפים בארץ (מ
   assert(asked.some((q) => q.startsWith('/compare') && /city=%D7%91%D7%A0%D7%99/.test(q) && /items=%D7%97%D7%9C%D7%91%7C%D7%91%D7%9E%D7%91%D7%94\*3/.test(q)), 'הבקשה לשרת לא נכונה: ' + asked.join(' , '));
   await page.click('#srvNear'); await page.waitForTimeout(800);
   assert(asked.some((q) => q.startsWith('/compare') && /lat=32\.08/.test(q) && /lng=34\.83/.test(q)), 'קרוב אליי לא שלח מיקום: ' + asked.join(' , '));
-  await page.locator('#srvCmp .srvSt summary').first().click();
+  await page.locator('#srvCmp .srvSt summary .amt').first().click();
   assert(/3 ב-10/.test(await page.locator('#srvCmp .srvSt').first().innerText()), 'המבצע לא מוצג בפירוט הסניף');
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
@@ -2021,7 +2021,8 @@ await test('⚖️ פירות וירקות במשקל: ק״ג ויחידות נ�
   await page.waitForSelector('#srvCmp .srvSt');
   const q = asked.find((x) => x.startsWith('/compare')) || '';
   assert(/עגבניות\*1\.5k/.test(q) && /מלפפון\*0\.36k/.test(q) && /\|חלב/.test(q), 'הבקשה לשרת לא לפי משקל: ' + q);
-  await page.locator('#srvCmp .srvSt summary').first().click(); await page.waitForTimeout(300);
+  /* לוחצים על המחיר: באמצע השורה יש עכשיו את תג שעות הפתיחה (כפתור נפרד שפותח חלון) */
+  await page.locator('#srvCmp .srvSt summary .amt').first().click(); await page.waitForTimeout(300);
   const t = await page.locator('#srvCmp .srvSt').first().innerText();
   assert(/1\.5 ק״ג/.test(t) && /3 יח׳ ≈ 360 גרם/.test(t) && /כמה יצא בקופה/.test(t), 'שורת המשקל לא מוצגת: ' + t);
   const share = await page.evaluate(() => document.querySelector('#srvRes')._share());
