@@ -2422,3 +2422,22 @@ do $$ begin
   reset role;
 end $$;
 select 'PASS store_hours + chain_logos';
+-- 🏅 נקודות על שעות פתיחה: רק אחרי 3 אנשים שונים, הראשון מקבל יותר, ואי אפשר לקרוא לחישוב ישירות
+do $$ declare a0 int; begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+  if coalesce((public.pro_status()->>'hours')::int, -1) <> 0 then raise exception 'FAIL hours points before 3 confirmations'; end if;
+  a0 := (public.pro_status()->>'points')::int;
+  begin perform public.store_hours_points(null); raise exception 'FAIL store_hours_points callable by users'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+  insert into public.store_hours(store, kind, sunthu, fri) values ('7290000000000-001', 'hours', '07:00-23:00', '07:00-14:00');
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+  if (public.pro_status()->>'hours')::int <> 0 then raise exception 'FAIL hours points with only 2 people'; end if;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', true);
+  insert into public.store_hours(store, kind, sunthu, fri) values ('7290000000000-001', 'hours', '07:00-23:00', '07:00-14:00');
+  if (public.pro_status()->>'hours')::int <> 1 then raise exception 'FAIL confirmer got no hours point'; end if;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+  if (public.pro_status()->>'hours')::int <> 1 or (public.pro_status()->>'points')::int <> a0 + 2 then raise exception 'FAIL first reporter points'; end if;
+  reset role;
+end $$;
+select 'PASS store_hours reputation points';

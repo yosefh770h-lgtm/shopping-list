@@ -131,10 +131,24 @@ function layout(){if(typeof meTab==='undefined'||meTab!=='info')return;const b=$
     if(s)d.querySelector('.mess').textContent=s;
     d.addEventListener('toggle',()=>{if(d.open)open104.add(key);else open104.delete(key);});
     d.appendChild(c);list.appendChild(d);});
-  /* הסדר במסך: כרטיס הפרופיל, קיצורי הדרך, הרשימה */
-  b.prepend(list);[b.querySelector(':scope>.metiles'),b.querySelector(':scope>.mehero')].forEach(x=>{if(x)b.prepend(x);});
+  /* בטלפון אין שורת לשוניות (היא כפלה את קיצורי הדרך): לשונית שאין לה קיצור דרך מקבלת כאן שורה משלה */
+  const links=document.createElement('div');links.className='mesecs melinks';
+  const covered={budget:'[data-bdgo]',rep:'[data-q9="rep"]',purchases:'[data-q="purchases"]',providers:'[data-q="providers"]'};
+  document.querySelectorAll('#meSeg [data-metab]').forEach(t=>{const k=t.dataset.metab;if(k==='info'||(covered[k]&&b.querySelector(covered[k])))return;
+    const r=document.createElement('button');r.type='button';r.className='mesec melink';r.dataset.golink=k;
+    r.innerHTML='<span class="mesw"><span class="mest">'+t.innerHTML+'</span>'+(LSUB[k]?'<small class="mess"></small>':'')+'</span>';
+    if(LSUB[k])r.querySelector('.mess').textContent=L(LSUB[k][0],LSUB[k][1]);links.appendChild(r);});
+  /* הסדר במסך: כרטיס הפרופיל, קיצורי הדרך, הדפים האחרים, הרשימה */
+  b.prepend(list);if(links.children.length)b.prepend(links);[b.querySelector(':scope>.metiles'),b.querySelector(':scope>.mehero')].forEach(x=>{if(x)b.prepend(x);});
   paint();}
-if(typeof renderMe==='function'){const _rm=renderMe;renderMe=function(){const r=_rm.apply(this,arguments);try{closeMenu();layout();pull();pullTel();}catch(e){console.warn('me104',e);}return r;};}
+const LSUB={products:['המוצרים שאני קונה','Products I buy'],stores:['איפה אני קונה','Where I shop'],orders:['מתי מזמינים כל שבוע','Regular order times'],habits:['מה קונים ובאיזה קצב','What and how often']};
+/* לחיצה על שורה כזו — עוברים לדף, ובראש החלון מופיע חץ חזרה לאזור האישי */
+document.addEventListener('click',e=>{const g=e.target.closest('#meBody [data-golink]');if(g){e.preventDefault();meTab=g.dataset.golink;renderMe();const b=$('#meBody');if(b)b.scrollTop=0;return;}
+  if(e.target.closest('#me104back')){meTab='info';renderMe();const b=$('#meBody');if(b)b.scrollTop=0;}});
+function backBtn(){const h=$('#meOverlay .phead');if(!h)return;let k=$('#me104back');
+  if(!k){h.insertAdjacentHTML('afterbegin','<button type="button" id="me104back" class="me104back" aria-label="'+L('חזרה לאזור האישי','Back to my area')+'">→</button>');k=$('#me104back');}
+  k.hidden=typeof meTab==='undefined'||meTab==='info';}
+if(typeof renderMe==='function'){const _rm=renderMe;renderMe=function(){const r=_rm.apply(this,arguments);try{closeMenu();backBtn();layout();pull();pullTel();}catch(e){console.warn('me104',e);}return r;};}
 
 /* העיגולים בראש המסך: גם בכניסה, ואחרי שהחשבון נטען */
 const kick=()=>{try{paint();pull();}catch(e){}};

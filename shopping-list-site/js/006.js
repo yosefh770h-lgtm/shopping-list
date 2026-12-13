@@ -626,7 +626,7 @@ function botChips(){
 function renderBotChips(){document.querySelector('#botChips').innerHTML=botChips().map(c=>'<button data-chip="'+esc(c)+'">'+esc(c)+'</button>').join('');}
 function openBot(){document.querySelector('#botSheet').classList.add('open');
   if(!state.bot.length)botSay((botCfg.welcome||('שלום '+(state.user?state.user.name:'')+'! 👩‍🍳 אני יאמי.\nאני עוזרת עם הקניות, הבית וההכנות לשבת — אפשר לכתוב לי הכל, או ללחוץ "עזרה".')));
-  renderBotChips();renderBot();setTimeout(()=>document.querySelector('#botText').focus(),150);}
+  renderBotChips();renderBot();if(!TOUCH_KB)setTimeout(()=>document.querySelector('#botText').focus(),150);}
 document.querySelector('#botFab').onclick=openBot;
 document.querySelector('#botClose').onclick=()=>document.querySelector('#botSheet').classList.remove('open');
 document.querySelector('#botSheet').addEventListener('click',e=>{if(e.target.id==='botSheet')e.target.classList.remove('open');});
@@ -1160,7 +1160,7 @@ function myCurrency(){return (prefs&&CURRENCIES[prefs.currency])?prefs.currency:
 function fmtPrice(v,cur){cur=typeof cur==='string'&&/^[A-Z]{3}$/.test(cur)?cur:'';try{return new Intl.NumberFormat(prefs.lang==='en'?'en-US':'he-IL',{style:'currency',currency:cur||'ILS',maximumFractionDigits:2}).format(Number(v));}catch(e){return Number(v).toFixed(2)+' '+(cur||'');}}
 /* ---- דירוג מדווחים ---- */
 /* 🏅 מוניטין — ספירה אחת לכל האתר (אותו מספר כמו בפרו). ערכי הנקודות מהגדרות הפרו בבק אופיס */
-function repPts(k){try{if(window.pro2&&pro2.cfg)return pro2.cfg(k);}catch(e){}return {pts_photo:3,pts_price:1,pts_confirm:2,pts_bonus:1,solo_points:70}[k]||0;}
+function repPts(k){try{if(window.pro2&&pro2.cfg)return pro2.cfg(k);}catch(e){}return {pts_photo:3,pts_price:1,pts_confirm:2,pts_bonus:1,pts_hours:2,pts_hours_ok:1,solo_points:70}[k]||0;}
 /* ⭐ pro — תג PRO ליד השם (תוספת לפרו; מגיע מ-reporter_scores) */
 function repBadge(score,pro){score=score||0;return (score>=70?'💎':score>=40?'🥇':score>=15?'🥈':score>=5?'🥉':'')+(pro?' <span class="pro2tag" title="'+T('משתמש פרו','Pro user')+'">PRO</span>':'');}
 async function loadRepScores(){if(!sb||!authUser)return;try{const {data}=await sb.rpc('reporter_scores');repScores={};(data||[]).forEach(r=>repScores[r.user_id]=r);}catch(e){}}

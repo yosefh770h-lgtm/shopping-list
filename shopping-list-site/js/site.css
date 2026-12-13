@@ -3323,6 +3323,15 @@ html.r2m body.r2 #meOverlay .phead{background:var(--hbg,var(--panel));border-bot
 html.r2m body.r2 #meOverlay .phead b{font-size:19px}
 html.r2m body.r2 #meSeg.meseg{margin:0 0 14px;padding:0 12px}
 html.r2m body.r2 #meBody{padding-bottom:90px}
+/* טלפון: בלי שורת לשוניות — קיצורי הדרך ושורות "melink" במקומה, וחץ חזרה בראש החלון */
+#meBody button.melink{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:13px 16px;margin:0;background:none;color:var(--text);border:0;border-radius:0;text-align:start;font-family:inherit;cursor:pointer;box-sizing:border-box}
+#meBody button.melink:hover{background:var(--chipbg)}
+#meBody button.melink+button.melink{border-top:1px solid var(--line)}
+#meBody button.melink::after{content:'';flex-shrink:0;width:8px;height:8px;border-left:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+#meOverlay .phead b{flex:1}
+#meOverlay .phead .me104back{font-size:22px;line-height:1;padding:4px 2px;margin-inline-end:10px;color:var(--text)}
+@media (max-width:899px){#meSeg.meseg{display:none}}
+@media (min-width:900px){.melinks{display:none}#meOverlay .phead .me104back{display:none}}
 @media (min-width:900px){
   #meOverlay .panel{max-width:980px;height:86vh;display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   #meOverlay .phead{grid-column:1/-1;padding:16px 20px 12px;border-bottom:1px solid var(--line);margin-bottom:12px}

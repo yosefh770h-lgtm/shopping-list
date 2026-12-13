@@ -1,5 +1,17 @@
 
 /* ================= נגישות לפי ת"י 5568 (WCAG 2 רמה AA): מקלדת, קוראי מסך, חלונות ================= */
+/* מקלדת שקופצת לבד בטלפון (דצמבר 2026): שדה טקסט מקבל פוקוס מהקוד רק מיד אחרי נגיעה או הקלדה של המשתמש.
+   פוקוס שמגיע מטיימר, מרענון ברקע או מחלון שנפתח לבד — לא מתבצע, וכך המקלדת לא קופצת. במחשב (עכבר) — בלי שינוי */
+(function(){
+  if(!window.matchMedia||!matchMedia('(pointer:coarse)').matches)return;
+  let act=0;const mark=()=>{act=Date.now();};
+  ['pointerdown','touchend','keydown','input','click'].forEach(ev=>document.addEventListener(ev,mark,true));
+  const NOKB=/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i;
+  const isText=el=>!!el&&((el.tagName==='INPUT'&&!NOKB.test(el.type||'')&&!el.readOnly)||(el.tagName==='TEXTAREA'&&!el.readOnly)||el.isContentEditable);
+  window.kbText27=isText;
+  const of=HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus=function(){if(isText(this)&&document.activeElement!==this&&Date.now()-act>1500)return;return of.apply(this,arguments);};
+})();
 (function(){
   /* 1. דילוג לתוכן הראשי */
   const sk=document.createElement('a');sk.className='skip18';sk.href='#';sk.textContent='דילוג לתוכן הראשי';
@@ -25,7 +37,7 @@
     const panel=o.querySelector('.panel,.qpcard,.ybcard,.updcard')||o;if(!panel.hasAttribute('tabindex'))panel.setAttribute('tabindex','-1');
     /* פוקוס על החלון עצמו — לא על שדה טקסט, כדי שלא תקפוץ מקלדת בטלפון */
     setTimeout(()=>{if(isOpen(o)&&!o.contains(document.activeElement))panel.focus({preventScroll:true});},30);}
-  function onClose(o){const i=stack.indexOf(o);if(i<0)return;stack.splice(i,1);hist();const r=o._ret;o._ret=null;if(r&&document.contains(r)&&r.offsetParent!==null)try{r.focus({preventScroll:true});}catch(e){}}
+  function onClose(o){const i=stack.indexOf(o);if(i<0)return;stack.splice(i,1);hist();const r=o._ret;o._ret=null;if(r&&document.contains(r)&&r.offsetParent!==null&&!(window.kbText27&&kbText27(r)))try{r.focus({preventScroll:true});}catch(e){}}
   function closeTop(){const o=stack[stack.length-1];if(!o)return false;
     const x=o.querySelector('#boClose,[id^=btnClose],.phead button,.qphead button,[aria-label="סגירה"],[aria-label="Close"],.updbtns .later');
     if(x){x.click();return true;}if(o.classList.contains('open')){o.classList.remove('open');return true;}return false;}
