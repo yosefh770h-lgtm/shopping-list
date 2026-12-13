@@ -228,7 +228,8 @@ async function clearLocal() {
 export async function logout() {
   const s = await getSession();
   if (s) {
-    try { await fetch(SB_URL + '/auth/v1/logout', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } }); } catch (e) {}
+    // scope=local: יוצאים רק מהתוסף. בלי זה Supabase מנתק את כל המכשירים (אתר ואפליקציה)
+    try { await fetch(SB_URL + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } }); } catch (e) {}
   }
   await clearLocal();
 }
