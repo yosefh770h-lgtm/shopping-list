@@ -105,6 +105,9 @@ CHANGELOG.unshift(['50','2026-12-13','',
   'אזור אישי מסודר — הפרטים, הכתובת והחשבון מקובצים, וכל חלק נפתח בלחיצה. אפשר להוסיף תמונת פרופיל ומספר טלפון, שניהם לא חובה.\n'+
   'שיתוף סיכום החודש — בטלפון נפתח חלון השיתוף הרגיל, ובמחשב בוחרים לאן לשלוח.']);
 
+CHANGELOG.unshift(['51','2026-12-13','',
+  'אזור אישי בטלפון, נקי יותר — בלי שורת לשוניות כפולה למעלה. נכנסים לכל דבר מהכפתורים שבחלון.']);
+
 /* ---------- 📱 היסטוריית האפליקציה לאנדרואיד (הגרסה האחרונה נקראת מ-download/app-version.json) ---------- */
 const APP_HIST=[
  {v:'2.3.1',date:'2026-12-10',notes:[]},
@@ -203,7 +206,8 @@ const TOUR91={
   'נקודות גם על דיווח שעות':{sel:['.tab[data-t="prices"]'],where:'מחירים וחנויות ← שעות הפתיחה של הסניף'},
   'לוגו לכל רשת':{sel:['.tab[data-t="prices"]'],where:'מחירים וחנויות'},
   'אזור אישי מסודר':{sel:['#r2av','.r2pc','#btnMenu'],where:'האזור האישי'},
-  'שיתוף סיכום החודש':{sel:['.tab[data-t="home"]'],where:'הבית שלי ← תקציב הבית'}};
+  'שיתוף סיכום החודש':{sel:['.tab[data-t="home"]'],where:'הבית שלי ← תקציב הבית'},
+  'אזור אישי בטלפון, נקי יותר':{sel:['#r2av','.r2pc','#btnMenu'],where:'האזור האישי'}};
 const vis91=el=>{if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&getComputedStyle(el).visibility!=='hidden';};
 function tour91(items,done){let k=0;
   const sp=document.createElement('div'),tip=document.createElement('div');sp.className='sp91';tip.className='tp91';

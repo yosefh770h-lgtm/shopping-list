@@ -2,7 +2,7 @@
    1) תמונת פרופיל (רשות): לחיצה על העיגול בכרטיס הפרופיל ← העלאה / החלפה / הסרה.
       התמונה מוקטנת במכשיר ל-192×192 (JPEG, בערך 10KB) ונשמרת:
         • במכשיר: localStorage 'yam_pic104' = {u: מזהה המשתמש, p: התמונה, ts, d: עוד לא נשלחה לחשבון}
-        • בחשבון: profiles.avatar (רק המשתמש עצמו קורא וכותב — ה-SQL ב-supabase/schema.sql). עד שמריצים את ה-SQL התמונה נשארת במכשיר בלבד.
+        • בחשבון: profiles.avatar (המשתמש עצמו קורא וכותב; מנהלים רואים ויכולים להסיר בבק אופיס ← משתמשים — js/016.js). עד שמריצים את ה-SQL התמונה נשארת במכשיר בלבד.
       מוצגת רק למשתמש עצמו: בכרטיס הפרופיל, בעיגול שבראש המסך במחשב (#r2av) ובכרטיס שבראש ההגדרות (.r2pc .r2pa).
    2) מסך הפתיחה של האזור האישי (לשונית "פרטים וכתובת"): כרטיס פרופיל, קיצורי דרך, ואז כל הכרטיסים כרשימה מקופלת —
       שורה אחת לכל נושא (כותרת + תקציר), נפתחת בלחיצה. מה שנפתח נשאר פתוח גם כששומרים (המסך נבנה מחדש). */
@@ -60,7 +60,7 @@ function closeMenu(){const m=$('#pic104m');if(m)m.remove();const a=$('#me104av')
 function menu(){const a=$('#me104av');if(!a)return;if($('#pic104m')){closeMenu();return;}
   if(!pic()){input().click();return;}
   a.setAttribute('aria-expanded','true');
-  a.closest('.mehero').insertAdjacentHTML('afterend','<div id="pic104m" class="pic104m" role="menu"><button type="button" role="menuitem" data-p104="new">'+L('החלפת התמונה','Change photo')+'</button><button type="button" role="menuitem" data-p104="del" class="danger">'+L('הסרת התמונה','Remove photo')+'</button><small>'+L('התמונה מוצגת רק לך.','Only you see this photo.')+'</small></div>');
+  a.closest('.mehero').insertAdjacentHTML('afterend','<div id="pic104m" class="pic104m" role="menu"><button type="button" role="menuitem" data-p104="new">'+L('החלפת התמונה','Change photo')+'</button><button type="button" role="menuitem" data-p104="del" class="danger">'+L('הסרת התמונה','Remove photo')+'</button><small>'+L('התמונה מוצגת רק לך ולצוות האתר (לתמיכה ולשמירה על תוכן הולם), לא למשתמשים אחרים.','Only you and the site staff (for support and moderation) see this photo, not other users.')+'</small></div>');
   const f=$('#pic104m button');if(f)f.focus();}
 document.addEventListener('click',e=>{
   if(e.target.closest('#me104av')){e.preventDefault();menu();return;}
@@ -131,10 +131,24 @@ function layout(){if(typeof meTab==='undefined'||meTab!=='info')return;const b=$
     if(s)d.querySelector('.mess').textContent=s;
     d.addEventListener('toggle',()=>{if(d.open)open104.add(key);else open104.delete(key);});
     d.appendChild(c);list.appendChild(d);});
-  /* הסדר במסך: כרטיס הפרופיל, קיצורי הדרך, הרשימה */
-  b.prepend(list);[b.querySelector(':scope>.metiles'),b.querySelector(':scope>.mehero')].forEach(x=>{if(x)b.prepend(x);});
+  /* בטלפון אין שורת לשוניות (היא כפלה את קיצורי הדרך): לשונית שאין לה קיצור דרך מקבלת כאן שורה משלה */
+  const links=document.createElement('div');links.className='mesecs melinks';
+  const covered={budget:'[data-bdgo]',rep:'[data-q9="rep"]',purchases:'[data-q="purchases"]',providers:'[data-q="providers"]'};
+  document.querySelectorAll('#meSeg [data-metab]').forEach(t=>{const k=t.dataset.metab;if(k==='info'||(covered[k]&&b.querySelector(covered[k])))return;
+    const r=document.createElement('button');r.type='button';r.className='mesec melink';r.dataset.golink=k;
+    r.innerHTML='<span class="mesw"><span class="mest">'+t.innerHTML+'</span>'+(LSUB[k]?'<small class="mess"></small>':'')+'</span>';
+    if(LSUB[k])r.querySelector('.mess').textContent=L(LSUB[k][0],LSUB[k][1]);links.appendChild(r);});
+  /* הסדר במסך: כרטיס הפרופיל, קיצורי הדרך, הדפים האחרים, הרשימה */
+  b.prepend(list);if(links.children.length)b.prepend(links);[b.querySelector(':scope>.metiles'),b.querySelector(':scope>.mehero')].forEach(x=>{if(x)b.prepend(x);});
   paint();}
-if(typeof renderMe==='function'){const _rm=renderMe;renderMe=function(){const r=_rm.apply(this,arguments);try{closeMenu();layout();pull();pullTel();}catch(e){console.warn('me104',e);}return r;};}
+const LSUB={products:['המוצרים שאני קונה','Products I buy'],stores:['איפה אני קונה','Where I shop'],orders:['מתי מזמינים כל שבוע','Regular order times'],habits:['מה קונים ובאיזה קצב','What and how often']};
+/* לחיצה על שורה כזו — עוברים לדף, ובראש החלון מופיע חץ חזרה לאזור האישי */
+document.addEventListener('click',e=>{const g=e.target.closest('#meBody [data-golink]');if(g){e.preventDefault();meTab=g.dataset.golink;renderMe();const b=$('#meBody');if(b)b.scrollTop=0;return;}
+  if(e.target.closest('#me104back')){meTab='info';renderMe();const b=$('#meBody');if(b)b.scrollTop=0;}});
+function backBtn(){const h=$('#meOverlay .phead');if(!h)return;let k=$('#me104back');
+  if(!k){h.insertAdjacentHTML('afterbegin','<button type="button" id="me104back" class="me104back" aria-label="'+L('חזרה לאזור האישי','Back to my area')+'">→</button>');k=$('#me104back');}
+  k.hidden=typeof meTab==='undefined'||meTab==='info';}
+if(typeof renderMe==='function'){const _rm=renderMe;renderMe=function(){const r=_rm.apply(this,arguments);try{closeMenu();backBtn();layout();pull();pullTel();}catch(e){console.warn('me104',e);}return r;};}
 
 /* העיגולים בראש המסך: גם בכניסה, ואחרי שהחשבון נטען */
 const kick=()=>{try{paint();pull();}catch(e){}};

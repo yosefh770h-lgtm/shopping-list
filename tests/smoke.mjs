@@ -676,6 +676,13 @@ await test('👤 אזור אישי: כרטיס פרופיל, רשימה מקופ
   const L = await page.evaluate(() => { const b = document.querySelector('#meBody'); return { first: b.children[0].className, second: b.children[1].className, secs: [...b.querySelectorAll('.mesec')].map((d) => d.dataset.k), open: [...b.querySelectorAll('.mesec')].some((d) => d.open), me28: !!b.querySelector('.mehero #me28') }; });
   assert(L.first.includes('mehero') && L.second === 'metiles' && L.me28, 'סדר: ' + JSON.stringify(L));
   assert(['me7info', 'me7addr', 'me27alg', 'me26inv', 'me9acct'].every((k) => L.secs.includes(k)) && L.secs[L.secs.length - 1] === 'me9acct' && !L.open, 'רשימה מקופלת: ' + JSON.stringify(L));
+  // טלפון: בלי שורת לשוניות כפולה; דף שאין לו קיצור דרך — שורה ברשימה, ובתוכו חץ חזרה
+  const NV = await page.evaluate(() => ({ seg: getComputedStyle(document.querySelector('#meSeg')).display, links: [...document.querySelectorAll('#meBody [data-golink]')].map((x) => x.dataset.golink) }));
+  assert(NV.seg === 'none' && ['products', 'stores', 'orders', 'habits'].every((k) => NV.links.includes(k)) && !NV.links.includes('budget'), 'ניווט: ' + JSON.stringify(NV));
+  await page.click('[data-golink="stores"]'); await page.waitForTimeout(150);
+  assert(await page.evaluate(() => meTab === 'stores' && !document.querySelector('#me104back').hidden), 'לא עבר לדף החנויות / אין חץ חזרה');
+  await page.click('#me104back'); await page.waitForTimeout(150);
+  assert(await page.evaluate(() => meTab === 'info' && document.querySelector('#me104back').hidden), 'החץ לא חזר לאזור האישי');
   // נפתח — ונשאר פתוח אחרי שמירה (המסך נבנה מחדש)
   await page.click('.mesec[data-k="me7addr"]>summary'); await page.fill('#maStreet', 'הרצל 1'); await page.click('#meSaveAddr'); await page.waitForTimeout(200);
   await page.evaluate(() => renderMe());
@@ -717,6 +724,30 @@ await test('💌 הזמנות: המנהל רואה בבק אופיס מי נרש
   const bo = await page.$eval('#boMain', (e) => e.textContent);
   assert(bo.includes('יעקב') && bo.includes('משה') && bo.includes('דוד') && bo.includes('רחל') && /3\s*נרשמו דרך הזמנה/.test(bo), 'בק אופיס: ' + bo.slice(0, 300));
   assert(await page.evaluate(() => { const b = document.querySelector('#boNav [data-s="referrals"]'); return !!b && !b.hidden; }), 'אין כפתור בבק אופיס');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
+await test('📷 בק אופיס ← משתמשים: מי העלה תמונת פרופיל, התמונה בגדול, סינון והסרה', async () => {
+  const { ctx, page, errors } = await newPage();
+  const n = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.fillStyle = '#4a8'; x.fillRect(0, 0, 8, 8); const pic = c.toDataURL('image/jpeg', .8);
+    window.__upd = []; sb = __stub({ 'rpc:admin_user_list': [{ id: 'u1', name: 'משה', email: 'm@x.com', created_at: '2026-12-01T09:00:00Z', last_seen: '2026-12-12T09:00:00Z', confirmed: true, role: '' }, { id: 'u2', name: 'דוד', email: 'd@x.com', created_at: '2026-12-02T09:00:00Z', last_seen: '2026-12-12T09:00:00Z', confirmed: true, role: '' }, { id: 'u3', name: 'יעקב', email: 'y@x.com', created_at: '2026-12-03T09:00:00Z', last_seen: '2026-12-12T09:00:00Z', confirmed: true, role: '' }],
+      profiles: [{ id: 'u1', avatar: pic }, { id: 'u3', avatar: 'data:text/html,<b>x</b>' }] });
+    const f = sb.from; sb.from = (t) => { const q = f(t); if (t !== 'profiles') return q; return new Proxy(q, { get(tg, p) { if (p === 'update') return (v) => { window.__upd.push(v); return q; }; return tg[p]; } }); };
+    authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; state.user = { id: 'me', name: 'מנהל', email: 'owner@x.com' }; openBO('users'); return 1; });
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => ({ btn: [...document.querySelectorAll('#utb [data-pic]')].map((b) => b.dataset.pic), img: [...document.querySelectorAll('#utb [data-pic] img')].map((i) => i.closest('[data-pic]').dataset.pic), lbl: document.querySelector('#upic').parentNode.textContent }));
+  assert(r.btn.join() === 'u1,u3' && r.img.join() === 'u1' && r.lbl.includes('(2)'), 'תמונות בטבלה (תמונה לא תקינה לא מוצגת): ' + JSON.stringify(r));
+  await page.click('#upic');
+  assert(await page.evaluate(() => document.querySelectorAll('#utb tr').length) === 2, 'הסינון "רק עם תמונה" לא עובד');
+  await page.click('#utb [data-pic="u1"]');
+  const d = await page.evaluate(() => { const v = document.querySelector('.upv16'); return v ? { img: !!v.querySelector('img[src^="data:image/jpeg"]'), name: v.textContent.includes('משה') } : null; });
+  assert(d && d.img && d.name, 'התמונה בגדול לא נפתחה: ' + JSON.stringify(d));
+  await page.evaluate(() => { window.uiConfirm = () => Promise.resolve(true); });
+  await page.click('.upv16 [data-pdel]'); await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({ upd: window.__upd, open: !!document.querySelector('.upv16'), rows: document.querySelectorAll('#utb tr').length }));
+  assert(after.upd.length === 1 && after.upd[0].avatar === null && !after.open && after.rows === 1, 'הסרת התמונה: ' + JSON.stringify(after));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
