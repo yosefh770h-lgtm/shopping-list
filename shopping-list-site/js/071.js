@@ -3,7 +3,7 @@
    החישוב כולו בשרת (pro_status) מתוך מה שהמשתמש כבר עשה: דיווחי מחירים, תמונות שאושרו, שיתופים לקהילה, חברים שהצטרפו דרך הקישור, ושיתוף האתר.
    כאן: מסך "הדרך שלך לפרו", פתיחת ערכות הצבעים למי שפרו, ובבק אופיס ← ⭐ מוניטין ופרו */
 (function(){
-const DEF={min_points:25,min_photos:5,min_shared:1,fast_friends:10,solo_points:70,pts_friend:3,pts_friend2:2,pts_share:1,share_day_max:3,pts_photo:3,pts_price:1,pts_recipe:4,pts_shared:2,pts_confirm:2,pts_bonus:1};
+const DEF={min_points:25,min_photos:5,min_shared:1,fast_friends:10,solo_points:70,pts_friend:3,pts_friend2:2,pts_share:1,share_day_max:3,pts_photo:3,pts_price:1,pts_recipe:4,pts_shared:2,pts_confirm:2,pts_bonus:1,pts_hours:2,pts_hours_ok:1,hours_day_max:4};
 let st=null,test=null;
 const ckey=()=>'yam_pro2_'+(authUser&&authUser.id||'');
 function cached(){try{return JSON.parse(localStorage.getItem(ckey())||'null');}catch(e){return null;}}
@@ -53,6 +53,8 @@ async function open(){
        ['📷',T('תמונת מוצר שאושרה','Approved product photo'),N(c,'pts_photo')],
        ['🏷️',T('דיווח מחיר שאושר','Approved price report'),N(c,'pts_price')],
        ['✅',T('מישהו אישר שהמחיר שלך נכון','Someone confirmed your price'),N(c,'pts_confirm')],
+       ['🕐',T('שעות פתיחה שדיווחת ראשון/ה, אחרי ש-3 אנשים אישרו','Opening hours you reported first, once 3 people confirmed'),N(c,'pts_hours')],
+       ['🕐',T('אישרת שעות פתיחה (נספר כשהן מאומתות, עד '+N(c,'hours_day_max')+' נקודות ביום)','You confirmed opening hours (counts once verified, up to '+N(c,'hours_day_max')+'/day)'),N(c,'pts_hours_ok')],
        ['🛒',T('רשימה או טיפ לקהילה','A list or tip for the community'),N(c,'pts_shared')]]
        .filter(r=>r[2]>0).map(r=>'<div><span>'+r[0]+' '+r[1]+'</span><b>+'+r[2]+'</b></div>').join('')+'</div>'+
     '<p class="muted-note" style="margin-top:10px">'+T('כל מה שחינם נשאר חינם. פרו רק מוסיף: 🍲 מתכונים מיאמי, 📥 ייצוא התקציב לאקסל, ⭐ תג PRO ליד השם, וערכות צבעים לאתר, לאפליקציה, ללוגו ולאייקון.','Everything free stays free. Pro adds: recipes from Yami, budget export to Excel, a PRO badge, and color themes for the site, app, logo and icon.')+'</p>';
@@ -96,7 +98,7 @@ window.boView&&window.boView('pro2',async function(){const m=document.querySelec
   const S=sum||{};m.querySelector('#pro2stats').innerHTML=[[S.pro,'משתמשי פרו'],[S.manual,'קיבלו פרו ידני'],[S.joined_month,'הצטרפו מקישורים אישיים החודש'],[S.close,'קרובים לפרו']].map(([n,l])=>'<div class="stat"><div class="n">'+(+n||0)+'</div><div class="l">'+l+'</div></div>').join('');
   const c=Object.assign({},DEF,cfg||{});
   const F=[['h','🛤️ המסלול לפרו (כל השלושה יחד)'],['min_points','🏅 מוניטין'],['min_photos','📷 תמונות מוצרים'],['min_shared','🤝 שיתוף בקהילה'],['h','💯 מוניטין בלבד'],['solo_points','מוניטין = פרו גם בלי המסלול (0 = כבוי)'],['h','🚀 מסלול מהיר'],['fast_friends','חברים שנרשמו מהקישור = פרו מיד (0 = כבוי)'],
-    ['h','🏅 מוניטין על כל פעולה (אותו מוניטין בכל האתר)'],['pts_friend','🤝 חבר שהצטרף מהקישור'],['pts_friend2','🔁 החבר הביא חבר (תוספת)'],['pts_share','📣 שיתוף שמשתמש חדש נרשם ממנו'],['share_day_max','📣 עד כמה שיתופים ביום'],['pts_photo','📷 תמונת מוצר שאושרה'],['pts_price','🏷️ דיווח מחיר שאושר'],['pts_shared','🛒 רשימה / טיפ לקהילה'],['pts_confirm','✅ מישהו אישר שהמחיר נכון'],['pts_bonus','⭐ שווי יחידת בונוס מהמנהל']];
+    ['h','🏅 מוניטין על כל פעולה (אותו מוניטין בכל האתר)'],['pts_friend','🤝 חבר שהצטרף מהקישור'],['pts_friend2','🔁 החבר הביא חבר (תוספת)'],['pts_share','📣 שיתוף שמשתמש חדש נרשם ממנו'],['share_day_max','📣 עד כמה שיתופים ביום'],['pts_photo','📷 תמונת מוצר שאושרה'],['pts_price','🏷️ דיווח מחיר שאושר'],['pts_shared','🛒 רשימה / טיפ לקהילה'],['pts_confirm','✅ מישהו אישר שהמחיר נכון'],['pts_hours','🕐 שעות פתיחה — דיווח ראשון שאומת (3 אנשים)'],['pts_hours_ok','🕐 שעות פתיחה — אישור של דיווח שאומת'],['hours_day_max','🕐 עד כמה נקודות ביום משעות פתיחה'],['pts_bonus','⭐ שווי יחידת בונוס מהמנהל']];
   m.querySelector('#pro2cfgc').innerHTML='<h2>הגדרות</h2><div class="pro2cfg">'+F.map(([k,l])=>k==='h'?'<b style="grid-column:1/-1;margin-top:8px">'+l+'</b>':'<label for="pc_'+k+'">'+l+'</label><input id="pc_'+k+'" type="number" min="0" max="100000" inputmode="numeric" value="'+(+c[k]||0)+'">').join('')+'</div>'+
     '<p class="muted" style="margin-top:10px">מספיקה אחת משלוש הדרכים. חבר נחשב רק כשנרשם בפועל דרך הקישור. מנהלים וצוות מקבלים פרו אוטומטית. הנקודות מחושבות מהמסד, כך שאי אפשר לזייף אותן. מה שפרו מקבל: מתכונים מיאמי (הבינה המלאכותית), ייצוא התקציב לאקסל, תג PRO ליד השם, וערכות צבע לאתר, לאפליקציה, ללוגו ולאייקון.</p><button class="btn" id="pro2save" style="margin-top:6px">💾 שמירה</button>';
   m.querySelector('#pro2save').onclick=async()=>{const v={};F.forEach(([k])=>{if(k!=='h'){const x=Math.max(0,Math.min(100000,Math.round(+m.querySelector('#pc_'+k).value||0)));v[k]=x;}});

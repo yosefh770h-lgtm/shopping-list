@@ -9295,10 +9295,10 @@ create or replace function public.pro_cfg() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object('min_points',25,'min_photos',5,'min_shared',1,'fast_friends',10,'solo_points',70,
     'pts_friend',3,'pts_friend2',2,'pts_share',1,'share_day_max',3,'pts_photo',3,'pts_price',1,'pts_recipe',4,'pts_shared',2,
-    'pts_confirm',2,'pts_bonus',1)
+    'pts_confirm',2,'pts_bonus',1,'pts_hours',2,'pts_hours_ok',1,'hours_day_max',4)
     || coalesce((select jsonb_object_agg(k, v) from jsonb_each((select value from public.site_config where key = 'rep')) as e(k, v)
                  where k in ('min_points','min_photos','min_shared','fast_friends','solo_points','pts_friend','pts_friend2','pts_share','share_day_max',
-                             'pts_photo','pts_price','pts_recipe','pts_shared','pts_confirm','pts_bonus')
+                             'pts_photo','pts_price','pts_recipe','pts_shared','pts_confirm','pts_bonus','pts_hours','pts_hours_ok','hours_day_max')
                    and jsonb_typeof(v) = 'number' and (v::text)::numeric between 0 and 100000), '{}'::jsonb);
 $$;
 revoke all on function public.pro_cfg() from public, anon;
@@ -9307,6 +9307,7 @@ grant execute on function public.pro_cfg() to authenticated;
 -- החישוב לכל המשתמשים בבת אחת (או למשתמש אחד): כמה מכל פעולה, כמה נקודות, והאם פרו ולמה.
 -- פנימי בלבד — משתמש רגיל רואה רק את עצמו דרך pro_status(), ומנהל דרך admin_pro_users()
 -- סוג ההחזרה השתנה (נוספו confirms, bonus) — לכן מוחקים קודם, אחרת Postgres לא מאפשר להחליף
+-- ⚠️ הגרסה המלאה (עם נקודות על שעות פתיחה) מוגדרת שוב למטה, אחרי הטבלה store_hours. כאן היא נשארת כי הפונקציות שאחריה צריכות שתהיה קיימת.
 drop function if exists public.pro_calc(uuid);
 create function public.pro_calc(p_user uuid default null)
 returns table(user_id uuid, prices int, photos int, recipes int, shared int, friends int, friends2 int, shares int, points int,
@@ -10604,6 +10605,122 @@ drop policy if exists "logos read" on public.chain_logos;
 drop policy if exists "logos staff" on public.chain_logos;
 create policy "logos read" on public.chain_logos for select using (true);
 create policy "logos staff" on public.chain_logos for all using (public.is_staff()) with check (public.is_staff());
+
+-- ---------- 🏅 נקודות מוניטין על דיווחי שעות פתיחה (2026-12-13) ----------
+-- כמו בדיווחי מחיר: הנקודות מחושבות חי מתוך store_hours (אין טבלת נקודות שאפשר לזייף), ונספרות רק לדיווח מאומת =
+-- 3 אנשים שונים דיווחו אותו דבר באותו סניף:
+--   hours   — אותן שעות בדיוק (א׳-ה׳, ו׳, מוצ״ש)          special — אותה הודעה ואותו תאריך
+--   open / closed — אותו מצב בטווח של שעה אחד מהשני
+-- מי שדיווח ראשון: pts_hours (ברירת מחדל 2). כל מי שאישר אחריו: pts_hours_ok (ברירת מחדל 1).
+-- הגנה מניפוח: אישור לעצמך לא נספר (צריך משתמשים שונים); לכל משתמש לכל היותר נקודה אחת לכל סניף+סוג ביום;
+-- ועד hours_day_max נקודות ביום משעות פתיחה (ברירת מחדל 4). חסום (not_banned) לא יכול לדווח בכלל, ו-20 דיווחים לשעה.
+create or replace function public.store_hours_same(a public.store_hours, b public.store_hours) returns boolean
+language sql immutable set search_path = public as $$
+  select a.store = b.store and a.kind = b.kind and case a.kind
+    when 'hours' then a.sunthu = b.sunthu and a.fri = b.fri and a.sat = b.sat
+    when 'special' then a.note = b.note and a.until is not distinct from b.until
+    else abs(extract(epoch from a.created_at - b.created_at)) <= 3600 end;
+$$;
+revoke all on function public.store_hours_same(public.store_hours, public.store_hours) from public, anon, authenticated;
+
+-- לכל משתמש: כמה דיווחי שעות שלו מאומתים ונספרו, וכמה נקודות הם שווים (אחרי ההגבלה היומית)
+create or replace function public.store_hours_points(p_user uuid default null)
+returns table(user_id uuid, n int, pts int)
+language sql stable security definer set search_path = public as $$
+  with c as (select public.pro_cfg() j),
+  r as (
+    select h.user_id, h.store, h.kind, (h.created_at at time zone 'Asia/Jerusalem')::date d,
+           -- ראשון = אף אחד אחר לא דיווח את אותו דבר לפניו
+           not exists (select 1 from public.store_hours o where o.user_id <> h.user_id and o.created_at < h.created_at and public.store_hours_same(o, h)) first
+    from public.store_hours h
+    where (p_user is null or h.user_id = p_user)
+      and (select count(distinct o.user_id) from public.store_hours o where public.store_hours_same(o, h)) >= 3),
+  -- נקודה אחת לכל סניף+סוג ביום (הדיווח הכי שווה של אותו יום)
+  k as (select r.user_id, r.d, bool_or(r.first) first from r group by r.user_id, r.store, r.kind, r.d),
+  dd as (select k.user_id, k.d, count(*)::int n,
+                sum(case when k.first then (j->>'pts_hours')::int else (j->>'pts_hours_ok')::int end)::int p, (j->>'hours_day_max')::int mx
+         from k, c group by k.user_id, k.d, j)
+  select dd.user_id, sum(dd.n)::int, sum(least(dd.p, dd.mx))::int from dd group by dd.user_id;
+$$;
+revoke all on function public.store_hours_points(uuid) from public, anon, authenticated;
+
+-- pro_calc מחדש: אותו חישוב בדיוק, ועוד hours (כמה דיווחי שעות מאומתים) והנקודות שלהם בתוך points
+drop function if exists public.pro_calc(uuid);
+create function public.pro_calc(p_user uuid default null)
+returns table(user_id uuid, prices int, photos int, recipes int, shared int, friends int, friends2 int, shares int, points int,
+              staff boolean, manual boolean, pro boolean, reason text, confirms int, bonus int, hours int)
+language sql stable security definer set search_path = public, auth as $$
+  with c as (select public.pro_cfg() j),
+  u as (select p.id, p.pro_manual, p.rep_bonus from public.profiles p where p_user is null or p.id = p_user),
+  pr as (select by_id, count(*)::int n, coalesce(sum(confirms), 0)::int cf from public.prices where status = 'approved' and by_id in (select id from u) group by by_id),
+  ph as (select by_id, count(*)::int n from public.product_photos where status in ('approved','replaced') and by_id in (select id from u) group by by_id),
+  rc as (select author_id, count(*)::int n from public.recipes where status = 'approved' and author_id in (select id from u) group by author_id),
+  sh as (select a, count(*)::int n from (
+           select author_id a from public.shared_lists where status = 'approved'
+           union all select created_by from public.saving_tips where status = 'approved'
+           union all select author_id from public.divrei_torah where status = 'approved') x
+         where a in (select id from u) group by a),
+  fr as (select referrer, count(*)::int n from public.referrals where referrer in (select id from u) group by referrer),
+  f2 as (select r1.referrer, count(*)::int n from public.referrals r1
+         where r1.referrer in (select id from u) and exists (select 1 from public.referrals r2 where r2.referrer = r1.referred)
+         group by r1.referrer),
+  sd as (select sharer, sum(least(d.n, (select (j->>'share_day_max')::int from c)))::int n
+         from (select sharer, (created_at at time zone 'Asia/Jerusalem')::date, count(*)::int n from public.share_links l
+               where sharer in (select id from u)
+                 and exists (select 1 from public.share_joins sj where sj.token = l.token and sj.is_new and sj.user_id is distinct from l.sharer)
+               group by 1, 2) d group by sharer),
+  hr as (select * from public.store_hours_points(p_user)),
+  st as (select s.user_id from public.staff s
+         union select au.id from auth.users au where public.yam_owner_match(au.email, au.raw_app_meta_data) and au.email_confirmed_at is not null),
+  t as (
+    select u.id, coalesce(pr.n,0) prices, coalesce(ph.n,0) photos, coalesce(rc.n,0) recipes, coalesce(sh.n,0) + coalesce(rc.n,0) shared,
+           coalesce(fr.n,0) friends, coalesce(f2.n,0) friends2, coalesce(sd.n,0) shares, u.pro_manual,
+           coalesce(pr.cf,0) confirms, u.rep_bonus, coalesce(hr.n,0) hours, coalesce(hr.pts,0) hours_pts,
+           exists (select 1 from st where st.user_id = u.id) staff
+    from u left join pr on pr.by_id = u.id left join ph on ph.by_id = u.id left join rc on rc.author_id = u.id
+      left join sh on sh.a = u.id left join fr on fr.referrer = u.id left join f2 on f2.referrer = u.id left join sd on sd.sharer = u.id
+      left join hr on hr.user_id = u.id),
+  p as (
+    select t.*, (t.prices*(j->>'pts_price')::int + t.photos*(j->>'pts_photo')::int + t.recipes*(j->>'pts_recipe')::int
+                 + (t.shared - t.recipes)*(j->>'pts_shared')::int + t.friends*(j->>'pts_friend')::int
+                 + t.friends2*(j->>'pts_friend2')::int + t.shares*(j->>'pts_share')::int
+                 + t.confirms*(j->>'pts_confirm')::int + t.rep_bonus*(j->>'pts_bonus')::int + t.hours_pts)::int pts, j
+    from t, c)
+  select p.id, p.prices, p.photos, p.recipes, p.shared, p.friends, p.friends2, p.shares, p.pts, p.staff, p.pro_manual,
+    case when p.pro_manual is not null then p.pro_manual
+         when p.staff then true
+         when p.friends >= (j->>'fast_friends')::int and (j->>'fast_friends')::int > 0 then true
+         when p.pts >= (j->>'solo_points')::int and (j->>'solo_points')::int > 0 then true
+         else p.pts >= (j->>'min_points')::int and p.photos >= (j->>'min_photos')::int and p.shared >= (j->>'min_shared')::int end,
+    case when p.pro_manual is true then 'manual' when p.pro_manual is false then 'removed' when p.staff then 'staff'
+         when p.friends >= (j->>'fast_friends')::int and (j->>'fast_friends')::int > 0 then 'fast'
+         when p.pts >= (j->>'min_points')::int and p.photos >= (j->>'min_photos')::int and p.shared >= (j->>'min_shared')::int then 'earned'
+         when p.pts >= (j->>'solo_points')::int and (j->>'solo_points')::int > 0 then 'points'
+         else '' end,
+    p.confirms, (p.rep_bonus * (j->>'pts_bonus')::int)::int, p.hours
+  from p;
+$$;
+revoke all on function public.pro_calc(uuid) from public, anon, authenticated;
+
+-- התראה למי שדיווח ראשון, ברגע שהשעות או ההודעה שלו אומתו (האדם השלישי אישר) — פעם אחת בלבד
+create or replace function public.store_hours_verified_push() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare f public.store_hours;
+begin
+  if new.kind not in ('hours','special') then return new; end if;
+  if (select count(distinct o.user_id) from public.store_hours o where public.store_hours_same(o, new)) <> 3
+     or exists (select 1 from public.store_hours o where public.store_hours_same(o, new) and o.created_at > new.created_at) then return new; end if;
+  select * into f from public.store_hours o where public.store_hours_same(o, new) order by o.created_at limit 1;
+  if f.user_id is not null and f.user_id <> new.user_id then
+    perform public.push_enqueue(f.user_id, 'info', '🕐 הדיווח שלך אומת!',
+      '3 אנשים אישרו את ' || case when new.kind = 'hours' then 'שעות הפתיחה' else 'ההודעה' end || ' שדיווחת' || coalesce(' ב' || nullif(new.chain_name, ''), '') ||
+      '. קיבלת ' || coalesce(public.pro_cfg()->>'pts_hours', '2') || ' נקודות מוניטין', '/#me-rep', 'hours:' || f.id);
+  end if;
+  return new;
+end $$;
+revoke all on function public.store_hours_verified_push() from public, anon, authenticated;
+drop trigger if exists store_hours_verified_push on public.store_hours;
+create trigger store_hours_verified_push after insert on public.store_hours for each row execute function public.store_hours_verified_push();
 /* ---------- 👤 תמונת פרופיל (רשות) — js/104-me.js ----------
    תמונה קטנה (JPEG 192×192 כ-data URL) שהמשתמש העלה באזור האישי. רק הוא קורא וכותב (profiles self read/update),
    לא מוצגת לאף משתמש אחר, ונמחקת עם החשבון (on delete cascade). */

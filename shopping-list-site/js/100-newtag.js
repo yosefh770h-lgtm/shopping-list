@@ -23,7 +23,8 @@ const NEW100=[
   {id:'hours103', v:47, sel:'.hr103', via:['.tab[data-t="prices"]']},
   {id:'devs101',  v:42, sel:'[data-r2s="devs"]', via:['#btnMenu']},
   {id:'pic104',   v:48, sel:'.mehero .mehi>b', hit:'#me104av', via:['#btnMenu','.r2pc','#r2av']},
-  {id:'tel104',   v:49, sel:'.mesec[data-k="me104tel"] .mest', hit:'.mesec[data-k="me104tel"]', via:['#btnMenu','.r2pc','#r2av']}
+  {id:'tel104',   v:49, sel:'.mesec[data-k="me104tel"] .mest', hit:'.mesec[data-k="me104tel"]', via:['#btnMenu','.r2pc','#r2av']},
+  {id:'hrpts104', v:50, sel:'[data-hrpts]'}
 ];
 const DAYS=45;
 const L=(he,en)=>typeof prefs!=='undefined'&&prefs.lang==='en'?en:he;
