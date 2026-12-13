@@ -4254,9 +4254,10 @@ await test('🧹 בלי כפילויות: תקציב, חיסכון, אלרגיו
   const { ctx, page, errors } = await newPage();
   await page.evaluate(() => { authUser = { id: 'tester', email: 't@example.com' }; document.querySelector('#btnMenu').click(); });
   await page.waitForTimeout(300);
-  const dup = await page.evaluate(() => ['#miBudget50', '#miSave26', '#miAlg27', '#miChatSite', '#miMembers', '#miMerge20', '#miAcct', '#miDelete', '#miLogout', 'details.mgrp[data-g="acct"]', '[data-r2s="out"]', '[data-r2s="devs"]']
+  const dup = await page.evaluate(() => ['#miBudget50', '#miSave26', '#miAlg27', '#miChatSite', '#miFinish', '#miShop26', '#miUpload', '#miOff', '#miErr17', '#miSal26', '#miTop26', '#miVoice45', '#miNews29', '#miMembers', '#miMerge20', '#miAcct', '#miDelete', '#miLogout', 'details.mgrp[data-g="acct"]', '[data-r2s="out"]', '[data-r2s="devs"]']
     .filter((q) => { const e = document.querySelector('#hMenu ' + q); return e && e.offsetParent !== null; }));
   assert(!dup.length, 'עדיין מופיעים בהגדרות: ' + dup.join(', '));
+  assert(await page.evaluate(() => ['#btnOff', '.tabx14', '#btnMic'].every((q) => { const e = document.querySelector(q); return e && e.getBoundingClientRect().width > 0; })), 'חסר במסך: סנכרון / קבלה / מיקרופון');
   assert(await page.evaluate(() => ['miBudget50', 'miSave26', 'miAlg27', 'miChatSite', 'miMembers', 'miMerge20', 'miAcct', 'miDelete'].every((id) => document.getElementById(id))), 'כפתור נמחק — יאמי וקיצורי דרך עוד לוחצים עליו');
   await page.evaluate(() => openMe('info')); await page.waitForTimeout(300);
   const me = await page.evaluate(() => ({ bud: !!document.querySelector('#meBody [data-bdgo]'), alg: !!document.querySelector('#me27alg #me27a'), chat: !!document.querySelector('#me9acct [data-q9="chat"]'), out: !!document.querySelector('#me9acct [data-q9="logout"]'),
