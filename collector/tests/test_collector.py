@@ -633,6 +633,7 @@ def test_runner_one_chain_fails_others_continue(tmp_path, monkeypatch):
     monkeypatch.setattr(scrape, "download", fake_download)
     monkeypatch.setattr(scrape, "cleanup", lambda *a: None)
     monkeypatch.setattr(run.geo, "geocode_cities", lambda *a, **k: 0)
+    monkeypatch.setattr(run.logos, "refresh", lambda *a, **k: 0)
     monkeypatch.setattr(run.C, "TEST_CHAINS", ["RAMI_LEVY", "SHUFERSAL"])
     r = run.Runner("test")
     fake = r.supa = FakeSupa()
@@ -915,6 +916,7 @@ def test_full_run_one_daily_summary_and_streak_alert(tmp_path, monkeypatch):
     monkeypatch.setattr(scrape, "download", lambda *a, **k: (0, []))
     monkeypatch.setattr(scrape, "cleanup", lambda *a: None)
     monkeypatch.setattr(run.geo, "geocode_cities", lambda *a, **k: 0)
+    monkeypatch.setattr(run.logos, "refresh", lambda *a, **k: 0)
     monkeypatch.setattr(run.C, "enabled_chains", lambda cfg, known=None: ["NETIV_HASED", "SUPER_PHARM"])
     fake = FakeSupa()
     for day in range(1, 4):
@@ -1088,6 +1090,7 @@ def test_full_run_chain_updated_earlier_today_is_not_failed(tmp_path, monkeypatc
     monkeypatch.setattr(scrape, "download", lambda *a, **k: (0, []))
     monkeypatch.setattr(scrape, "cleanup", lambda *a: None)
     monkeypatch.setattr(run.geo, "geocode_cities", lambda *a, **k: 0)
+    monkeypatch.setattr(run.logos, "refresh", lambda *a, **k: 0)
     monkeypatch.setattr(run.C, "enabled_chains", lambda cfg, known=None: ["OSHER_AD", "NETIV_HASED"])
     r = run.Runner("full")
     r.supa = FakeSupa()
@@ -1249,6 +1252,7 @@ def test_hourly_skips_gentle_chains(tmp_path, monkeypatch):
     monkeypatch.setattr(scrape, "download", lambda chain, kind, *a, **k: (seen.append((chain, k.get("threads"))), (0, []))[1])
     monkeypatch.setattr(scrape, "cleanup", lambda *a: None)
     monkeypatch.setattr(run.geo, "geocode_cities", lambda *a, **k: 0)
+    monkeypatch.setattr(run.logos, "refresh", lambda *a, **k: 0)
     monkeypatch.setattr(run.C, "enabled_chains", lambda cfg, known=None: ["VICTORY_NEW_SOURCE", "RAMI_LEVY"])
     run.Runner("hourly").run()
     assert {c for c, _ in seen} == {"RAMI_LEVY"}
@@ -1911,3 +1915,35 @@ def test_plain_eggs_mean_tray_of_30(built):
     assert by["SHUFERSAL"]["code"] == "742259241956" and by["SHUFERSAL"]["pack"]["eggs"] == 30
     assert by["RAMI_LEVY"]["found"] is False  # לא משווים 18 ביצים מול 30
     assert api.egg_want("סלט ביצים") is None and api.egg_want("ביצים 18 גדולות") == (18, "l")
+
+
+def test_logos_safe_parsing():
+    """🏷️ סמלי רשתות: רק תמונה אמיתית (לא SVG/HTML), רק מאותו אתר, ורק כשבכותרת יש את שם הרשת"""
+    from yam import logos
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+    assert logos.kind_of(png) == "png" and logos.kind_of(b"\x00\x00\x01\x00rest") == "ico"
+    assert logos.kind_of(b"<svg onload=alert(1)>") == "" and logos.kind_of(b"<html>") == ""
+    page = '<title>שופרסל אונליין</title><link rel="icon" href="/f.png" sizes="32x32"><link rel="apple-touch-icon" href="https://cdn.shufersal.co.il/a.png" sizes="180x180"><link rel="icon" href="/x.svg">'
+    assert logos.title_ok(page, ["שופרסל"]) and not logos.title_ok(page, ["רמי לוי"])
+    links = logos.icon_links(page, "https://www.shufersal.co.il/")
+    assert links[0] == "https://cdn.shufersal.co.il/a.png" and not any(u.endswith(".svg") for u in links) and links[-1].endswith("/favicon.ico")
+    assert logos.same_site("https://cdn.shufersal.co.il/a.png", "www.shufersal.co.il")
+    assert not logos.same_site("https://evil.com/a.png", "www.shufersal.co.il") and not logos.same_site("http://www.shufersal.co.il/a.png", "www.shufersal.co.il")
+
+
+def test_api_logo_served(built, tmp_path, monkeypatch):
+    _, api = built
+    import json, os
+    from fastapi.testclient import TestClient
+    monkeypatch.setattr(api, "DATA_DIR", str(tmp_path))
+    os.makedirs(tmp_path / "logos")
+    (tmp_path / "logos" / "SHUFERSAL").write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 100)
+    (tmp_path / "logos" / "RAMI_LEVY").write_bytes(b"<svg/>")  # קובץ שהוחלף — לא מוגש
+    (tmp_path / "logos" / "index.json").write_text(json.dumps({"SHUFERSAL": {"type": "png", "name": "שופרסל"}, "RAMI_LEVY": {"type": "png", "name": "רמי לוי"}}), encoding="utf-8")
+    c = TestClient(api.app)
+    h = {"Origin": "https://www.yamshopping.com"}
+    assert c.get("/logos", headers=h).json() == {"שופרסל": "SHUFERSAL", "רמי לוי": "RAMI_LEVY"}
+    r = c.get("/logo/SHUFERSAL", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and "86400" in r.headers["cache-control"]
+    assert c.get("/logo/RAMI_LEVY", headers=h).status_code == 404
+    assert c.get("/logo/..%2Fprices.db", headers=h).status_code in (403, 404)
