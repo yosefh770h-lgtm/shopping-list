@@ -1488,12 +1488,17 @@ await test('📲 התקנת האפליקציה: הכפתור תמיד בראש �
   await app.ctx.close();
 });
 
-await test('🆕 חלון "עודכנו לגרסה": מראה את הגרסה הנוכחית, ורק באתר — לא באפליקציה', async () => {
-  const init = () => { localStorage.setItem('yam_ver_seen', '1'); };
+await test('🆕 הודעת "מה התחדש": אחת לכל הגרסאות שפוספסו, נקייה, ורק באתר — לא באפליקציה', async () => {
+  const init = () => { localStorage.setItem('yam_ver_seen', '46'); };
   const { ctx, page, errors } = await newPage({ init });
   await page.waitForTimeout(7500);
-  const r = await page.evaluate(() => ({ shown: !document.querySelector('#updPop').hidden, txt: document.querySelector('#updPop').textContent, v: APP_VERSION }));
-  assert(r.shown && r.txt.includes('לגרסה ' + r.v), 'החלון לא מראה את הגרסה ' + r.v + ': ' + r.txt.slice(0, 80));
+  const r = await page.evaluate(() => ({ shown: !document.querySelector('#updPop').hidden, title: document.querySelector('#updTitle').textContent, txt: document.querySelector('#updBody').textContent,
+    items: document.querySelectorAll('#updBody li').length, bold: document.querySelectorAll('#updBody li b').length, ok: !document.querySelector('#updOk').disabled, v: APP_VERSION }));
+  assert(r.shown && r.title === 'מה התחדש באתר' && r.txt.includes('גרסה ' + r.v), 'ההודעה לא מראה את הגרסה ' + r.v + ': ' + r.title + ' ' + r.txt.slice(0, 80));
+  assert(r.items >= 1 && r.items <= 8 && r.bold === r.items && r.ok, 'ההודעה: ' + JSON.stringify(r));
+  assert(!/[\u{1F300}-\u{1FAFF}]/u.test(r.txt), 'אימוג\'י בהודעה: ' + r.txt.slice(0, 120));
+  await page.click('#updOk');
+  assert(await page.evaluate(() => document.querySelector('#updPop').hidden && localStorage.getItem('yam_ver_seen') === APP_VERSION && document.querySelector('#updTitle').textContent.trim() === 'מה חדש באתר'), 'אחרי "הבנתי": ' + await page.evaluate(() => JSON.stringify([document.querySelector('#updPop').hidden, localStorage.getItem('yam_ver_seen'), document.querySelector('#updTitle').textContent])));
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
   const app = await newPage({ init, userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile YamShoppingApp/2.2' });

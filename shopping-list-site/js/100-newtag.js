@@ -20,10 +20,10 @@ const NEW100=[
   {id:'upd95',    v:31, sel:'#upd95>h3', hit:'#upd95', via:['.tab[data-t="prices"]','.seg [data-sview="upd"]']},
   {id:'usb53',    v:35, sel:'.usb53,[data-r2s="usb"]', via:['#btnMenu']},
   {id:'apps150',  v:38, sel:'#r2s4>h4', hit:'#r2s4', via:['#btnMenu'], when:()=>!window.OFF_APP},
-  {id:'hours103', v:47, sel:'.hr103', via:['.tab[data-t="prices"]']},
+  {id:'hours103', v:50, sel:'.hr103', via:['.tab[data-t="prices"]']},
   {id:'devs101',  v:42, sel:'[data-r2s="devs"]', via:['#btnMenu']},
-  {id:'pic104',   v:48, sel:'.mehero .mehi>b', hit:'#me104av', via:['#btnMenu','.r2pc','#r2av']},
-  {id:'tel104',   v:49, sel:'.mesec[data-k="me104tel"] .mest', hit:'.mesec[data-k="me104tel"]', via:['#btnMenu','.r2pc','#r2av']},
+  {id:'pic104',   v:50, sel:'.mehero .mehi>b', hit:'#me104av', via:['#btnMenu','.r2pc','#r2av']},
+  {id:'tel104',   v:50, sel:'.mesec[data-k="me104tel"] .mest', hit:'.mesec[data-k="me104tel"]', via:['#btnMenu','.r2pc','#r2av']},
   {id:'hrpts104', v:50, sel:'[data-hrpts]'}
 ];
 const DAYS=45;

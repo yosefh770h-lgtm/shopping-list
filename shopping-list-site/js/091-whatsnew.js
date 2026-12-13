@@ -96,18 +96,14 @@ CHANGELOG.unshift(['45','2026-12-11',
 CHANGELOG.unshift(['46','2026-12-12',
   'מה היה: על לשונית המחירים הופיעה נקודה של "חדש", אבל כשנכנסו לא היה ברור מה חדש שם.',
   'מה חדש:\n🆕 תווית "חדש" יורדת כבר כשנכנסים ורואים אותה (לא צריך ללחוץ עליה), והנקודות שהובילו אליה נעלמות\n🔵 הנקודה מופיעה גם על הכפתור "🕘 עדכוני מחירים" עצמו, כדי שתדעו לאן להיכנס\n✨ בעדכוני המחירים כל שינוי שהגיע מאז הביקור הקודם מסומן "חדש", ולמעלה כתוב כמה חדשים יש. לוחצים "רק החדשים" ורואים רק אותם\n🔵 רשת שהעלתה מחירים מאז הביקור הקודם מסומנת בנקודה\n🔵 שינויים חדשים ברשתות שאתם עוקבים אחריהן — נקודה על לשונית "מחירים וחנויות"']);
-CHANGELOG.unshift(['47','2026-12-13',
-  'מה היה: לא ידעתם אם הסופר פתוח עכשיו, מתי הוא נסגר, ואם יש שינוי בגלל חג. וברשימות החנויות היה רק שם בלי לוגו.',
-  'מה חדש:\n🕐 ליד כל סניף ב"איפה הכי זול", ב"הסניפים שלי" ובמבצעים: פתוח עד מתי, או סגור ומתי נפתח\n🟢 אתם בחנות? לוחצים ומדווחים "פתוח עכשיו" או "סגור עכשיו", וכולם רואים את זה בזמן אמת\n🕐 אפשר לעדכן את השעות הקבועות: א׳–ה׳, ו׳ ומוצ״ש\n⚠️ הודעה מיוחדת לסניף (חג, סגירה, שעות חריגות) עד תאריך שבוחרים — מופיעה לפני הכל\n🏷️ לכל רשת הלוגו שלה (ועד שיש — עיגול צבעוני עם האות הראשונה)\n✔️ רואים מי עדכן, ואפשר לאשר דיווח של מישהו אחר. אחרי ש-3 אנשים אישרו הדיווח מסומן בכחול "✓ מאומת", ועד אז בכתום "ככל הנראה"']);
-CHANGELOG.unshift(['48','2026-12-13',
-  'מה היה: האזור האישי היה עמוס — הרבה כרטיסים פתוחים אחד מתחת לשני, והכרטיס "שלום" הופיע באמצע.',
-  'מה חדש:\n👤 האזור האישי בעיצוב חדש ונקי: למעלה כרטיס הפרופיל עם השם, המייל וכמה הפרופיל מולא\n📷 תמונת פרופיל (רשות): לוחצים על העיגול ומעלים תמונה. אפשר להחליף או להסיר בכל רגע, והיא מוצגת רק לכם\n📂 הפרטים, הכתובת, האלרגיות, הזמנת חברים והחשבון — כל אחד בשורה אחת שנפתחת בלחיצה\n🖥️ במחשב: תפריט בצד, וכל הלשוניות גלויות בבת אחת']);
-CHANGELOG.unshift(['49','2026-12-13',
-  'מה היה: לא היה מקום לשמור מספר טלפון בחשבון.',
-  'מה חדש:\n📱 באזור האישי ← "הטלפון שלי" אפשר להוסיף מספר טלפון (נייד, כשר או בבית). לא חובה. בקרוב יהיה לאתר קו טלפוני שיזהה אתכם לפי המספר ויסנכרן את הרשימות. המספר נשמר רק בחשבון שלכם']);
-CHANGELOG.unshift(['50','2026-12-13',
-  'מה היה: על דיווח שעות פתיחה לא קיבלתם נקודות מוניטין, כמו על דיווח מחיר.',
-  'מה חדש:\n🏅 שעות פתיחה, "פתוח/סגור עכשיו" או הודעה מיוחדת שדיווחתם — כש-3 אנשים שונים מדווחים אותו דבר, כולם מקבלים נקודות: מי שדיווח ראשון +2, וכל מי שאישר +1\n🔔 מי שדיווח ראשון מקבל התראה ברגע שהדיווח שלו אומת\n🛡️ אישור של עצמך לא נספר, ויש תקרה יומית — כך שהנקודות שוות משהו לכולם']);
+/* גרסה 50 מאחדת את מה שיצא ב-47 עד 50 (י"ב בכסלו), כדי שמשתמש יקבל הודעה אחת ולא ארבע.
+   כתיבה: בלי "מה היה", בלי אימוג'י, בלי "חדש!". כל שורה: "כותרת קצרה — משפט או שניים מה זה נותן". עד 5–6 שורות לגרסה */
+CHANGELOG.unshift(['50','2026-12-13','',
+  'שעות פתיחה ליד כל סניף — רואים אם הסניף פתוח עכשיו ועד מתי. מי שנמצא בחנות יכול לעדכן, ודיווח ששלושה אנשים אישרו מסומן כמאומת.\n'+
+  'נקודות גם על דיווח שעות — כמו בדיווח מחיר: מי שדיווח ראשון מקבל 2 נקודות, וכל מי שאישר מקבל נקודה.\n'+
+  'לוגו לכל רשת — ברשימות החנויות ובמבצעים קל יותר לזהות את הרשת במבט.\n'+
+  'אזור אישי מסודר — הפרטים, הכתובת והחשבון מקובצים, וכל חלק נפתח בלחיצה. אפשר להוסיף תמונת פרופיל ומספר טלפון, שניהם לא חובה.\n'+
+  'שיתוף סיכום החודש — בטלפון נפתח חלון השיתוף הרגיל, ובמחשב בוחרים לאן לשלוח.']);
 
 /* ---------- 📱 היסטוריית האפליקציה לאנדרואיד (הגרסה האחרונה נקראת מ-download/app-version.json) ---------- */
 const APP_HIST=[
@@ -139,7 +135,10 @@ function day91(s){s=String(s||'').trim();const m=s.match(/^(\d{4})-(\d\d)-(\d\d)
   return prefs.lang==='en'?s:(GREG[s]||s);}
 /* "מה חדש: א · ב" או שורה לכל דבר — לרשימה */
 const lines91=s=>String(s||'').replace(/^\s*מה (חדש|היה):\s*/,'').split(/\n| · /).map(x=>x.replace(/^\s*[-•*]\s*/,'').trim()).filter(Boolean);
-const ul91=a=>a.length?'<ul class="wn91ul">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'';
+/* שורה "כותרת — הסבר": הכותרת מודגשת. אימוג'י בתחילת שורה (בגרסאות הישנות) לא מוצג, כדי שהכל ייראה אחיד */
+const item91=x=>{x=String(x).replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u,'');const i=x.indexOf(' — ');
+  return i>0&&i<48?'<b>'+esc(x.slice(0,i))+'</b> '+esc(x.slice(i+3)):esc(x);};
+const ul91=a=>a.length?'<ul class="wn91ul">'+a.map(x=>'<li>'+item91(x)+'</li>').join('')+'</ul>':'';
 const older91=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)<(y[i]||0);}return false;};
 
 /* ---------- ✨ הקרדיט ---------- */
@@ -194,6 +193,25 @@ async function openWhatsNew(tab){
     if(e.target.closest('[data-wn91up]')){const s=$91('#apkGo56');if(s)s.click();else location.href='/#apk';}};}
 window.openWhatsNew=openWhatsNew;
 
+/* ---------- 🔔 הודעה אחת אחרי עדכון גרסה ----------
+   מוצגת פעם אחת למי שכבר היה באתר בגרסה קודמת (לא למשתמש חדש, ולא באפליקציה, שיש לה חלון משלה).
+   מי שפספס כמה גרסאות מקבל את כולן בהודעה אחת, החדשה למעלה */
+setTimeout(()=>{try{const seenV=localStorage.getItem('yam_ver_seen');if(seenV===APP_VERSION||!state.user)return;
+  const done=()=>{try{localStorage.setItem('yam_ver_seen',APP_VERSION);}catch(e){}};
+  if(myApp||myOff||!seenV){done();return;}
+  const pop=$91('#updPop');if(!pop||!pop.hidden)return;
+  const from=parseFloat(seenV)||0,vers=CHANGELOG.filter(c=>parseFloat(c[0])>from);if(!vers.length){done();return;}
+  const items=[].concat.apply([],vers.map(c=>lines91(c[3]))).slice(0,8);
+  const title=$91('#updTitle'),body=$91('#updBody'),ok=$91('#updOk'),hint=$91('#updHint'),t0=title.textContent,ok0=ok.textContent,prev=ok.onclick;
+  title.textContent=L('מה התחדש באתר','What\'s new on the site');
+  body.innerHTML='<div class="vn91"><p class="vn91s">'+L('גרסה ','Version ')+esc(APP_VERSION)+' · '+esc(day91(vers[0][1]))+'</p>'+ul91(items)+
+    '<button type="button" class="vn91all" data-vn91all>'+L('לכל העדכונים','All updates')+'</button></div>';
+  hint.hidden=true;ok.disabled=false;ok.textContent=L('הבנתי, תודה','Got it');pop.hidden=false;body.scrollTop=0;
+  const close=()=>{done();pop.hidden=true;title.textContent=t0;ok.textContent=ok0;ok.onclick=prev;body.onclick=null;};
+  ok.onclick=close;
+  body.onclick=e=>{if(e.target.closest('[data-vn91all]')){close();openWhatsNew('site');}};
+}catch(e){}},6000);
+
 /* ---------- ☰ תחתית התפריט: שתי הגרסאות + הקרדיט ---------- */
 (function(){const m=$91('#hMenu');if(!m||$91('#verFoot91'))return;
   const app=OFF_APP?'📴 '+L('אופליין','Offline')+' '+(myOff||OFF_HIST[0].v):'📱 '+L('אפליקציה','App')+' '+(myApp||APP_HIST[0].v);
@@ -227,6 +245,8 @@ const st=document.createElement('style');st.textContent=
   'a.yk91{text-decoration:none;cursor:pointer}.yk91{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;margin:6px auto 2px;color:var(--muted)}.yk91t{font-size:10.5px;line-height:1.2}'+
   '.yk91logo{display:block;color:#14223d;max-width:100%;height:auto;--yk91h:#fff}html.dark .yk91logo,body.dark .yk91logo{color:#fff;--yk91h:#161a22;--yk91t:#fff;--yk91y:#14223d}'+
   '.yk91.big{margin:18px auto 6px;padding:12px 20px 10px;border:1px solid var(--chipbr);border-radius:16px;width:max-content;max-width:100%;box-sizing:border-box;background:linear-gradient(135deg,var(--inputbg),var(--chipbg))}.yk91.big .yk91t{font-size:12px}'+
+  '.vn91s{margin:0 0 6px;font-size:12.5px;color:var(--muted)}.vn91 .wn91ul{margin:0;padding-inline-start:20px;display:grid;gap:9px;font-size:14.5px;line-height:1.6}.wn91ul li>b{display:block;color:var(--text)}'+
+  '.vn91all{margin-top:10px;background:none;border:0;padding:4px 0;font:inherit;font-size:13px;color:var(--hdr2);text-decoration:underline;cursor:pointer}'+
   '#verFoot91{border-top:1px solid var(--line);margin-top:4px;padding:6px 0 2px;text-align:center}#hMenu #verBtn91{display:block;width:100%;text-align:center;font-size:11.5px;color:var(--muted);padding:6px 4px}'+
   '.ver16{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;font-size:13px;color:var(--muted);margin:14px 0 0}.ver16 b{color:var(--text)}.ver16 .btn{flex-basis:100%;max-width:320px}';
 document.head.appendChild(st);
