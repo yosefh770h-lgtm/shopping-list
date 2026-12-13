@@ -371,12 +371,14 @@ let shAnchor18=null;
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-share],[data-sh18],[data-shpost],[data-shcat],[data-shprod]');if(a)shAnchor18=a;},true);
 function closeShare18(){const o=document.getElementById('shpop18');if(o)o.remove();document.removeEventListener('keydown',shKey18);}
 function shKey18(e){if(e.key==='Escape')closeShare18();}
+/* באפליקציה לאנדרואיד: "עוד" פותח את חלון השיתוף של הטלפון (ב-WebView אין navigator.share) */
+function appShare18(){const a=window.YamApp;return !!(a&&typeof a.shareText==='function');}
 function openShare18(o){
   closeShare18();
   let url=SHARE_BASE18+(o.hash||'');const title=o.title||T('רשימת קניות','Shopping list'),text=String(o.text||'').trim()+'\n— '+T('ים שופינג · רשימת קניות','YamShopping');
   const nets=SHARE_NETS18.map(([k,n,c,ic])=>'<button class="shb18" data-net="'+k+'" title="'+esc(n)+'" aria-label="'+esc(n)+'"><span class="ic" style="background:'+c+'">'+ic+'</span><small>'+esc(n)+'</small></button>').join('')+
     '<button class="shb18" data-net="copy" aria-label="'+T('העתקת קישור','Copy link')+'"><span class="ic" style="background:#0f766e">🔗</span><small>'+T('העתקה','Copy')+'</small></button>'+
-    (navigator.share?'<button class="shb18" data-net="more" aria-label="'+T('עוד אפליקציות','More apps')+'"><span class="ic" style="background:#8b5cf6">⋯</span><small>'+T('עוד','More')+'</small></button>':'');
+    (navigator.share||appShare18()?'<button class="shb18" data-net="more" aria-label="'+T('עוד אפליקציות','More apps')+'"><span class="ic" style="background:#8b5cf6">⋯</span><small>'+T('עוד','More')+'</small></button>':'');
   const pop=document.createElement('div');pop.id='shpop18';pop.className='shpop18';pop.setAttribute('role','dialog');pop.setAttribute('aria-label',T('שיתוף','Share'));
   pop.innerHTML='<div class="shh18"><b>📤 '+T('שיתוף','Share')+(o.what?' · '+esc(o.what):'')+'</b><button class="shx18" aria-label="'+T('סגירה','Close')+'">✕</button></div><div class="shr18">'+nets+'</div>';
   document.body.appendChild(pop);
@@ -398,7 +400,7 @@ function openShare18(o){
     if(o.track&&typeof shareTrack44==='function'){const nm=((pop.querySelector('#shPlace44')||{}).value||'').trim().slice(0,60);url=shareTrack44(k,t.dataset.place?t.dataset.place+(nm?': '+nm:''):'')||url;}
     logAct('share',k+' · '+(o.what||'')+' · '+String(o.text||'').split('\n')[0].slice(0,80));
     if(k==='copy'){try{await navigator.clipboard.writeText(text+'\n'+url);flash('🔗 '+T('הועתק — אפשר להדביק בכל מקום','Copied'));}catch(err){(await uiPrompt(T('העתיקו מכאן:','Copy:'),text+'\n'+url));}closeShare18();return;}
-    if(k==='more'){closeShare18();try{await navigator.share({title,text,url});}catch(err){}return;}
+    if(k==='more'){closeShare18();if(appShare18()){try{window.YamApp.shareText(text+'\n'+url);}catch(err){}return;}try{await navigator.share({title,text,url});}catch(err){}return;}
     const n=SHARE_NETS18.find(x=>x[0]===k);if(!n)return;const href=n[4](text,url,title);closeShare18();
     if(/^(mailto|sms):/.test(href))location.href=href;else{const w=window.open(href,'_blank','noopener');if(!w)location.href=href;}};}
 /* גלילה או שינוי גודל סוגרים את הבועה — חוץ מכשמקלידים בה (המקלדת בטלפון משנה את גודל המסך) */

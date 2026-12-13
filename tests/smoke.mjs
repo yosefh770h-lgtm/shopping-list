@@ -1423,6 +1423,26 @@ await test('📲 אפליקציית אנדרואיד: הורדת גיבוי נש
   await ctx.close();
 });
 
+// דצמבר 2026: "שיתוף סיכום החודש" שלח ישר לוואטסאפ. עכשיו באפליקציה נפתח חלון השיתוף של הטלפון (YamApp.shareText), ובמחשב — בועת בחירה (וואטסאפ, ג׳ימייל, מייל, SMS, העתקה)
+await test('📤 שיתוף סיכום החודש: באפליקציה חלון השיתוף של הטלפון, במחשב בחירה בין וואטסאפ/מייל/העתקה', async () => {
+  const fill = () => { const now = Date.now(); state.budget = { exp: [{ id: 'a', ts: now, amt: 120, cat: 'super', note: 'קנייה', mt: now }], paid: {}, fixed: [], cats: {} }; openBudget(); };
+  let { ctx, page, errors } = await newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 12; wv) Chrome/91.0 Mobile Safari/537.36' + APP_UA });
+  await page.evaluate(() => { window.YamApp = { shareText: (t) => { window._sh = t; } }; window.open = () => { window._wa = 1; return null; }; });
+  await page.evaluate(fill);
+  await page.evaluate(() => document.querySelector('#meBody [data-bd="share"]').click());
+  const r = await page.evaluate(() => ({ sh: window._sh || '', wa: window._wa }));
+  assert(/120/.test(r.sh) && !r.wa, 'באפליקציה לא נפתח חלון השיתוף של הטלפון: ' + JSON.stringify(r));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+  ({ ctx, page, errors } = await newPage());
+  await page.evaluate(fill);
+  await page.evaluate(() => document.querySelector('#meBody [data-bd="share"]').click());
+  const nets = await page.evaluate(() => [...document.querySelectorAll('#shpop18 [data-net]')].map((b) => b.dataset.net).join(','));
+  assert(/wa/.test(nets) && /em/.test(nets) && /gm/.test(nets) && /copy/.test(nets), 'במחשב אין בחירה בין דרכי שיתוף: ' + nets);
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 // דצמבר 2026: ייצוא שנה לאקסל סגר את חלון האתר בטלפון חלש באפליקציה. עכשיו באפליקציה הקובץ עובר ישר ל-YamApp.saveFile (בלי blob/FileReader), ובדפדפן — הורדה רגילה
 await test('📥 ייצוא שנה לאקסל: באפליקציה נשמר ישר דרך האפליקציה (עברית תקינה), בדפדפן — הורדה רגילה', async () => {
   const fill = () => { window.pro2.isPro = () => true; const now = Date.now(); state.budget = { exp: [], paid: {}, fixed: [], cats: {} };
