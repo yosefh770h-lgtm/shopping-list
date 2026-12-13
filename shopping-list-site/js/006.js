@@ -626,7 +626,7 @@ function botChips(){
 function renderBotChips(){document.querySelector('#botChips').innerHTML=botChips().map(c=>'<button data-chip="'+esc(c)+'">'+esc(c)+'</button>').join('');}
 function openBot(){document.querySelector('#botSheet').classList.add('open');
   if(!state.bot.length)botSay((botCfg.welcome||('שלום '+(state.user?state.user.name:'')+'! 👩‍🍳 אני יאמי.\nאני עוזרת עם הקניות, הבית וההכנות לשבת — אפשר לכתוב לי הכל, או ללחוץ "עזרה".')));
-  renderBotChips();renderBot();setTimeout(()=>document.querySelector('#botText').focus(),150);}
+  renderBotChips();renderBot();if(!TOUCH_KB)setTimeout(()=>document.querySelector('#botText').focus(),150);}
 document.querySelector('#botFab').onclick=openBot;
 document.querySelector('#botClose').onclick=()=>document.querySelector('#botSheet').classList.remove('open');
 document.querySelector('#botSheet').addEventListener('click',e=>{if(e.target.id==='botSheet')e.target.classList.remove('open');});

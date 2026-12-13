@@ -42,7 +42,7 @@ function ask56(v,its,q){let o=$56('#split56');
     '<div class="chips">'+its.map(i=>'<span>'+emojiOf(i.name)+' '+esc(i.name)+(i.qty?' ×'+esc(i.qty):'')+'</span>').join('')+'</div>'+
     '<div class="btns"><button type="button" data-s56="y">✂️ '+T('כן, לחלק','Yes, split')+'</button><button type="button" class="sec" data-s56="n">📝 '+T('להשאיר כמו שכתבתי','Keep as typed')+'</button></div>'+
     '<small>'+T('נשאל פעם-פעמיים, ואחר כך נזכור מה נוח לך.','We will ask once or twice, then remember what you prefer.')+'</small></div>';
-  o.hidden=false;const close=()=>{o.hidden=true;o.onclick=null;o.onkeydown=null;const el=$56('#inText');try{el&&el.focus();}catch(e){}};
+  o.hidden=false;const close=()=>{o.hidden=true;o.onclick=null;o.onkeydown=null;const el=$56('#inText');try{if(el&&!TOUCH_KB)el.focus();}catch(e){}};
   o.onclick=e=>{if(e.target===o){close();return;}const b=e.target.closest('[data-s56]');if(!b)return;const yes=b.dataset.s56==='y';close();splitAnswer56(yes?'y':'n');
     if(yes)doSplit56(v,its,q,false);else keep56(v,q);};
   o.onkeydown=e=>{if(e.key==='Escape')close();};
