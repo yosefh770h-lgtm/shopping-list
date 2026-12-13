@@ -113,11 +113,22 @@ const SEC=[
   ['me8cf',()=>''],
   ['me8prof',()=>L('מה שסיפרת בשיחת ההיכרות','From your intro chat')],
   ['me26inv',()=>L('הקישור האישי שלך ומי שנרשם דרכו','Your invite link and who joined')],
-  ['me9acct',()=>L('התכתבות איתנו, עסק, יציאה','Chat, business, sign out')]
+  ['me9acct',()=>L('התכתבות, עסק, מכשירים, הרשאות ויציאה','Chat, business, devices, sign out')]
 ];
+/* כל מה שקשור לחשבון — כאן בלבד (דצמבר 2026): מה שהיה בהגדרות תחת "החשבון שלי" ו"מכשירים מחוברים" עבר לכרטיס "החשבון".
+   הכפתורים בהגדרות נשארים מוסתרים (site.css) ויאמי ושאר הקוד עדיין לוחצים עליהם — כאן לוחצים עליהם במקום לשכפל את הפעולה */
+const ACCT=[['devs','📱',['מכשירים מחוברים','Signed-in devices']],['miMembers','👥',['משתמשים משניים והרשאות','Secondary users']],
+  ['miMerge20','🔗',['איחוד חשבונות','Merge accounts']],['miAcct','🔁',['סוג החשבון (לקוח / עסק)','Account type']],['miDelete','🗑️',['מחיקת החשבון שלי','Delete my account']]];
+function acctRows(b){const c=b.querySelector(':scope>#me9acct');if(!c||c.querySelector('.me104acct')||window.OFF_APP)return;
+  const rows=ACCT.filter(([k])=>k==='devs'?!!me()&&!!window.openDevices101:!!document.getElementById(k));if(!rows.length)return;
+  const box=document.createElement('div');box.className='me104acct';
+  rows.forEach(([k,ic,t])=>{const r=document.createElement('button');r.type='button';r.className='btn sec';r.dataset.me104acct=k;r.textContent=ic+' '+L(t[0],t[1]);box.appendChild(r);});
+  const out=c.querySelector('[data-q9="logout"]');c.insertBefore(box,out||null);}
+document.addEventListener('click',e=>{const r=e.target.closest('#meBody [data-me104acct]');if(!r)return;const k=r.dataset.me104acct,o=$('#meOverlay');if(o)o.classList.remove('open');
+  if(k==='devs'){window.openDevices101();return;}const btn=document.getElementById(k);if(btn)btn.click();});
 const open104=new Set();
 function layout(){if(typeof meTab==='undefined'||meTab!=='info')return;const b=$('#meBody');if(!b||b.querySelector(':scope>.mesecs'))return;
-  telCard(b);
+  telCard(b);acctRows(b);
   const list=document.createElement('div');list.className='mesecs';
   const cards=[...b.children].filter(c=>c.classList.contains('mecard'));
   const known=SEC.map(s=>s[0]);

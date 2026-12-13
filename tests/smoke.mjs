@@ -2414,7 +2414,7 @@ await test('🧹 סידור: 💬 צ\'אט ושיתוף האתר בראש המס
   assert(await page.locator('#btnShareSite').isVisible(), '"שתפו אותי" לא מופיע ליד הפעמון');
   await page.click('#btnMenu');
   assert(!(await page.locator('#miShareSite').count()) && !(await page.locator('#miNotif').isVisible()), 'שיתוף / התראות עדיין כפולים בתפריט');
-  assert(await page.evaluate(() => !!document.querySelector('#hMenu details[data-g="talk"] #miChatSite')), 'הצ\'אט לא נשאר ב"קשר עם האתר"');
+  assert(!(await page.locator('#miChatSite').isVisible()), 'הצ\'אט עדיין כפול בהגדרות (יש אותו בראש המסך ובאזור האישי)');
   await page.evaluate(() => document.querySelector('#btnMenu').click()); // בעיצוב 2.0 ההגדרות הן עמוד מלא (סגירה בחץ חזרה)
   assert(!(await page.locator('#favs .favx').count()) && !(await page.locator('#favs .favhide').count()), 'יש ✕ בשורת המוצרים המהירים');
   const bb = await page.locator('#favs [data-fav="לחם"]').boundingBox();
@@ -4250,7 +4250,30 @@ await test('↩️ "חזור" בהגדרות חוזר צעד אחד: מסך מה
   } finally { await web.ctx.close(); }
 });
 
-await test('📱 מכשירים מחוברים: בהגדרות, "המכשיר הזה", ניתוק באישור בלחיצה שנייה, ויציאה רק מהמכשיר הזה', async () => {
+await test('🧹 בלי כפילויות: תקציב, חיסכון, אלרגיות, התכתבות וכל החשבון — רק באזור האישי, לא בהגדרות', async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.evaluate(() => { authUser = { id: 'tester', email: 't@example.com' }; document.querySelector('#btnMenu').click(); });
+  await page.waitForTimeout(300);
+  const dup = await page.evaluate(() => ['#miBudget50', '#miSave26', '#miAlg27', '#miChatSite', '#miMembers', '#miMerge20', '#miAcct', '#miDelete', '#miLogout', 'details.mgrp[data-g="acct"]', '[data-r2s="out"]', '[data-r2s="devs"]']
+    .filter((q) => { const e = document.querySelector('#hMenu ' + q); return e && e.offsetParent !== null; }));
+  assert(!dup.length, 'עדיין מופיעים בהגדרות: ' + dup.join(', '));
+  assert(await page.evaluate(() => ['miBudget50', 'miSave26', 'miAlg27', 'miChatSite', 'miMembers', 'miMerge20', 'miAcct', 'miDelete'].every((id) => document.getElementById(id))), 'כפתור נמחק — יאמי וקיצורי דרך עוד לוחצים עליו');
+  await page.evaluate(() => openMe('info')); await page.waitForTimeout(300);
+  const me = await page.evaluate(() => ({ bud: !!document.querySelector('#meBody [data-bdgo]'), alg: !!document.querySelector('#me27alg #me27a'), chat: !!document.querySelector('#me9acct [data-q9="chat"]'), out: !!document.querySelector('#me9acct [data-q9="logout"]'),
+    acct: [...document.querySelectorAll('#me9acct [data-me104acct]')].map((b) => b.dataset.me104acct).join(',') }));
+  assert(me.bud && me.alg && me.chat && me.out && me.acct === 'devs,miMembers,miMerge20,miAcct,miDelete', 'חסר באזור האישי: ' + JSON.stringify(me));
+  await page.evaluate(() => { document.querySelector('.mesec[data-k="me9acct"]').open = true; }); await page.click('#me9acct [data-me104acct="miMerge20"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => !document.querySelector('#meOverlay').classList.contains('open') && !document.querySelector('#hMenu').classList.contains('open')), 'איחוד חשבונות מהאזור האישי לא נפתח כמו שצריך');
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+  const pc = await newPage({ viewport: { width: 1400, height: 900 } });
+  await pc.page.evaluate(() => openMe('info')); await pc.page.waitForTimeout(300);
+  const t = await pc.page.evaluate(() => [...document.querySelectorAll('#meBody .metiles .metile')].filter((e) => e.offsetParent !== null).map((e) => e.textContent.trim()));
+  assert(!t.some((x) => /תקציב הבית|המוניטין|נותני שירות|מה קניתי/.test(x)), 'במחשב אריח חוזר על לשונית בצד: ' + t.join(' | '));
+  await pc.ctx.close();
+});
+
+await test('📱 מכשירים מחוברים: באזור האישי, "המכשיר הזה", ניתוק באישור בלחיצה שנייה, ויציאה רק מהמכשיר הזה', async () => {
   const { ctx, page, errors } = await newPage();
   await page.evaluate(() => {
     const now = Date.now(), iso = (m) => new Date(now - m * 60e3).toISOString();
@@ -4261,11 +4284,13 @@ await test('📱 מכשירים מחוברים: בהגדרות, "המכשיר ה
       'rpc:my_device_off': 1 });
     const rpc = sb.rpc; sb.rpc = (n, a) => { window.__rpc.push(n); return rpc(n, a); };
     authUser = { id: 'tester', email: 't@example.com' };
-    document.querySelector('#btnMenu').click();
+    openMe('info');
   });
   await page.waitForTimeout(300);
-  assert(await page.evaluate(() => !!document.querySelector('#r2s3 [data-r2s="devs"] .nw100')), 'אין שורת "מכשירים מחוברים" עם "חדש" בהגדרות');
-  await page.click('#r2s3 [data-r2s="devs"]'); await page.waitForTimeout(400);
+  assert(await page.evaluate(() => !document.querySelector('#r2s3 [data-r2s="devs"]')), '"מכשירים מחוברים" עדיין כפול בהגדרות');
+  await page.evaluate(() => { document.querySelector('.mesec[data-k="me9acct"]').open = true; });
+  assert(await page.evaluate(() => !!document.querySelector('#me9acct [data-me104acct="devs"] .nw100')), 'אין "מכשירים מחוברים" עם "חדש" בכרטיס "החשבון" באזור האישי');
+  await page.click('#me9acct [data-me104acct="devs"]'); await page.waitForTimeout(400);
   const r = await page.evaluate(() => ({ rows: document.querySelectorAll('.dv101').length, cur: document.querySelectorAll('.dv101.cur .dvme').length, offs: document.querySelectorAll('.dv101 [data-off]').length,
     app: /באפליקציה/.test(document.querySelector('[data-dv="s2"]').textContent), ios: /iOS · Safari/.test(document.querySelector('[data-dv="s3"]').textContent), all: !!document.querySelector('[data-offall]') }));
   assert(r.rows === 3 && r.cur === 1 && r.offs === 2 && r.app && r.ios && r.all, 'הרשימה לא נכונה: ' + JSON.stringify(r));
