@@ -403,6 +403,7 @@ async function repHtml(){
     '<div class="mecard"><h4>🚀 '+T('איך עולים ברמה?','How to level up')+'</h4>'+
     '<div class="merow"><span>🏷️</span><span class="grow">'+T('כל מחיר נכון שמדווחים ומאושר','Each approved price you report')+'</span><b>+'+repPts('pts_price')+'</b></div>'+
     '<div class="merow"><span>✅</span><span class="grow">'+T('כל פעם שמישהו מאשר שהמחיר שלך נכון','Each time someone confirms your price')+'</span><b>+'+repPts('pts_confirm')+'</b></div>'+
+    '<div class="merow" data-hrpts="1"><span>🕐</span><span class="grow">'+T('שעות פתיחה של סניף — כש-3 אנשים שונים מדווחים אותו דבר (מי שדיווח ראשון מקבל יותר)','Store opening hours — once 3 different people report the same (first reporter gets more)')+'</span><b>+'+repPts('pts_hours_ok')+'–'+repPts('pts_hours')+'</b></div>'+
     '<div class="merow"><span>📷</span><span class="grow">'+T('צילום מוצר שהמנהל מאשר — מופיע לכולם בבחירת המוצר','A product photo the admin approves')+'</span><b>+'+repPts('pts_photo')+'</b></div>'+
     '<div class="merow"><span>🧾</span><span class="grow">'+T('צילום קבלה — מפרסם הרבה מחירים בבת אחת','Upload a receipt — many prices at once')+'</span><b>+'+T('הרבה','lots')+'</b></div>'+
     '<div class="merow"><span>🤝</span><span class="grow">'+T('חברים, שיתופים ותרומה לקהילה — הרשימה המלאה במסך הפרו','Friends, shares and community — full list on the Pro screen')+'</span><b>+</b></div>'+

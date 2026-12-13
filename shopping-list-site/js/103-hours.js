@@ -108,7 +108,7 @@ function sheetHtml(k,name,chainName){const s=state(k),h=s.hours||{};const mine=(
       '<button type="button" class="btn" data-hr103go="special" style="width:100%">'+L('לפרסם הודעה','Post notice')+'</button></details>'+
     (mine.length?'<p class="muted-note">'+L('הדיווחים שלך כאן: ','Your reports here: ')+mine.map(r=>'<button type="button" class="mini" data-hr103del="'+r.id+'">🗑️ '+esc(kindName(r.kind))+'</button>').join(' ')+'</p>':'')+
     (isStaff()&&chainName?'<p class="muted-note">🏷️ '+L('צוות: לוגו ל"'+esc(chainName)+'" ','Staff: logo for "'+esc(chainName)+'" ')+'<label class="btn sec mini">'+L('להעלות','Upload')+'<input type="file" accept="image/*" id="hr103logo" hidden></label></p>':'')+
-    '<p class="muted-note">ℹ️ '+L('השעות מדווחות על ידי משתמשים ועלולות להשתנות. לפני נסיעה ארוכה כדאי להתקשר לחנות. ליד הדיווח מוצג השם מהפרופיל שלך. אחרי ש-'+OK_N+' אנשים שונים מאשרים — הדיווח מסומן "מאומת".','Hours are reported by users and may change. Call before a long trip. Your profile name is shown next to your report. After '+OK_N+' different people confirm, it is marked Verified.')+'</p></div>';
+    '<p class="muted-note">ℹ️ '+L('השעות מדווחות על ידי משתמשים ועלולות להשתנות. לפני נסיעה ארוכה כדאי להתקשר לחנות. ליד הדיווח מוצג השם מהפרופיל שלך. אחרי ש-'+OK_N+' אנשים שונים מאשרים — הדיווח מסומן "מאומת", וכל מי שדיווח מקבל נקודות מוניטין 🏅 (מי שדיווח ראשון — יותר).','Hours are reported by users and may change. Call before a long trip. Your profile name is shown next to your report. After '+OK_N+' different people confirm, it is marked Verified and everyone who reported it earns reputation points 🏅 (the first reporter gets more).')+'</p></div>';
   return x;}
 const kindName=k=>({open:L('פתוח','open'),closed:L('סגור','closed'),hours:L('שעות','hours'),special:L('הודעה','notice')})[k]||k;
 const isoDay=n=>{const d=new Date(Date.now()+n*864e5);return d.toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'});};
@@ -118,7 +118,7 @@ function redraw(){if(!cur)return;const b=document.querySelector('#v8SheetBody');
 async function send(rec){if(!authUser){flash('🔑 '+L('כדי לדווח צריך להתחבר','Sign in to report'));closeSheet();showLogin();return false;}
   const {error}=await sb.from('store_hours').insert(Object.assign({store:cur.k,chain_name:cur.chainName||''},rec));
   if(error){flash('⚠️ '+((error.hint==='rate_limit'||error.hint==='dup')?error.message:L('לא נשמר, נסו שוב','Not saved, try again')));return false;}
-  asked.delete(cur.k);data[cur.k]=null;queue.add(cur.k);await fetchQ();redraw();flash('✔️ '+L('תודה! הדיווח עוזר לכולם','Thanks! Your report helps everyone'));return true;}
+  asked.delete(cur.k);data[cur.k]=null;queue.add(cur.k);await fetchQ();redraw();flash('✔️ '+L('תודה! הדיווח עוזר לכולם. כש-'+OK_N+' אנשים יאשרו אותו — תקבלו נקודות מוניטין 🏅','Thanks! Once '+OK_N+' people confirm it you earn reputation points 🏅'));return true;}
 function hoursRec(box){const rec={kind:'hours'};for(const [key] of DAYS){const x=box.querySelector('[data-h="'+key+'x"]').checked;
     const a=box.querySelector('[data-h="'+key+'a"]').value,b=box.querySelector('[data-h="'+key+'b"]').value;
     rec[key]=x?'סגור':(a&&b?a+'-'+b:'');}
