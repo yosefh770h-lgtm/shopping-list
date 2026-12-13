@@ -69,13 +69,45 @@ document.addEventListener('click',e=>{
     if(k==='del'){setPic('');if(typeof flash==='function')flash(L('התמונה הוסרה','Photo removed'));}return;}
   if($('#pic104m')&&!e.target.closest('#pic104m'))closeMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#pic104m')){closeMenu();const a=$('#me104av');if(a)a.focus();}});
-/* יציאה מהחשבון: התמונה לא נשארת במכשיר למי שייכנס אחר כך */
-if(typeof onLogout==='function')onLogout('reset',()=>wr(null));
+/* יציאה מהחשבון: התמונה והטלפון לא נשארים במכשיר למי שייכנס אחר כך */
+if(typeof onLogout==='function')onLogout('reset',()=>{wr(null);try{localStorage.removeItem('yam_tel104');}catch(e){}});
+
+/* ---------- 📱 הטלפון שלי (רשות) ----------
+   נשמר בחשבון: profiles.phone בצורה אחידה 972XXXXXXXXX (נייד, כשר או קווי). בעתיד הקו הטלפוני של האתר יזהה לפיו את המתקשר
+   ויסנכרן את הרשימות — אחרי אימות (phone_verified_at, ממלא רק השרת). לא מוצג לאף משתמש אחר ולא לפרסום. במכשיר: עותק ב-yam_tel104 */
+const KT='yam_tel104';
+function normTel(v){let d=String(v||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))d=d.slice(1);if(d.startsWith('00'))d=d.slice(2);
+  if(d.startsWith('972'))d=d.slice(3);if(d.startsWith('0'))d=d.slice(1);
+  return /^(5\d{8}|7\d{8}|[2-489]\d{7})$/.test(d)?'972'+d:'';}
+function fmtTel(n){const d='0'+String(n||'').replace(/^972/,'');return d.length===10?d.slice(0,3)+'-'+d.slice(3):d.slice(0,2)+'-'+d.slice(2);}
+function tel(){try{const r=JSON.parse(localStorage.getItem(KT)||'null');return r&&r.u===uid()?r.t||'':'';}catch(e){return '';}}
+function setTelLocal(t){try{localStorage.setItem(KT,JSON.stringify({u:uid(),t:t||''}));}catch(e){}}
+let telAt=0;
+async function pullTel(){const u=uid();if(!u||typeof sb==='undefined'||!sb||Date.now()-telAt<60000)return;telAt=Date.now();
+  let res;try{res=await sb.from('profiles').select('phone').eq('id',u).maybeSingle();}catch(e){return;}
+  if(!res||res.error||!res.data)return;const t=normTel(res.data.phone||'')||'';if(t!==tel()){setTelLocal(t);const i=$('#meTel');if(i&&document.activeElement!==i)i.value=t?fmtTel(t):'';const s=$('.mesec[data-k="me104tel"] .mess');if(s)s.textContent=t?fmtTel(t):L('עוד לא הוזן','Not added yet');}}
+async function saveTel(t){const u=uid();if(!u||typeof sb==='undefined'||!sb)return false;
+  try{const {error}=await sb.from('profiles').update({phone:t||null}).eq('id',u);if(error)return false;}catch(e){return false;}
+  setTelLocal(t);return true;}
+function telCard(b){if(!uid()||b.querySelector('#me104tel'))return;const t=tel();
+  const html='<div class="mecard" id="me104tel"><h4>📱 '+L('הטלפון שלי','My phone')+'</h4>'+
+    '<label class="il" for="meTel">'+L('מספר טלפון (נייד, כשר או בבית)','Phone number')+'</label>'+
+    '<input id="meTel" type="tel" inputmode="tel" dir="ltr" style="text-align:right" maxlength="16" autocomplete="tel" placeholder="050-1234567" value="'+(t?fmtTel(t):'')+'">'+
+    '<p class="muted-note">'+L('לא חובה. בקרוב יהיה לאתר קו טלפוני שיזהה אותך לפי המספר הזה ויסנכרן את הרשימות שלך. המספר נשמר רק בחשבון שלך, לא מוצג לאף אחד ולא משמש לפרסום. אפשר למחוק בכל רגע.','Optional. Soon a phone line will recognize you by this number and sync your lists. Saved only in your account, never shown or used for ads. Delete any time.')+'</p>'+
+    '<div class="row2"><button type="button" id="meTelSave">💾 '+L('שמירה','Save')+'</button>'+(t?'<button type="button" class="btn sec" id="meTelDel">'+L('מחיקת המספר','Remove number')+'</button>':'')+'</div></div>';
+  const info=b.querySelector(':scope>#me7info');if(info)info.insertAdjacentHTML('afterend',html);else b.insertAdjacentHTML('beforeend',html);}
+document.addEventListener('click',async e=>{const s=e.target.closest('#meTelSave'),d=e.target.closest('#meTelDel');if(!s&&!d)return;
+  const fl=m=>{if(typeof flash==='function')flash(m);};
+  let t='';if(s){const v=($('#meTel')||{}).value||'';t=normTel(v);if(!t){fl(L('המספר לא נראה תקין. למשל: 050-1234567 או 02-1234567','Please enter a valid Israeli number'));return;}}
+  (s||d).disabled=true;const ok=await saveTel(t);(s||d).disabled=false;
+  if(!ok){fl(L('לא הצלחנו לשמור עכשיו. נסו שוב בעוד רגע.','Could not save. Try again soon.'));return;}
+  fl(t?'✅ '+L('המספר נשמר','Number saved'):L('המספר נמחק','Number removed'));if(typeof renderMe==='function')renderMe();});
 
 /* ---------- מסך הפתיחה: רשימה מקופלת ---------- */
 /* הסדר, ותקציר קצר בשורה של כל נושא */
 const SEC=[
   ['me7info',()=>{const n=(typeof state!=='undefined'&&state.user&&state.user.name)||'';const c=(typeof meData==='function'&&meData().city)||'';return [n,c].filter(Boolean).join(' · ');}],
+  ['me104tel',()=>tel()?fmtTel(tel()):L('עוד לא הוזן','Not added yet')],
   ['me7addr',()=>{const a=(typeof meData==='function'&&meData().address)||{};return [a.street,a.city].filter(Boolean).join(', ')||L('עוד לא נשמרה','Not saved yet');}],
   ['me27alg',c=>{const p=c.querySelector('p');return p?p.textContent.trim():'';}],
   ['me8cf',()=>''],
@@ -85,6 +117,7 @@ const SEC=[
 ];
 const open104=new Set();
 function layout(){if(typeof meTab==='undefined'||meTab!=='info')return;const b=$('#meBody');if(!b||b.querySelector(':scope>.mesecs'))return;
+  telCard(b);
   const list=document.createElement('div');list.className='mesecs';
   const cards=[...b.children].filter(c=>c.classList.contains('mecard'));
   const known=SEC.map(s=>s[0]);
@@ -101,7 +134,7 @@ function layout(){if(typeof meTab==='undefined'||meTab!=='info')return;const b=$
   /* הסדר במסך: כרטיס הפרופיל, קיצורי הדרך, הרשימה */
   b.prepend(list);[b.querySelector(':scope>.metiles'),b.querySelector(':scope>.mehero')].forEach(x=>{if(x)b.prepend(x);});
   paint();}
-if(typeof renderMe==='function'){const _rm=renderMe;renderMe=function(){const r=_rm.apply(this,arguments);try{closeMenu();layout();pull();}catch(e){console.warn('me104',e);}return r;};}
+if(typeof renderMe==='function'){const _rm=renderMe;renderMe=function(){const r=_rm.apply(this,arguments);try{closeMenu();layout();pull();pullTel();}catch(e){console.warn('me104',e);}return r;};}
 
 /* העיגולים בראש המסך: גם בכניסה, ואחרי שהחשבון נטען */
 const kick=()=>{try{paint();pull();}catch(e){}};
