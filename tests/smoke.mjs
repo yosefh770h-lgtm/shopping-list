@@ -1642,6 +1642,36 @@ await test('💬 צ׳אט עם האתר: לחיצה על תיבת הכתיבה �
   await ctx.close();
 });
 
+await test('💬 צ׳אט: הדבקת תמונה (Ctrl+V) וגרירת תמונה לצ׳אט — אצל המנהל, וללקוח רק כשמותר לו', async () => {
+  const { ctx, page, errors } = await newPage();
+  const M = [{ id: 'p1', user_id: 'me', from_staff: false, author_name: 'בודק', body: 'שלום', created_at: new Date().toISOString(), read_by_staff: true, read_by_user: true, topic: '', reply_to: null, edited_at: null, react_user: '', react_staff: '', image: '' }];
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  await page.evaluate((M) => { sb = __stub({ support_messages: M }); authUser = { id: 'me', email: 'x@y.z' }; openChat(); }, M);
+  await page.waitForTimeout(500);
+  const mk = (b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const dt = new DataTransfer(); dt.items.add(new File([u], 'a.png', { type: 'image/png' })); return dt; };
+  const fire = async (sel, kind) => page.evaluate(([sel, kind, b64, mkS]) => { const mk = eval(mkS); const dt = mk(b64); const el = document.querySelector(sel);
+    if (kind === 'paste') { const e = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; }
+    el.dispatchEvent(new DragEvent('dragenter', { dataTransfer: dt, bubbles: true })); const over = new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }); el.dispatchEvent(over);
+    const hl = el.classList.contains('drop96'); el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true })); return { hl, off: !el.classList.contains('drop96') }; }, [sel, kind, PNG, mk.toString()]);
+  // לקוח בלי אישור לתמונות: ההדבקה לא נתפסת ואין תמונה
+  assert(!(await fire('#chatText', 'paste')), 'ללקוח בלי אישור ההדבקה לא אמורה להיתפס');
+  await page.waitForTimeout(300);
+  assert(!(await page.$('#chatBar43 img')), 'ללקוח בלי אישור לא אמורה להתווסף תמונה');
+  // מנהל: הדבקה
+  await page.evaluate((M) => { authUser = { id: 'adm', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; openAdminChat161('me'); }, M);
+  await page.waitForTimeout(600);
+  assert(await fire('#adm161txt', 'paste'), 'ההדבקה של תמונה לא נתפסה');
+  await page.waitForSelector('#adm161bar img', { timeout: 3000 });
+  await page.click('#adm161bar [data-c43="noimg"]');
+  assert(!(await page.$('#adm161bar img')), 'הסרת התמונה לא עבדה');
+  // מנהל: גרירה לתוך רשימת ההודעות
+  const d = await fire('#adm161m', 'drop');
+  assert(d.hl && d.off, 'אין סימון בזמן גרירה / הסימון לא ירד: ' + JSON.stringify(d));
+  await page.waitForSelector('#adm161bar img', { timeout: 3000 });
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
+
 await test('💬 צ׳אט מהיר: רק 60 הודעות אחרונות + "הודעות קודמות"; הורדה והעתקה של תמונה', async () => {
   const { ctx, page, errors } = await newPage();
   const at = (m) => new Date(Date.now() - m * 60000).toISOString();
