@@ -62,6 +62,19 @@ const asc96=a=>(a||[]).slice().sort((x,y)=>String(x.created_at||'').localeCompar
 async function fetch96(uid,before){let q=sb.from('support_messages').select('*').eq('user_id',uid);if(before)q=q.lt('created_at',before);
   const {data,error}=await q.order('created_at',{ascending:false}).limit(PAGE96);return {data:asc96(data),error};}
 window.fetch96=fetch96;window.PAGE96=PAGE96;
+/* הדבקה וגרירה של תמונה לצ'אט. el._c96 = הצ'אט הנוכחי (הצ'אט נבנה מחדש על אותה תיבה, המאזינים נרשמים פעם אחת) */
+const img96=list=>Array.from(list||[]).find(f=>f&&/^image\//.test(f.type));
+const files96=e=>!!(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf('Files')>=0);
+function dnd96(el,c,paste){if(!el)return;el._c96=c;if(el._d96)return;el._d96=1;
+  if(paste)el.addEventListener('paste',e=>{const ch=el._c96,cd=e.clipboardData;if(!ch||!cd)return;
+    const f=img96(cd.files)||img96(Array.from(cd.items||[]).filter(i=>i.kind==='file').map(i=>i.getAsFile()));if(!f)return;
+    if(!ch.canPic())return;e.preventDefault();ch.addImg(f);});
+  let n=0;const off=()=>{n=0;el.classList.remove('drop96');};
+  el.addEventListener('dragenter',e=>{if(!files96(e)||!el._c96.canPic())return;n++;el.classList.add('drop96');});
+  el.addEventListener('dragover',e=>{if(!files96(e))return;e.preventDefault();e.dataTransfer.dropEffect=el._c96.canPic()?'copy':'none';});
+  el.addEventListener('dragleave',()=>{if(--n<=0)off();});
+  el.addEventListener('drop',e=>{if(!files96(e))return;e.preventDefault();off();const ch=el._c96;if(!ch.canPic())return;
+    const f=img96(e.dataTransfer.files);if(f)ch.addImg(f);else flash('⚠️ '+T('אפשר לגרור לכאן רק תמונה','Only images can be dropped here'));});}
 function chat43(o){
   const c={staff:!!o.staff,uid:o.uid,box:o.box,msgs:[],mode:null,ref:null,image:'',show:SHOW96,older:false};
   /* רענון: 500 האחרונות מהשרת + מה שכבר נטען מלפניהן (בכפתור "הודעות קודמות") נשאר */
@@ -92,6 +105,10 @@ function chat43(o){
     t.innerHTML=tools96({react:m[c.staff?'react_staff':'react_user'],body:!!m.body,img:m.image&&IMG43.test(m.image),edit:canEdit43(m,c.staff)});};
   if(c.box&&!c.box._t96){c.box._t96=1;const f=e=>{const r=e.target.closest&&e.target.closest('.r43');if(r)c.tools(r);};c.box.addEventListener('pointerover',f);c.box.addEventListener('focusin',f);}
   c.reset=()=>{c.mode=null;c.ref=null;c.image='';};
+  /* תמונה לפני שליחה: מכפתור התמונה, מהדבקה (Ctrl+V) או מגרירה לצ'אט */
+  c.canPic=()=>c.staff||!!o.pic;
+  c.addImg=async f=>{if(!c.canPic())return;try{const d=await fileToImage(f,1280,300000);if(!IMG43.test(d)||d.length>380000)throw 0;c.image=d;if(c.mode==='edit'){c.mode=null;c.ref=null;if(o.text)o.text.value='';}c.render(true);o.text&&o.text.focus();}catch(er){flash('⚠️ '+T('לא הצלחתי לקרוא את התמונה','Could not read the image'));}};
+  if(o.text){dnd96(o.text,c,true);dnd96(o.text.closest('.cmp96'),c);}dnd96(o.box,c);
   const closeTools=except=>c.box&&c.box.querySelectorAll('.r43.open').forEach(x=>{if(x!==except)x.classList.remove('open');});
   c.click=async e=>{const b=e.target.closest('[data-c43]');
     /* נגיעה בהודעה עצמה (בטלפון) פותחת / סוגרת את הסרגל שלה */
@@ -114,8 +131,8 @@ function chat43(o){
     else if(k==='zoom'){const lb=document.createElement('div');lb.className='lb43';lb.setAttribute('role','dialog');lb.setAttribute('aria-label',T('תמונה','Image'));const src=b.getAttribute('src');
       lb.innerHTML='<img src="'+esc(src)+'" alt=""><div class="lbt96" data-noicon><button type="button" data-lb="save">'+SVG43.save+' '+T('הורדה','Download')+'</button><button type="button" data-lb="copy">'+SVG43.copy+' '+T('העתקה','Copy')+'</button><button type="button" data-lb="x">'+SVG43.close+' '+T('סגירה','Close')+'</button></div>';
       lb.onclick=ev=>{const a=ev.target.closest('[data-lb]');if(a&&a.dataset.lb==='save'){saveImg96(src);return;}if(a&&a.dataset.lb==='copy'){copyImg96(src);return;}if(ev.target.tagName==='IMG')return;lb.remove();};document.body.appendChild(lb);}
-    else if(k==='pic'){if(!c.staff&&!o.pic)return true;const inp=document.createElement('input');inp.type='file';inp.accept='image/jpeg,image/png,image/webp';
-      inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{const d=await fileToImage(f,1280,300000);if(!IMG43.test(d)||d.length>380000)throw 0;c.image=d;if(c.mode==='edit'){c.mode=null;c.ref=null;if(o.text)o.text.value='';}c.render(true);}catch(er){flash('⚠️ '+T('לא הצלחתי לקרוא את התמונה','Could not read the image'));}};inp.click();}
+    else if(k==='pic'){if(!c.canPic())return true;const inp=document.createElement('input');inp.type='file';inp.accept='image/jpeg,image/png,image/webp';
+      inp.onchange=()=>{const f=inp.files&&inp.files[0];if(f)c.addImg(f);};inp.click();}
     return true;};
   /* Escape: קודם סוגר סרגל / תגובה / עריכה */
   c.escape=()=>{if(c.box&&c.box.querySelector('.r43.open')){closeTools();return true;}if(c.mode||c.image){if(c.mode==='edit'&&o.text)o.text.value='';c.reset();c.render(true);return true;}return false;};
