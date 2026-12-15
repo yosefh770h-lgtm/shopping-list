@@ -3374,4 +3374,14 @@ body.dark .a105 .a105go{background:#2f5d8f}
 .ecad .eccred a{color:inherit}
 .ecad .ecx{border:1px solid var(--chipbr);background:transparent;color:var(--text);border-radius:8px;font-size:12px;padding:4px 10px;min-height:26px;cursor:pointer;font-family:inherit}
 .ecad .ecx[hidden]{display:none}
+.ecad .ecnote{font-size:11px;color:var(--muted)}
+.ecad.ecbonus{border-color:#2e9e6a}
+.ecad .ecbn{display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:13.5px;line-height:1.4;color:var(--text)}
+.ecad .ecbi{font-size:26px}
+.ecad .ecbn span:nth-child(2){flex:1}
+.ecad .ecbx{border:none;background:none;color:var(--muted);font-size:16px;cursor:pointer;min-width:32px;min-height:32px;font-family:inherit}
 html.r2d body.r2[data-tab="list"] #ecAd{margin-right:var(--r2R);margin-left:var(--r2L)}
+.ecbrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--chipbr)}
+.ecbrow .grow{flex:1;min-width:0}
+.ecbrow small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.ecbrow select{width:auto}
