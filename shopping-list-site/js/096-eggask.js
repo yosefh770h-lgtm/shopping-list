@@ -37,6 +37,6 @@ const _v96BotReply=botReply;botReply=async function(raw){
 if(typeof voiceAdd45==='function'){const _v96VoiceAdd=voiceAdd45;voiceAdd45=function(){
   const e=egg96Find((v45.fin+' '+v45.interim).trim());
   if(e){v45.fin=v45.fin.replace(e.phrase,' ').replace(/\s+/g,' ').trim();v45.interim=v45.interim.replace(e.phrase,' ').trim();
-    if(voiceItems45(voiceClean45((v45.fin+' '+v45.interim).trim())).length)_v96VoiceAdd.apply(this,arguments);else voiceClose45();
+    if(voiceItems45(voiceClean45((v45.fin+' '+v45.interim).trim())).length)_v96VoiceAdd.apply(this,arguments);else voiceClose45(true);
     openBot();egg96Ask(e);return;}
   return _v96VoiceAdd.apply(this,arguments);};}
