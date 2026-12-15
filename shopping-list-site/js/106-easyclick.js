@@ -36,7 +36,7 @@
     loading=false;}
   /* הבונוס מהבעלים: נבדק בשרת (המשתמש לא יכול לתת לעצמו), לכל היותר פעם ב-10 דקות */
   async function loadBonus(){if(typeof sb==='undefined'||!sb||typeof authUser==='undefined'||!authUser||Date.now()-noadsAt<10*60e3)return;noadsAt=Date.now();
-    try{const {data,error}=await sb.rpc('my_noads');if(!error)noadsUntil=data?(/^infinity$/i.test(String(data))?'infinity':String(data)):null;}catch(e){}}
+    try{const {data,error}=await sb.rpc('my_noads',{});if(!error)noadsUntil=data?(/^infinity$/i.test(String(data))?'infinity':String(data)):null;}catch(e){}}
   /* "קיבלת בונוס" — פעם אחת לכל בונוס חדש, במקום הבאנר */
   function bonusNotice(){if(!bonusActive()||document.body.dataset.tab!=='list')return false;let seen='';try{seen=localStorage.getItem(BONUS_KEY)||'';}catch(e){}
     if(seen===noadsUntil)return false;
