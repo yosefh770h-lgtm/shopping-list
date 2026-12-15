@@ -49,7 +49,7 @@
     const side=proCanHide()?'<button class="ecx" type="button" aria-label="הסתרת הפרסומת לשעה"'+(xReady?'':' hidden')+'>✕ הסתרה לשעה</button>':
       isPro()?'<span class="ecnote">ההסתרה של היום נוצלה</span>':'<span class="ecnote">⭐ ב-PRO אפשר להסתיר</span>';
     el.innerHTML='<a class="ecpic" href="'+esc(click)+'" target="_blank" rel="noopener sponsored"><img src="'+esc(okImg(c.image))+'" alt="פרסומת" width="1800" height="300"></a>'+
-      '<div class="ecbar"><span class="ectag">פרסומת</span><span class="eccred">מופעל ע״י <a href="'+EC_BASE+'/?utm_source=powered" target="_blank" rel="noopener">איזיקליק</a></span>'+side+'</div>';
+      '<div class="ecbar"><span class="ectag">פרסומת</span><span class="eccred">מופעל ע״י <a href="'+EC_BASE+'/?aff='+EC_REF+'" target="_blank" rel="noopener sponsored">איזיקליק</a></span>'+side+'</div>';
     pending=c;arm();}
   /* צפייה נספרת רק כשהבאנר באמת נראה (50% ממנו, שנייה אחת, הלשונית בחזית) — כמו בסקריפט שלהם */
   function arm(){clearTimeout(viewT);if(!pending||!onScreen||document.hidden||el.hidden)return;const c=pending;
