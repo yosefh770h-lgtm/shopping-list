@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מתאים משרות</title>
+<meta name="claude:search" content="לוח משרות פשוט לבדיקת שוק: מחפשי עבודה רואים משרות ומשאירים פרטים, בעלי עסקים מפרסמים משרה בטופס קצר, ובעל האתר מאשר משרות, עוקב אחרי פניות ושיחות עם עסקים ורואה אם הגיע ליעדים. עיצוב בכחול קרח, דיו כהה וורוד.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday and practical: a small real job board plus the owner's test ledger
+   IDEA a community notice board of job slips, with the owner's ledger behind it
+   PICTURE the list of job slips itself; for the owner, two large goal meters
+   COLOUR ice ground, deep ink header, hot pink for actions and progress
+   TYPE Rubik for titles and figures, Heebo for text
+   LAYOUT one column of slips with filters above; admin: goals across the top, then tabs */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#051b25);--ink:light-dark(#06222e,#e3f3f9);--card:light-dark(#fff,#0b2f3e);--soft:light-dark(#eef8fb,#0f3949);--line:light-dark(#b9dbe6,#1d4c5e);--mut:light-dark(#4b6874,#9fc0cc);--pink:#ff2e7e;--pinkd:light-dark(#d91463,#ff5c99);--ok:light-dark(#0f7a52,#4fd6a0);--band:#06222e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Rubik,Heebo,sans-serif;letter-spacing:-.01em;line-height:1.1;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+header{background:var(--band);color:#e9f6fb;padding:14px max(4vw,16px)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;justify-content:space-between;max-width:1100px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font:800 26px Rubik,sans-serif;color:#fff;text-decoration:none}
+.logo svg{width:34px;height:34px}
+.logo small{display:block;font:400 14px Heebo,sans-serif;color:#9fc6d4}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{color:#cfe7ef;text-decoration:none;padding:9px 14px;border-radius:12px;background:#0f3a4b;font-weight:500}
+nav a.on{background:#fff;color:var(--band)}
+.demo{background:#ffd666;color:#3d2c00;text-align:center;padding:8px 16px;font-size:14px}
+.demo a{color:inherit;font-weight:700}
+main{max-width:1100px;margin:0 auto;padding:24px max(4vw,16px) 56px}
+.lead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.lead h1{font-size:clamp(28px,4vw,40px)}
+.lead p{margin:4px 0 0;color:var(--mut)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.panel h2{font-size:22px;margin-bottom:10px}
+.filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.pick button,.chip{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:14px}
+.pick button{min-height:40px}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip{background:var(--soft);border-width:1px;padding:3px 10px}
+.list{display:grid;gap:12px;margin-top:16px}
+.job{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:start}
+.job h3{font-size:21px}
+.job .biz{color:var(--mut);margin:2px 0 8px}
+.job p{margin:0 0 10px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px;margin-bottom:8px}
+.facts b{white-space:nowrap}
+.job .side{display:grid;gap:8px;justify-items:end}
+.when{font-size:13px;color:var(--mut);white-space:nowrap}
+.btn{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;min-height:46px;padding:8px 16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:hover{border-color:var(--ink)}
+.btn.hot{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.hot:hover{background:var(--pinkd)}
+.btn.sm{min-height:38px;padding:4px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+input,select,textarea{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:16px;width:100%}
+textarea{min-height:90px;resize:vertical}
+label{font-weight:500;display:block;margin:14px 0 6px}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.form{max-width:760px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.note{font-size:14px;color:var(--mut)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.empty{text-align:center;padding:36px 20px;color:var(--mut)}
+.done{text-align:center;padding:40px 20px}
+.done h2{font-size:30px;margin-bottom:8px}
+.goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:12px;margin-bottom:12px}
+.goal{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.goal .num{font-size:clamp(34px,5vw,48px)}
+.goal .num small{font-size:18px;color:var(--mut)}
+.goal span{display:block;color:var(--mut);font-size:14px;margin-bottom:8px}
+.bar{height:12px;background:var(--soft);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--pink);border-radius:99px}
+.goal.hit .bar i{background:var(--ok)}
+.verdict{border-radius:16px;padding:14px 18px;font-weight:500;margin-bottom:20px;background:var(--card);border:2px solid var(--line)}
+.verdict.yes{border-color:var(--ok)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:9px 14px;font-weight:500}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bdg{background:var(--pink);color:#fff;border-radius:99px;font-size:13px;padding:0 7px;margin-inline-start:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:14px}
+th,td{text-align:start;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:500}
+td small{display:block;color:var(--mut)}
+td select{width:auto;min-width:8em;padding:6px 8px}
+.st{font-size:12px;border-radius:99px;padding:2px 9px;white-space:nowrap;display:inline-block}
+.st.pending,.st.new{background:#ffd666;color:#3d2c00}
+.st.live,.st.hired,.st.posted{background:var(--ok);color:#fff}
+.st.closed,.st.no,.st.rejected{background:var(--line);color:var(--ink)}
+.st.sent,.st.interested,.st.called{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+a.tel{color:var(--pinkd)}
+.tel{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+.modal{position:fixed;inset:0;background:#06222ecc;display:none;place-items:center;padding:16px;z-index:9}
+.modal.on{display:grid}
+.mbox{background:var(--card);border-radius:22px;padding:24px;max-width:480px;width:100%;max-height:92vh;overflow-y:auto}
+.mbox h2{font-size:26px;margin-bottom:4px}
+.toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:92vw;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;opacity:0;transform:translateY(20px);transition:.3s;z-index:10;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.copy{white-space:pre-wrap;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;font:inherit}
+@media(max-width:700px){.filters,.f2{grid-template-columns:minmax(0,1fr)}.job{grid-template-columns:minmax(0,1fr)}.job .side{justify-items:start;grid-auto-flow:column;align-items:center}
+ .stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:4px 8px;display:flex;gap:10px}.stack td::before{content:attr(data-l);flex:none;width:6.5em;color:var(--mut);font-size:14px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="top">
+  <a class="logo" href="#jobs"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="7" width="20" height="26" rx="5" fill="#9fdcef" transform="rotate(-10 13 20)"/><rect x="15" y="6" width="20" height="26" rx="5" fill="#ff2e7e" transform="rotate(8 25 19)"/><path d="M20 23l3 3 6-7" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div>מתאים<small>משרות לציבור החרדי</small></div></a>
+  <nav id="nav"></nav>
+</div></header>
+<div class="demo" id="demo" hidden>מצב הדגמה: המשרות והפניות כאן לדוגמה ונשמרות רק בדפדפן הזה. <a href="#admin">ללוח המנהל</a></div>
+<main id="view"><p class="empty">טוען…</p></main>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+// ===== הגדרות: אחרי הרצת schema.sql ב-Supabase, להדביק כאן את כתובת הפרויקט ואת המפתח הציבורי (anon / publishable) =====
+const CFG={url:"",key:""};
+// ======================================================================================================
+const DEMO=!CFG.url||!CFG.key;
+const CATS={sales:"מכירות",service:"שירות לקוחות",marketing:"שיווק",admin:"מזכירות ואדמיניסטרציה",accounting:"הנהלת חשבונות",dev:"תכנות ומחשבים",design:"גרפיקה ועיצוב",warehouse:"מחסן ולוגיסטיקה",driving:"נהגות ושליחויות",building:"בנייה ושיפוצים",kitchen:"מטבח ומזון",cleaning:"ניקיון ואחזקה",teaching:"הוראה וחינוך",care:"טיפול וליווי",barber:"מספרה וטיפוח",other:"אחר"};
+const AREAS={bb:"בני ברק",jlm:"ירושלים",bs:"בית שמש",mod:"מודיעין עילית",elad:"אלעד",center:"גוש דן",north:"צפון",south:"דרום",any:"כל הארץ / מהבית"};
+const SCOPES={full:"משרה מלאה",part:"משרה חלקית",shift:"משמרות",home:"מהבית",chair:"השכרת כיסא"};
+const TAGS={seder:"אחרי הסדר (אברכים)",yeshiva:"מתאים לבחורי ישיבה",haredi:"סביבה חרדית",sep:"עבודה בנפרד",bein:"חופש בבין הזמנים",erev:"יציאה מוקדמת בערב שבת",ride:"הסעות"};
+const JST={pending:"ממתינה לאישור",live:"פעילה",closed:"נסגרה",rejected:"נדחתה"};
+const AST={new:"חדשה",sent:"הועברה לעסק",hired:"התקבל לעבודה",no:"לא מתאים"};
+const LST={called:"התקשרתי",interested:"מעוניין",posted:"פרסם משרה",no:"לא מעוניין"};
+const GOAL={biz:15,hires:5,leads:30};
+const PHONE=/^[0-9+ -]{9,15}$/;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const ago=t=>{const m=Math.round((Date.now()-new Date(t))/60000);return m<1?"עכשיו":m<60?"לפני "+m+" דק׳":m<1440?"לפני "+Math.round(m/60)+" שע׳":"לפני "+Math.round(m/1440)+" ימים"};
+const toastEl=document.getElementById("toast");let tt;
+const toast=t=>{toastEl.textContent=t;toastEl.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>toastEl.classList.remove("on"),2800)};
+const modal=document.getElementById("modal"),mbox=document.getElementById("mbox");
+const open=h=>{mbox.innerHTML=h;modal.classList.add("on");const f=mbox.querySelector("input,textarea,button");f&&f.focus()};
+const close=()=>modal.classList.remove("on");
+modal.addEventListener("click",e=>{if(e.target===modal||e.target.closest("[data-close]"))close()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+
+// ----- שכבת הנתונים: Supabase כשמוגדר, אחרת הדגמה בדפדפן -----
+let sb=null;
+const L={get(t){try{return JSON.parse(localStorage.getItem("pilot."+t))||[]}catch(e){return []}},put(t,a){try{localStorage.setItem("pilot."+t,JSON.stringify(a))}catch(e){}}};
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2));
+function seed(){
+  try{if(localStorage.getItem("pilot.seeded"))return;localStorage.setItem("pilot.seeded","1")}catch(e){return}
+  const d=h=>new Date(Date.now()-h*3600000).toISOString();
+  const J=[["j1","live","אור הדפוס","יעקב","050-5550101","bb","design","גרפיקאי לדפוס ועיצוב מודעות","בית דפוס ותיק, צוות קטן ונעים. עבודה על הזמנות ומודעות.","full",9500,["haredi","sep","erev"],30],
+   ["j2","live","לוגיסטיקה בדרך","שמואל","050-5550102","elad","warehouse","מחסנאי ומלקט הזמנות, משמרת בוקר","מרכז הפצה. עבודה פיזית, שעות נוספות לפי הצורך.","shift",8200,["ride","yeshiva"],52],
+   ["j3","live","מספרת הדר","הדר","050-5550103","bb","barber","דרוש ספר, כשכיר או בהשכרת כיסא","מספרה לגברים ולילדים, עמוסה בימי שישי ובערבי חג.","chair",8000,["haredi","erev"],70],
+   ["j4","pending","משרד רו״ח גולדברג","אהרן","050-5550104","mod","accounting","מנהל חשבונות סוג 2 ומעלה","משרד בוטיק עם תיקי עסקים קטנים.","part",8500,["haredi","bein"],3]];
+  L.put("jobs",J.map(j=>({id:j[0],status:j[1],biz_name:j[2],contact:j[3],phone:j[4],area:j[5],cat:j[6],title:j[7],about:j[8],scope:j[9],salary:j[10],tags:j[11],created_at:d(j[12])})));
+  L.put("apps",[{id:"a1",job_id:"j1",name:"אברהם פרידמן",phone:"050-5550201",note:"יש לי תיק עבודות",status:"sent",created_at:d(20)},{id:"a2",job_id:"j2",name:"שמעון ברגר",phone:"050-5550202",note:"",status:"hired",created_at:d(40)},{id:"a3",job_id:"j2",name:"מאיר קליין",phone:"050-5550203",note:"זמין מיד",status:"new",created_at:d(5)}]);
+  L.put("leads",[{id:"l1",biz_name:"אור הדפוס",phone:"050-5550101",area:"bb",status:"posted",note:"פרסם משרה",created_at:d(32)},{id:"l2",biz_name:"מאפיית השכונה",phone:"050-5550105",area:"bb",status:"interested",note:"לחזור אחרי החג",created_at:d(26)},{id:"l3",biz_name:"מוסך הדרך",phone:"050-5550106",area:"elad",status:"no",note:"לא צריכים עכשיו",created_at:d(24)},{id:"l4",biz_name:"לוגיסטיקה בדרך",phone:"050-5550102",area:"elad",status:"posted",note:"",created_at:d(55)},{id:"l5",biz_name:"מספרת הדר",phone:"050-5550103",area:"bb",status:"posted",note:"",created_at:d(72)}]);
+}
+const DB={
+  async pub(){if(DEMO)return L.get("jobs").filter(j=>j.status==="live").sort((a,b)=>b.created_at.localeCompare(a.created_at));const{data,error}=await sb.from("pilot_jobs_public").select("*").order("created_at",{ascending:false});if(error)throw error;return data},
+  async all(t){if(DEMO)return L.get(t).sort((a,b)=>b.created_at.localeCompare(a.created_at));const{data,error}=await sb.from("pilot_"+t).select("*").order("created_at",{ascending:false});if(error)throw error;return data},
+  async add(t,row){if(DEMO){const a=L.get(t);a.unshift({id:uid(),created_at:new Date().toISOString(),status:{jobs:"pending",apps:"new",leads:"called"}[t],...row});L.put(t,a);return}const{error}=await sb.from("pilot_"+t).insert(row);if(error)throw error},
+  async upd(t,id,p){if(DEMO){const a=L.get(t),r=a.find(x=>x.id===id);if(r)Object.assign(r,p);L.put(t,a);return}const{error}=await sb.from("pilot_"+t).update(p).eq("id",id);if(error)throw error},
+  async del(t,id){if(DEMO){L.put(t,L.get(t).filter(x=>x.id!==id));return}const{error}=await sb.from("pilot_"+t).delete().eq("id",id);if(error)throw error},
+  async isAdmin(){if(DEMO)return true;const{data:{session}}=await sb.auth.getSession();if(!session)return null;const{data,error}=await sb.rpc("pilot_is_admin");if(error)throw error;return !!data}
+};
+function loadSB(){return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";s.onload=()=>{sb=window.supabase.createClient(CFG.url,CFG.key);ok()};s.onerror=()=>no(new Error("load"));document.head.appendChild(s)})}
+
+// ----- ניווט -----
+const view=document.getElementById("view");
+const tab=()=>{const h=location.hash.slice(1);return ["jobs","post","admin"].includes(h)?h:"jobs"};
+let F={q:"",area:"",cat:"",tags:[]},JOBS=[],A={tab:"jobs",jobs:[],apps:[],leads:[]};
+function nav(){document.getElementById("nav").innerHTML=[["jobs","משרות"],["post","פרסום משרה לעסקים"]].concat(tab()==="admin"?[["admin","לוח מנהל"]]:[]).map(t=>`<a href="#${t[0]}" class="${tab()===t[0]?"on":""}">${t[1]}</a>`).join("")}
+const opts=(o,sel,first)=>(first?`<option value="">${first}</option>`:"")+Object.entries(o).map(([k,v])=>`<option value="${k}" ${sel===k?"selected":""}>${v}</option>`).join("");
+const fail=e=>{console.error(e);view.innerHTML=`<div class="panel empty"><h2>משהו לא עבד</h2><p>לא הצלחנו לטעון את הנתונים. כדאי לנסות שוב בעוד רגע.</p><button class="btn hot" data-go="reload">לנסות שוב</button></div>`};
+
+// ----- משרות לציבור -----
+async function showJobs(){
+  view.innerHTML=`<div class="lead"><div><h1>משרות שמחפשות עובדים</h1><p>משאירים פרטים בלחיצה, ואנחנו מעבירים לבעל העסק</p></div><a class="btn" href="#post">יש לך עסק? פרסום משרה בחינם</a></div>
+  <div class="panel"><div class="filters"><input id="f-q" placeholder="חיפוש: מחסן, ספר, הנהלת חשבונות…" value="${esc(F.q)}" aria-label="חיפוש"><select id="f-area" aria-label="אזור">${opts(AREAS,F.area,"כל האזורים")}</select><select id="f-cat" aria-label="תחום">${opts(CATS,F.cat,"כל התחומים")}</select></div>
+  <div class="chips pick">${Object.entries(TAGS).map(([k,v])=>`<button data-ft="${k}" aria-pressed="${F.tags.includes(k)}">${v}</button>`).join("")}</div></div>
+  <div class="list" id="list"><p class="empty">טוען משרות…</p></div>`;
+  try{JOBS=await DB.pub();drawJobs()}catch(e){fail(e)}
+}
+function drawJobs(){
+  const q=F.q.trim(),l=JOBS.filter(j=>(!F.area||j.area===F.area||j.area==="any")&&(!F.cat||j.cat===F.cat)&&F.tags.every(t=>(j.tags||[]).includes(t))&&(!q||[j.title,j.biz_name,j.about,CATS[j.cat]].join(" ").includes(q)));
+  const el=document.getElementById("list");if(!el)return;
+  el.innerHTML=l.length?l.map(j=>`<article class="job"><div><h3>${esc(j.title)}</h3><div class="biz">${esc(j.biz_name)}</div>${j.about?`<p>${esc(j.about)}</p>`:""}
+   <div class="facts"><span>${esc(AREAS[j.area]||j.area||"")}</span><span>${esc(SCOPES[j.scope]||"")}</span><span>${esc(CATS[j.cat]||"")}</span>${j.salary?`<b>₪${Number(j.salary).toLocaleString("he-IL")} בחודש</b>`:""}</div>
+   <div class="chips">${(j.tags||[]).filter(t=>TAGS[t]).map(t=>`<span class="chip">${TAGS[t]}</span>`).join("")}</div></div>
+   <div class="side"><button class="btn hot" data-apply="${esc(j.id)}">אני מתעניין</button><span class="when">${ago(j.created_at)}</span></div></article>`).join("")
+   :`<div class="panel empty"><h2>${JOBS.length?"אין משרות שמתאימות לסינון":"עוד אין משרות"}</h2><p>${JOBS.length?"אפשר להסיר חלק מהסינונים.":"משרות חדשות עולות כל יום. כדאי לחזור בקרוב."}</p></div>`;
+}
+function applyForm(id){const j=JOBS.find(x=>x.id===id);if(!j)return;
+  open(`<h2>${esc(j.title)}</h2><p class="note">${esc(j.biz_name)}. הפרטים שלך יועברו רק לבעל העסק הזה.</p><form id="af" data-id="${esc(id)}"><label for="a-name">שם מלא</label><input id="a-name" required maxlength="60" autocomplete="name"><label for="a-phone">טלפון</label><input id="a-phone" required inputmode="tel" maxlength="15" autocomplete="tel" class="tel"><label for="a-note">כמה מילים עליך (לא חובה)</label><textarea id="a-note" maxlength="500" placeholder="ניסיון, מתי אפשר להתחיל"></textarea><input class="hp" id="a-hp" tabindex="-1" autocomplete="off" aria-hidden="true"><div class="row"><button type="button" class="btn" data-close>ביטול</button><button class="btn hot">שליחת הפרטים</button></div></form>`)}
+
+// ----- פרסום משרה -----
+let PT=[];
+function showPost(){PT=[];
+  view.innerHTML=`<div class="lead"><div><h1>פרסום משרה בחינם</h1><p>דקה אחת. המשרה עולה אחרי בדיקה קצרה, בדרך כלל באותו יום.</p></div></div>
+  <form class="panel form" id="pf"><div class="f2"><div><label for="p-biz">שם העסק</label><input id="p-biz" required maxlength="80"></div><div><label for="p-contact">שם איש הקשר</label><input id="p-contact" maxlength="60"></div>
+  <div><label for="p-phone">טלפון (לא יוצג באתר)</label><input id="p-phone" required inputmode="tel" maxlength="15" class="tel"></div><div><label for="p-area">אזור</label><select id="p-area" required>${opts(AREAS,"","בחירת אזור")}</select></div></div>
+  <label for="p-title">מה מחפשים, בשורה אחת</label><input id="p-title" required maxlength="120" placeholder="למשל: מחסנאי למשמרת בוקר">
+  <div class="f2"><div><label for="p-cat">תחום</label><select id="p-cat" required>${opts(CATS,"","בחירת תחום")}</select></div><div><label for="p-scope">היקף</label><select id="p-scope">${opts(SCOPES,"full")}</select></div>
+  <div><label for="p-sal">שכר חודשי משוער (₪, לא חובה)</label><input id="p-sal" type="number" min="0" max="100000" step="100"></div></div>
+  <label for="p-about">פרטים על העבודה (לא חובה)</label><textarea id="p-about" maxlength="1000" placeholder="שעות, דרישות, מה מיוחד אצלכם"></textarea>
+  <label>מה העסק מציע (לא חובה)</label><div class="chips pick">${Object.entries(TAGS).map(([k,v])=>`<button type="button" data-pt="${k}" aria-pressed="false">${v}</button>`).join("")}</div>
+  <input class="hp" id="p-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="row"><button class="btn hot">שליחת המשרה</button></div><p class="note">את הטלפון רואים רק אנחנו. כשמישהו מתעניין, נעביר לך את הפרטים שלו.</p></form>`;
+}
+
+// ----- לוח מנהל -----
+async function showAdmin(){
+  let ok;try{ok=await DB.isAdmin()}catch(e){return fail(e)}
+  if(ok===null)return view.innerHTML=`<form class="panel form" id="lf" style="max-width:420px;margin:auto"><h2>כניסת מנהל</h2><label for="l-mail">מייל</label><input id="l-mail" type="email" required autocomplete="username"><label for="l-pass">סיסמה</label><input id="l-pass" type="password" required autocomplete="current-password"><div class="row"><button class="btn hot">כניסה</button></div></form>`;
+  if(!ok)return view.innerHTML=`<div class="panel empty"><h2>אין לך הרשאת מנהל</h2><p>המייל הזה לא נמצא ברשימת המנהלים.</p><button class="btn" data-go="logout">יציאה</button></div>`;
+  view.innerHTML=`<p class="empty">טוען…</p>`;
+  try{[A.jobs,A.apps,A.leads]=await Promise.all([DB.all("jobs"),DB.all("apps"),DB.all("leads")])}catch(e){return fail(e)}
+  drawAdmin();
+}
+function drawAdmin(){
+  const biz=new Set(A.jobs.filter(j=>j.status==="live"||j.status==="closed").map(j=>j.biz_name.trim())).size;
+  const hires=A.apps.filter(a=>a.status==="hired").length,leads=A.leads.length,pend=A.jobs.filter(j=>j.status==="pending").length,nw=A.apps.filter(a=>a.status==="new").length;
+  const g=(n,goal,label)=>`<div class="goal ${n>=goal?"hit":""}"><span>${label}</span><div class="num">${n} <small>מתוך ${goal}</small></div><div class="bar"><i style="width:${Math.min(100,n/goal*100)}%"></i></div></div>`;
+  const pass=biz>=GOAL.biz&&hires>=GOAL.hires;
+  view.innerHTML=`<div class="lead"><div><h1>לוח מנהל</h1><p>בדיקת השוק: האם עסקים מפרסמים ועובדים מתקבלים</p></div>${DEMO?"":`<button class="btn" data-go="logout">יציאה</button>`}</div>
+  <div class="goals">${g(biz,GOAL.biz,"עסקים שפרסמו משרה")}${g(hires,GOAL.hires,"עובדים שהתקבלו")}${g(leads,GOAL.leads,"עסקים שדיברנו איתם")}<div class="goal"><span>פניות של מחפשי עבודה</span><div class="num">${A.apps.length}</div><span>${nw} חדשות שעוד לא הועברו</span></div></div>
+  <div class="verdict ${pass?"yes":""}">${pass?"הבדיקה עברה: עסקים מפרסמים ועובדים מתקבלים. שווה לבנות את המערכת המלאה.":`עוד לא: חסרים ${Math.max(0,GOAL.biz-biz)} עסקים שפרסמו ו-${Math.max(0,GOAL.hires-hires)} עובדים שהתקבלו כדי לעבור את הבדיקה.`}</div>
+  <div class="tabs">${[["jobs","משרות",pend],["apps","פניות",nw],["leads","שיחות עם עסקים",0]].map(t=>`<button data-at="${t[0]}" aria-pressed="${A.tab===t[0]}">${t[1]}${t[2]?`<span class="bdg">${t[2]}</span>`:""}</button>`).join("")}</div>
+  <div id="atab"></div>`;
+  drawTab();
+}
+const sel=(o,v,attr)=>`<select ${attr} aria-label="סטטוס">${opts(o,v)}</select>`;
+function drawTab(){
+  const el=document.getElementById("atab"),t=A.tab;
+  if(t==="jobs"){const l=A.jobs.slice().sort((a,b)=>(a.status==="pending"?0:1)-(b.status==="pending"?0:1));
+    el.innerHTML=l.length?`<div class="scroll"><table class="stack"><thead><tr><th>משרה</th><th>עסק</th><th>פניות</th><th>סטטוס</th><th>פעולות</th></tr></thead><tbody>${l.map(j=>`<tr><td data-l="משרה"><b>${esc(j.title)}</b><small>${esc(AREAS[j.area]||"")} · ${esc(CATS[j.cat]||"")} · ${ago(j.created_at)}</small></td>
+     <td data-l="עסק">${esc(j.biz_name)}<small>${esc(j.contact||"")} <a class="tel" href="tel:${esc(j.phone)}">${esc(j.phone)}</a></small></td><td data-l="פניות">${A.apps.filter(a=>a.job_id===j.id).length}</td><td data-l="סטטוס"><span class="st ${esc(j.status)}">${JST[j.status]||esc(j.status)}</span></td>
+     <td data-l="פעולות"><div class="acts">${j.status==="pending"?`<button class="btn sm hot" data-js="live" data-id="${esc(j.id)}">אישור</button><button class="btn sm" data-js="rejected" data-id="${esc(j.id)}">דחייה</button>`:j.status==="live"?`<button class="btn sm" data-share="${esc(j.id)}">טקסט לשיתוף</button><button class="btn sm" data-js="closed" data-id="${esc(j.id)}">סגירה</button>`:`<button class="btn sm" data-js="live" data-id="${esc(j.id)}">פתיחה מחדש</button>`}</div></td></tr>`).join("")}</tbody></table></div>`:`<div class="panel empty"><h2>עוד אין משרות</h2><p>כשבעל עסק ישלח משרה, היא תופיע כאן לאישור.</p></div>`;}
+  if(t==="apps"){el.innerHTML=A.apps.length?`<div class="scroll"><table class="stack"><thead><tr><th>מחפש עבודה</th><th>למשרה</th><th>הערה</th><th>סטטוס</th></tr></thead><tbody>${A.apps.map(a=>{const j=A.jobs.find(x=>x.id===a.job_id)||{};return `<tr><td data-l="מחפש עבודה"><b>${esc(a.name)}</b><small><a class="tel" href="tel:${esc(a.phone)}">${esc(a.phone)}</a> · ${ago(a.created_at)}</small></td>
+     <td data-l="למשרה">${esc(j.title||"")}<small>${esc(j.biz_name||"")} <a class="tel" href="tel:${esc(j.phone||"")}">${esc(j.phone||"")}</a></small></td><td data-l="הערה">${esc(a.note||"")}</td><td data-l="סטטוס">${sel(AST,a.status,`data-as="${esc(a.id)}"`)}</td></tr>`}).join("")}</tbody></table></div><p class="note">אחרי שהעברת את הפרטים לבעל העסק, מסמנים "הועברה לעסק". כשמישהו התקבל, מסמנים "התקבל לעבודה", וזה נספר ביעד.</p>`
+    :`<div class="panel empty"><h2>עוד אין פניות</h2><p>כשמחפש עבודה ילחץ "אני מתעניין", הפנייה תופיע כאן.</p></div>`;}
+  if(t==="leads"){el.innerHTML=`<form class="panel" id="lead"><h2>שיחה חדשה עם עסק</h2><div class="f2"><div><label for="d-biz">שם העסק</label><input id="d-biz" required maxlength="80"></div><div><label for="d-phone">טלפון</label><input id="d-phone" maxlength="20" inputmode="tel" class="tel"></div><div><label for="d-area">אזור</label><select id="d-area">${opts(AREAS,"bb")}</select></div><div><label for="d-st">מה יצא</label><select id="d-st">${opts(LST,"called")}</select></div></div><label for="d-note">הערה</label><input id="d-note" maxlength="500" placeholder="למשל: לחזור אליו ביום ראשון"><div class="row"><button class="btn hot">שמירה</button></div></form>
+    <div class="scroll" style="margin-top:14px">${A.leads.length?`<table class="stack"><thead><tr><th>עסק</th><th>הערה</th><th>מה יצא</th><th></th></tr></thead><tbody>${A.leads.map(l=>`<tr><td data-l="עסק"><b>${esc(l.biz_name)}</b><small>${[esc(AREAS[l.area]||""),l.phone?`<a class="tel" href="tel:${esc(l.phone)}">${esc(l.phone)}</a>`:"",ago(l.created_at)].filter(Boolean).join(" · ")}</small></td><td data-l="הערה">${esc(l.note||"")}</td><td data-l="מה יצא">${sel(LST,l.status,`data-ls="${esc(l.id)}"`)}</td><td><button class="btn sm" data-dl="${esc(l.id)}">מחיקה</button></td></tr>`).join("")}</tbody></table>`:`<p class="empty">עוד לא רשמת שיחות. כל עסק שדיברת איתו נכנס כאן, גם אם לא היה מעוניין.</p>`}</div>`;}
+}
+function shareText(j){return `דרוש: ${j.title}\n${j.biz_name} · ${AREAS[j.area]||""} · ${SCOPES[j.scope]||""}${j.salary?` · ₪${Number(j.salary).toLocaleString("he-IL")}`:""}\n${(j.tags||[]).map(t=>TAGS[t]).filter(Boolean).join(" · ")}\n\nלפרטים ולהשארת פרטים: [הקישור לאתר]`}
+
+// ----- אירועים -----
+async function save(fn,msg){try{await fn();if(msg)toast(msg);return true}catch(e){console.error(e);toast("השמירה לא הצליחה. כדאי לנסות שוב.");return false}}
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("button,a");if(!t)return;const d=t.dataset;
+  if(d.apply)return applyForm(d.apply);
+  if(d.ft){const i=F.tags.indexOf(d.ft);i<0?F.tags.push(d.ft):F.tags.splice(i,1);t.setAttribute("aria-pressed",i<0);return drawJobs()}
+  if(d.pt){const i=PT.indexOf(d.pt);i<0?PT.push(d.pt):PT.splice(i,1);t.setAttribute("aria-pressed",i<0);return}
+  if(d.at){A.tab=d.at;return drawAdmin()}
+  if(d.js){t.disabled=true;if(await save(()=>DB.upd("jobs",d.id,{status:d.js}),{live:"המשרה פעילה",rejected:"המשרה נדחתה",closed:"המשרה נסגרה"}[d.js]))A.jobs.find(x=>x.id===d.id).status=d.js;return drawAdmin()}
+  if(d.dl){if(await save(()=>DB.del("leads",d.dl),"נמחק"))A.leads=A.leads.filter(x=>x.id!==d.dl);return drawAdmin()}
+  if(d.share){const j=A.jobs.find(x=>x.id===d.share);return open(`<h2>טקסט לשיתוף</h2><p class="note">לקבוצות וואטסאפ ולמשתמשי רשימת הקניות. את הקישור מחליפים לפני השליחה.</p><pre class="copy" id="sh">${esc(shareText(j))}</pre><div class="row"><button class="btn" data-close>סגירה</button><button class="btn hot" data-copy="sh">העתקה</button></div>`)}
+  if(d.copy){const tx=document.getElementById(d.copy).textContent;try{await navigator.clipboard.writeText(tx);toast("הועתק")}catch(x){toast("לא הצלחתי להעתיק, אפשר לסמן ולהעתיק ידנית")}return}
+  if(d.go==="reload")return route();
+  if(d.go==="logout"){try{await sb.auth.signOut()}catch(x){}return route()}
+});
+document.addEventListener("input",e=>{const id=e.target.id;if(id==="f-q"){F.q=e.target.value;drawJobs()}});
+document.addEventListener("change",async e=>{const el=e.target,id=el.id,d=el.dataset;
+  if(id==="f-area"||id==="f-cat"){F[id.slice(2)]=el.value;return drawJobs()}
+  if(d.as){if(await save(()=>DB.upd("apps",d.as,{status:el.value}),"עודכן"))A.apps.find(x=>x.id===d.as).status=el.value;return drawAdmin()}
+  if(d.ls){if(await save(()=>DB.upd("leads",d.ls,{status:el.value}),"עודכן"))A.leads.find(x=>x.id===d.ls).status=el.value;return drawAdmin()}
+});
+document.addEventListener("submit",async e=>{e.preventDefault();const f=e.target,v=id=>(document.getElementById(id)?.value||"").trim(),btn=f.querySelector("button:not([type=button])");
+  if(f.id==="af"){if(v("a-hp"))return close();if(!PHONE.test(v("a-phone")))return toast("מספר הטלפון לא נראה תקין");
+    btn.disabled=true;if(await save(()=>DB.add("apps",{job_id:f.dataset.id,name:v("a-name"),phone:v("a-phone"),note:v("a-note")||null})))open(`<div class="done"><h2>הפרטים נשלחו</h2><p>העברנו אותם לבעל העסק. אם זה מתאים, הוא יחזור אליך.</p><button class="btn hot" data-close>חזרה למשרות</button></div>`);else btn.disabled=false;return}
+  if(f.id==="pf"){if(v("p-hp"))return;if(!PHONE.test(v("p-phone")))return toast("מספר הטלפון לא נראה תקין");
+    btn.disabled=true;const ok=await save(()=>DB.add("jobs",{biz_name:v("p-biz"),contact:v("p-contact")||null,phone:v("p-phone"),area:v("p-area"),cat:v("p-cat"),title:v("p-title"),about:v("p-about")||null,scope:v("p-scope"),salary:v("p-sal")?Math.round(+v("p-sal")):null,tags:PT.slice()}));
+    if(ok){view.innerHTML=`<div class="panel done"><h2>תודה! המשרה התקבלה</h2><p>נעבור עליה ונעלה אותה בדרך כלל באותו יום. כשמישהו יתעניין, נתקשר אליך עם הפרטים שלו.</p><div class="row" style="justify-content:center"><a class="btn" href="#jobs">למשרות באתר</a><button class="btn hot" data-go="reload">משרה נוספת</button></div></div>`;scrollTo(0,0)}else btn.disabled=false;return}
+  if(f.id==="lf"){btn.disabled=true;const{error}=await sb.auth.signInWithPassword({email:v("l-mail"),password:document.getElementById("l-pass").value});if(error){toast("המייל או הסיסמה לא נכונים");btn.disabled=false;return}return route()}
+  if(f.id==="lead"){btn.disabled=true;const row={biz_name:v("d-biz"),phone:v("d-phone")||null,area:v("d-area"),status:v("d-st"),note:v("d-note")||null};
+    if(await save(()=>DB.add("leads",row),"נשמר")){try{A.leads=await DB.all("leads")}catch(x){}}drawAdmin();return}
+});
+function route(){nav();close();const t=tab();if(t==="jobs")showJobs();else if(t==="post")showPost();else showAdmin();scrollTo(0,0)}
+window.addEventListener("hashchange",route);
+(async()=>{
+  if(DEMO){seed();document.getElementById("demo").hidden=false}
+  else{try{await loadSB()}catch(e){nav();return fail(e)}}
+  route();
+})();
+}
+</script>
+</body>
+</html>
