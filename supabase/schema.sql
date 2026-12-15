@@ -10744,3 +10744,86 @@ begin
 end $$;
 drop trigger if exists profiles_phone_unverify on public.profiles;
 create trigger profiles_phone_unverify before update of phone on public.profiles for each row execute function public.profiles_phone_unverify();
+
+-- 🎁 בונוס מהבעלים: "בלי פרסומות" (באנר easy-click) למשתמש מסוים, לשעות / ימים / לתמיד ('infinity'). 2026-12
+alter table public.profiles add column if not exists noads_until timestamptz;
+revoke update (noads_until) on public.profiles from authenticated;
+create or replace function public.profiles_noads_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not coalesce(public.is_owner(), false) then
+    if tg_op = 'INSERT' then new.noads_until := null; else new.noads_until := old.noads_until; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_noads_guard on public.profiles;
+create trigger profiles_noads_guard before insert or update of noads_until on public.profiles for each row execute function public.profiles_noads_guard();
+-- המשתמש עצמו: עד מתי יש לו בונוס (null = אין)
+create or replace function public.my_noads() returns text
+language sql stable security definer set search_path = public as $$
+  select case when noads_until = 'infinity' then 'infinity' when noads_until > now() then to_json(noads_until)#>>'{}' end
+  from public.profiles where id = auth.uid();
+$$;
+revoke all on function public.my_noads() from public, anon;
+grant execute on function public.my_noads() to authenticated;
+-- רק הבעלים: p_hours > 0 = לשעות האלה מעכשיו · -1 = לתמיד · 0 = ביטול
+create or replace function public.admin_noads_set(p_user uuid, p_hours int) returns boolean
+language plpgsql volatile security definer set search_path = public as $$
+declare v timestamptz;
+begin
+  if not public.is_owner() then raise exception 'forbidden' using errcode = '42501'; end if;
+  v := case when p_hours = -1 then 'infinity'::timestamptz when p_hours > 0 then now() + make_interval(hours => least(p_hours, 24 * 3650)) end;
+  update public.profiles set noads_until = v where id = p_user;
+  if found and v is not null then
+    perform public.push_enqueue(p_user, 'info', '🎁 קיבלת בונוס מהמנהל!',
+      case when p_hours = -1 then 'מעכשיו האתר אצלך בלי פרסומות — לתמיד. תודה שאת/ה איתנו!'
+           else 'האתר אצלך בלי פרסומות עד ' || to_char(v at time zone 'Asia/Jerusalem', 'DD/MM HH24:MI') || '. תודה שאת/ה איתנו!' end,
+      '/', 'noads:' || p_user || ':' || extract(epoch from now())::bigint);
+  end if;
+  return found;
+end $$;
+revoke all on function public.admin_noads_set(uuid, int) from public, anon;
+grant execute on function public.admin_noads_set(uuid, int) to authenticated;
+-- מנהלים: מי עם בונוס עכשיו
+create or replace function public.admin_noads_list() returns table(user_id uuid, name text, email text, until text)
+language sql stable security definer set search_path = public, auth as $$
+  select p.id, coalesce(p.name, ''), coalesce(au.email, ''), case when p.noads_until = 'infinity' then 'infinity' else to_json(p.noads_until)#>>'{}' end
+  from public.profiles p left join auth.users au on au.id = p.id
+  where public.is_admin() and p.noads_until > now()
+  order by p.noads_until limit 200;
+$$;
+revoke all on function public.admin_noads_list() from public, anon;
+grant execute on function public.admin_noads_list() to authenticated;
+
+-- 📊 easy-click: ספירה אנונימית לכל מודעה (בלי משתמש) — חשיפות, 👍, 👎 והסתרות של פרו, לפי יום, מידה ומסך. רק מנהלים רואים. 2026-12
+create table if not exists public.ec_ad_stats (
+  day date not null default (now() at time zone 'Asia/Jerusalem')::date,
+  ad text not null, size text not null, screen text not null, img text not null default '',
+  views int not null default 0, likes int not null default 0, dislikes int not null default 0, hides int not null default 0,
+  primary key (day, ad, size, screen));
+alter table public.ec_ad_stats enable row level security;
+revoke all on public.ec_ad_stats from anon, authenticated;
+create or replace function public.ec_stat(p_ad text, p_size text, p_screen text, p_kind text, p_img text default '') returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare d date := (now() at time zone 'Asia/Jerusalem')::date; i text := case when p_img ~ '^https://[^\s"''<>]{1,480}$' then p_img else '' end;
+begin
+  if p_ad !~ '^[0-9]{1,12}$' or p_size not in ('h','q') or p_screen not in ('list','home','hist','prices','stores')
+     or p_kind not in ('view','like','dislike','hide') then return; end if;
+  insert into public.ec_ad_stats as s (day, ad, size, screen, img, views, likes, dislikes, hides)
+  values (d, p_ad, p_size, p_screen, i, (p_kind='view')::int, (p_kind='like')::int, (p_kind='dislike')::int, (p_kind='hide')::int)
+  on conflict (day, ad, size, screen) do update set
+    views = s.views + excluded.views, likes = s.likes + excluded.likes, dislikes = s.dislikes + excluded.dislikes, hides = s.hides + excluded.hides,
+    img = case when excluded.img <> '' then excluded.img else s.img end;
+end $$;
+revoke all on function public.ec_stat(text, text, text, text, text) from public;
+grant execute on function public.ec_stat(text, text, text, text, text) to anon, authenticated;
+create or replace function public.admin_ec_stats(p_days int default 30)
+returns table(ad text, size text, screen text, img text, views bigint, likes bigint, dislikes bigint, hides bigint)
+language sql stable security definer set search_path = public as $$
+  select s.ad, s.size, s.screen, max(s.img), sum(s.views), sum(s.likes), sum(s.dislikes), sum(s.hides)
+  from public.ec_ad_stats s
+  where public.is_admin() and s.day >= (now() at time zone 'Asia/Jerusalem')::date - greatest(1, least(coalesce(p_days, 30), 366))
+  group by s.ad, s.size, s.screen order by sum(s.views) desc limit 500;
+$$;
+revoke all on function public.admin_ec_stats(int) from public, anon;
+grant execute on function public.admin_ec_stats(int) to authenticated;
