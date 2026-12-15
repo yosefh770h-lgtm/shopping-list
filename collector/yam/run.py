@@ -25,6 +25,12 @@ from .supa import Supa, iso
 log = logging.getLogger("yam")
 VERSION = "1.0"
 FAIL_DAYS = 3  # התראה נפרדת על רשת רק אחרי כמה ריצות מלאות ברצף שלא הצליחו
+# האתר של הרשת עונה "אסור" לשרת (403 / 429 / 451 / 492 — סופר פארם מחזירה 492 מ-11.2026): זו חסימה של הכתובת שלנו, לא "לא פורסם קובץ"
+_BLOCK_RE = re.compile(r"\b(403|429|451|492) Client Error")
+
+
+def blocked_error(err):
+    return bool(_BLOCK_RE.search(str(err or "")))
 
 
 def env(name, default=""):
@@ -255,24 +261,34 @@ class Runner:
     def note_failure(self, chain, err):
         """רשת שלא עודכנה: לא שולחים התראה על כל אחת — רק סופרים. התראה נפרדת רק כשהיא נכשלת FAIL_DAYS ריצות מלאות ברצף
         (ואחר כך פעם בשבוע), וכל השאר נכנס לסיכום היומי אחד בסוף הריצה המלאה."""
-        self.failed.append((chain, err))
         if self.mode == "test":  # ריצת הבדיקה בסוף ההתקנה — רוצים לדעת מיד
             self.report_error(chain, err)
         if self.mode != "full":
+            self.failed.append((chain, err, 0))
             return
         k = f"fails:{chain}"
         row = self.con.execute("select v from meta where k=?", (k,)).fetchone()
         n = (int(row[0]) if row and str(row[0]).isdigit() else 0) + 1
         self.con.execute("insert or replace into meta(k, v) values (?, ?)", (k, str(n)))
         self.con.commit()
+        self.failed.append((chain, err, n))
         if n == FAIL_DAYS or (n > FAIL_DAYS and (n - FAIL_DAYS) % 7 == 0):
-            self.report_error(chain, f"לא מתעדכנת כבר {n} ימים ברצף — {err}")
+            if blocked_error(err):
+                self.report_error(chain, f"לא מתעדכנת כבר {n} ימים ברצף — האתר של הרשת חוסם את השרת שלנו, וזה לא יעבור לבד. "
+                                         f"אסור לעקוף את החסימה; הדרך החוקית היא לפנות לרשת או ליחידה לשקיפות מחירים במשרד הכלכלה. — {err}")
+            else:
+                self.report_error(chain, f"לא מתעדכנת כבר {n} ימים ברצף — {err}")
 
     def send_daily_summary(self, total):
         if self.mode != "full" or not self.failed:
             return
-        names = ", ".join(C.hebrew(c) for c, _ in self.failed)
-        self.report_error("_summary", f"סיכום יומי: {len(self.failed)} מתוך {total} רשתות לא עודכנו היום ({names}). "
+        # רשת שהאתר שלה חוסם את השרת כבר כמה ימים לא נכנסת לסיכום היומי ("בדרך כלל זמני" לא נכון לגביה):
+        # עליה מגיעה ההתראה הנפרדת (אחרי FAIL_DAYS ימים ואחר כך פעם בשבוע) עם ההסבר שזו חסימה
+        short = [(c, e) for c, e, n in self.failed if not (n >= FAIL_DAYS and blocked_error(e))]
+        if not short:
+            return
+        names = ", ".join(C.hebrew(c) for c, _ in short)
+        self.report_error("_summary", f"סיכום יומי: {len(short)} מתוך {total} רשתות לא עודכנו היום ({names}). "
                                       f"בדרך כלל זה זמני (הרשת לא פרסמה קובץ). התראה נפרדת תגיע רק על רשת שנכשלת {FAIL_DAYS} ימים ברצף. "
                                       f"הפירוט בבק אופיס ← איסוף מחירים.")
 
