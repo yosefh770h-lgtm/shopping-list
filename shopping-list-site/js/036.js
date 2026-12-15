@@ -16,9 +16,10 @@ const needStep1_28=()=>!(people28(prof28())>0&&String(meData().city||'').trim())
   '#onb28 .qpcard{max-width:480px;max-height:92vh;overflow-y:auto;gap:10px}#onb28 h3{margin:0;font-size:18px}#onb28 .dots{display:flex;gap:6px;justify-content:center}#onb28 .dots i{width:28px;height:6px;border-radius:3px;background:var(--line)}#onb28 .dots i.on{background:var(--hdr2)}'+
   '#onb28 .cnt{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}#onb28 .cnt b{min-width:28px;text-align:center;font-size:20px}#onb28 .cnt button{width:40px;height:40px;border-radius:50%;border:1px solid var(--chipbr);background:var(--inputbg);color:var(--text);font-size:20px;cursor:pointer}'+
   '#onb28 .chips{display:flex;flex-wrap:wrap;gap:6px}#onb28 .chips button{border:1px solid var(--chipbr);background:var(--inputbg);color:var(--text);border-radius:16px;padding:7px 12px;font:inherit;cursor:pointer}#onb28 .chips button[aria-pressed="true"]{background:var(--hdr2);color:#fff;border-color:var(--hdr2)}'+
-  '#onb28 .wh{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}#onb28 .wh select{padding:8px;border-radius:10px;border:1px solid var(--chipbr);background:var(--inputbg);color:var(--text);font:inherit}'+
+  '#onb28 .wh{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}#onb28 .wh select{width:100%;min-width:0;box-sizing:border-box;padding:8px;border-radius:10px;border:1px solid var(--chipbr);background:var(--inputbg);color:var(--text);font:inherit}'+
   '#onb28 input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--chipbr);border-radius:12px;background:var(--inputbg);color:var(--text);font:inherit;font-size:16px}'+
   '#onb28 .nav{display:flex;gap:8px;margin-top:4px}#onb28 .nav button{flex:1;padding:13px;border-radius:12px;border:none;background:var(--hdr2);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer}#onb28 .nav button.sec{background:var(--inputbg);color:var(--text);border:1px solid var(--chipbr);font-weight:600}#onb28 .err{color:var(--bad,#b3261e);font-weight:600;margin:0}'+
+  '@media (max-width:440px){#onb28 .wh{grid-template-columns:1fr;gap:2px}#onb28 .wh label{margin-top:6px}#onb28 .wh select{padding:11px 8px}}'+
   '.pbar28{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:6px 0}.pbar28 i{display:block;height:100%;background:var(--hdr2)}';document.head.appendChild(st);})();
 /* opts.force — נפתח גם למי שמחובר לבית משותף (לחיצה מפורשת); opts.back — בסיום חוזרים לאזור האישי */
 function openOnboarding28(start,opts){opts=opts||{};if(!authUser||(state.follow&&!opts.force))return;let step=start||(needStep1_28()?1:2);const old=$28('#onb28');if(old)old.remove();
@@ -74,7 +75,10 @@ function openOnboarding28(start,opts){opts=opts||{};if(!authUser||(state.follow&
   ov.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();e.stopImmediatePropagation();if(step>1)finish(true);},true);
   /* שלב 1 חובה: אם משהו אחר סוגר את החלון — פותחים שוב */
   new MutationObserver(()=>{if(document.body.contains(ov)&&step===1&&!ov.classList.contains('open'))ov.classList.add('open');}).observe(ov,{attributes:true,attributeFilter:['class']});
-  draw();}
+  draw();
+  /* הרשתות עוד לא נטענו (כניסה ראשונה / רשת איטית) — הרשימה הייתה רק 5 רשתות ברירת המחדל. טוענים ומציירים שוב, בלי לאבד מה שכבר נבחר */
+  if(!chainsCache.length&&typeof loadChains==='function')loadChains().then(()=>{if(!document.body.contains(ov)||step!==2||!chainsCache.length)return;
+    ov.querySelectorAll('[data-w]').forEach(s=>{if(s.value)p.where[s.dataset.w]=s.value;});const a=document.activeElement&&document.activeElement.id;draw();if(a){const e=ov.querySelector('#'+a);if(e)setTimeout(()=>e.focus(),40);}},()=>{});}
 /* במקום חלון "באיזו עיר" — ההיכרות (שלב 1 חובה, כולל העיר) */
 const _v28AskCity=askCity;askCity=function(){if(!authUser||state.follow||$28('#onb28'))return;const p=prof28();
   if(needStep1_28())return openOnboarding28(1);
