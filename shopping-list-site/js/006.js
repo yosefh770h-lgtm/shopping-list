@@ -1122,7 +1122,7 @@ async function loadChains(){
 function applyConfig(key,v){
   v=v||{};
   /* צבעי האתר הישנים מהניהול (theme) — בוטלו: הצבעים באים רק מעיצוב 2.0 ומערכת הצבעים של המשתמש */
-  if(key==='ads'){adsAudience=['all','admins','none'].includes(v.audience)?v.audience:'all';adHouse=v.house!==false;adFreq=['day','session','load'].includes(v.freq)?v.freq:'day';adSidePop=Math.max(0,Math.min(30,+v.side_pop||0));}
+  if(key==='ads'){adsAudience=['all','admins','none'].includes(v.audience)?v.audience:'all';adHouse=v.house!==false;adFreq=['day','session','load'].includes(v.freq)?v.freq:'day';adSidePop=Math.max(0,Math.min(30,+v.side_pop||0));window.ecMode=['off','admins','all'].includes(v.ec)?v.ec:'admins';if(window.ecAdRefresh)ecAdRefresh();}
   if(key==='announcement'){const a=document.querySelector('#announce');a.textContent=v.text||'';a.classList.toggle('on',!!(v.on&&v.text));}
   if(key==='bot'){botCfg=v;bannedExtra=Array.isArray(v.bannedExtra)?v.bannedExtra:[];}
   if(key==='about'){aboutText=v.text||'';if(typeof cleanOff161==='function')aboutText=cleanOff161(aboutText);}

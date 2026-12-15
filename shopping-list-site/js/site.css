@@ -3362,3 +3362,16 @@ body.dark .a105 .a105go{background:#2f5d8f}
 #app105 .qpcard:focus-visible{outline:none!important;border-radius:20px 20px 0 0}
 /* גרירת תמונה לצ'אט (js/040.js dnd96) */
 :is(#bo,body) .drop96{outline:2px dashed #128c7e;outline-offset:-4px;background-color:rgba(18,140,126,.08)}
+
+/* 📢 באנר easy-click מעל הרשימה (js/106-easyclick.js): יחס 6:1, לא חוסם כלום. ה-✕ בפס נפרד מתחת לתמונה — לא על הפרסומת, אין לחיצה בטעות */
+.ecad{margin:8px 12px 0;max-width:720px;border:1px solid var(--chipbr);border-radius:12px;overflow:hidden;background:var(--recv)}
+.ecad[hidden]{display:none}
+.ecad .ecpic{display:block}
+.ecad .ecpic img{display:block;width:100%;height:auto;aspect-ratio:6/1;object-fit:contain;background:#fff}
+.ecad .ecbar{display:flex;align-items:center;gap:8px;min-height:30px;padding:0 8px;font-size:11px;color:var(--muted)}
+.ecad .ectag{font-weight:700;color:var(--text)}
+.ecad .eccred{flex:1}
+.ecad .eccred a{color:inherit}
+.ecad .ecx{border:1px solid var(--chipbr);background:transparent;color:var(--text);border-radius:8px;font-size:12px;padding:4px 10px;min-height:26px;cursor:pointer;font-family:inherit}
+.ecad .ecx[hidden]{display:none}
+html.r2d body.r2[data-tab="list"] #ecAd{margin-right:var(--r2R);margin-left:var(--r2L)}
