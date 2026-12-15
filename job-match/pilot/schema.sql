@@ -12,7 +12,7 @@ create or replace function public.pilot_is_admin() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.pilot_admins where email = lower(auth.jwt() ->> 'email'));
 $$;
-grant execute on function public.pilot_is_admin() to anon, authenticated;
+grant execute on function public.pilot_is_admin() to authenticated;
 
 -- משרות שבעלי עסקים מפרסמים. כל משרה חדשה מחכה לאישור (pending)
 create table if not exists public.pilot_jobs (
@@ -51,6 +51,8 @@ create table if not exists public.pilot_apps (
 alter table public.pilot_apps enable row level security;
 
 -- שיחות עם בעלי עסקים (רק למנהל)
+create index if not exists pilot_apps_job_id_idx on public.pilot_apps(job_id);
+
 create table if not exists public.pilot_leads (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -76,11 +78,17 @@ create policy pilot_apps_admin on public.pilot_apps for all to authenticated usi
 drop policy if exists pilot_leads_admin on public.pilot_leads;
 create policy pilot_leads_admin on public.pilot_leads for all to authenticated using (public.pilot_is_admin()) with check (public.pilot_is_admin());
 
--- מה שהציבור רואה: רק משרות פעילות, בלי הטלפון ושם איש הקשר של העסק
-create or replace view public.pilot_jobs_public as
+-- מה שהציבור רואה: רק משרות פעילות, ורק עמודות ציבוריות (בלי הטלפון ושם איש הקשר)
+revoke select on public.pilot_jobs from anon;
+grant select (id, created_at, status, biz_name, area, cat, title, about, scope, salary, tags) on public.pilot_jobs to anon;
+drop policy if exists pilot_jobs_public_read on public.pilot_jobs;
+create policy pilot_jobs_public_read on public.pilot_jobs for select to anon using (status = 'live');
+create or replace view public.pilot_jobs_public with (security_invoker = true) as
   select id, created_at, biz_name, area, cat, title, about, scope, salary, tags
   from public.pilot_jobs where status = 'live';
 grant select on public.pilot_jobs_public to anon, authenticated;
+-- רק משתמש מחובר צריך לשאול "האם אני מנהל"
+revoke execute on function public.pilot_is_admin() from anon, public;
 
 -- להחליף במייל שלך (אותו מייל שתיצור לו משתמש ב-Authentication -> Users):
 -- insert into public.pilot_admins (email) values ('המייל-שלך@example.com');
