@@ -3385,3 +3385,29 @@ html.r2d body.r2[data-tab="list"] #ecAd{margin-right:var(--r2R);margin-left:var(
 .ecbrow .grow{flex:1;min-width:0}
 .ecbrow small{display:block;color:var(--muted);overflow-wrap:anywhere}
 .ecbrow select{width:auto}
+
+/* ▦ שורת ריבועי easy-click בתחתית הבית / היסטוריה / מחירים: 4 במחשב, 2 בטלפון */
+.ecsq{margin:18px 12px 12px;padding:10px;border:1px solid var(--chipbr);border-radius:14px;background:var(--recv)}
+.ecsq[hidden]{display:none}
+.ecsqgrid{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:10px}
+.eccard{min-width:0}
+.ecsq .eccard{border:1px solid var(--chipbr);border-radius:10px;overflow:hidden;background:#fff}
+.ecsq .ecpic{display:block}
+.ecsq .ecpic img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:contain;background:#fff}
+.ecsq .ecbar{display:flex;align-items:center;gap:6px;min-height:28px;padding:0 6px;font-size:11px;color:var(--muted);background:var(--recv)}
+.ecsq .ectag{font-weight:700;color:var(--text);flex:1}
+.ecsqfoot{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:var(--muted)}
+.ecsqfoot .eccred{flex:1}
+.ecsqfoot .eccred a{color:inherit}
+.ecsq .ecx,.ecad .ecx{border:1px solid var(--chipbr);background:transparent;color:var(--text);border-radius:8px;font-size:12px;padding:4px 10px;min-height:26px;cursor:pointer;font-family:inherit}
+.ecsq .ecx[hidden]{display:none}
+.ecnote{font-size:11px;color:var(--muted)}
+.ecvote{display:inline-flex;gap:2px}
+.ecvote button{border:none;background:none;font-size:14px;line-height:1;padding:4px;min-width:30px;min-height:28px;cursor:pointer;border-radius:8px;filter:grayscale(.4);opacity:.8}
+.ecvote button:hover{background:var(--chipbr);opacity:1;filter:none}
+.ecthx{font-size:11px;color:var(--muted)}
+.ecstab{border-collapse:collapse;width:100%;font-size:13px}
+.ecstab th,.ecstab td{padding:6px 8px;border-bottom:1px solid var(--chipbr);text-align:right;white-space:nowrap}
+.ecstab img{width:56px;height:auto;max-height:56px;object-fit:contain;border-radius:6px;background:#fff;display:block}
+.ecstab tr.bad td{background:rgba(192,57,43,.08)}
+@media (max-width:899px){.ecsq{margin-bottom:96px}} /* שהכפתורים הצפים (יאמי, נגישות) לא יסתירו את 👍/👎 ואת ההסתרה */

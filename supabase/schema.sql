@@ -10794,3 +10794,36 @@ language sql stable security definer set search_path = public, auth as $$
 $$;
 revoke all on function public.admin_noads_list() from public, anon;
 grant execute on function public.admin_noads_list() to authenticated;
+
+-- 📊 easy-click: ספירה אנונימית לכל מודעה (בלי משתמש) — חשיפות, 👍, 👎 והסתרות של פרו, לפי יום, מידה ומסך. רק מנהלים רואים. 2026-12
+create table if not exists public.ec_ad_stats (
+  day date not null default (now() at time zone 'Asia/Jerusalem')::date,
+  ad text not null, size text not null, screen text not null, img text not null default '',
+  views int not null default 0, likes int not null default 0, dislikes int not null default 0, hides int not null default 0,
+  primary key (day, ad, size, screen));
+alter table public.ec_ad_stats enable row level security;
+revoke all on public.ec_ad_stats from anon, authenticated;
+create or replace function public.ec_stat(p_ad text, p_size text, p_screen text, p_kind text, p_img text default '') returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare d date := (now() at time zone 'Asia/Jerusalem')::date; i text := case when p_img ~ '^https://[^\s"''<>]{1,480}$' then p_img else '' end;
+begin
+  if p_ad !~ '^[0-9]{1,12}$' or p_size not in ('h','q') or p_screen not in ('list','home','hist','prices','stores')
+     or p_kind not in ('view','like','dislike','hide') then return; end if;
+  insert into public.ec_ad_stats as s (day, ad, size, screen, img, views, likes, dislikes, hides)
+  values (d, p_ad, p_size, p_screen, i, (p_kind='view')::int, (p_kind='like')::int, (p_kind='dislike')::int, (p_kind='hide')::int)
+  on conflict (day, ad, size, screen) do update set
+    views = s.views + excluded.views, likes = s.likes + excluded.likes, dislikes = s.dislikes + excluded.dislikes, hides = s.hides + excluded.hides,
+    img = case when excluded.img <> '' then excluded.img else s.img end;
+end $$;
+revoke all on function public.ec_stat(text, text, text, text, text) from public;
+grant execute on function public.ec_stat(text, text, text, text, text) to anon, authenticated;
+create or replace function public.admin_ec_stats(p_days int default 30)
+returns table(ad text, size text, screen text, img text, views bigint, likes bigint, dislikes bigint, hides bigint)
+language sql stable security definer set search_path = public as $$
+  select s.ad, s.size, s.screen, max(s.img), sum(s.views), sum(s.likes), sum(s.dislikes), sum(s.hides)
+  from public.ec_ad_stats s
+  where public.is_admin() and s.day >= (now() at time zone 'Asia/Jerusalem')::date - greatest(1, least(coalesce(p_days, 30), 366))
+  group by s.ad, s.size, s.screen order by sum(s.views) desc limit 500;
+$$;
+revoke all on function public.admin_ec_stats(int) from public, anon;
+grant execute on function public.admin_ec_stats(int) to authenticated;
