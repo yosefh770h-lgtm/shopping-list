@@ -828,6 +828,18 @@ await test('👋 היכרות חובה: נפשות+עיר חובה, חנויות
   assert(!errors.length, errors.join(' | '));
   await ctx.close();
 });
+await test('🏪 אשף "איפה קונים": כשהרשתות עוד לא נטענו — טוען אותן ומציג את כולן (לא רק 5 ברירת המחדל); בטלפון החלון לא חתוך', async () => {
+  const { ctx, page, errors } = await newPage({ viewport: { width: 360, height: 740 } });
+  await page.evaluate(() => { chainsCache = []; sb = __stub({ chains: [{ name: 'שופרסל', kind: 'store', status: 'approved', category: 'supermarket' }, { name: 'ויקטורי', kind: 'store', status: 'approved', category: 'supermarket' }, { name: 'יוחננוף', kind: 'store', status: 'approved', category: 'supermarket' }] });
+    authUser = { id: 'me2', email: 'x@y.z' }; state.me = { city: 'בני ברק', profile: { adults: 2 } }; openOnboarding28(2); });
+  await page.waitForTimeout(300);
+  const sup = await page.$$eval('#onb28w_super option', (o) => o.map((x) => x.value));
+  assert(['שופרסל', 'ויקטורי', 'יוחננוף', 'רמי לוי'].every((n) => sup.includes(n)), 'חסרות רשתות: ' + sup.join(','));
+  const w = await page.$eval('#onb28w_super', (s) => [s.getBoundingClientRect().width, s.closest('.qpcard').clientWidth]);
+  assert(w[0] > w[1] * 0.8, 'הרשימה צרה מדי בטלפון: ' + w.join('/'));
+  assert(!errors.length, errors.join(' | '));
+  await ctx.close();
+});
 
 await test('📢 פרסום עדכון: הודעה קצרה / מה חדש מהבק אופיס; "מה חדש" בלי חובת גלילה; "שתפו אותי" עם הקישור האישי', async () => {
   const { ctx, page, errors } = await newPage();
