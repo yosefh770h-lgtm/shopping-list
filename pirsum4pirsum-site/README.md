@@ -15,24 +15,32 @@
 | `terms.html` | תנאים ופרטיות |
 | `supabase/schema.sql` | כל מסד הנתונים: טבלאות, הרשאות וחלוקת הקרדיט |
 
-## הפעלה, פעם אחת
+## מסד הנתונים
 
-1. **פרויקט Supabase חדש** (נפרד מאתר רשימת הקניות): supabase.com ← New project.
-2. **מסד הנתונים:** SQL Editor ← מדביקים את כל `supabase/schema.sql` ← Run.
-3. **כניסה במייל:** Authentication ← Email ← מוודאים ש-Email מופעל.
-   ב-Email Templates ← Magic Link, מוסיפים לתבנית את `{{ .Token }}` כדי שיגיע קוד של 6 ספרות.
-4. **החיבור:** Project Settings ← API. מעתיקים את Project URL ואת ה-anon key אל:
-   - `js/config.js`
-   - הראש של `embed.js`
-5. **העלאה לאוויר:** Cloudflare Pages ← פרויקט חדש מהריפו הזה, עם התיקייה `pirsum4pirsum-site`, בלי פקודת build.
-   מחברים את הדומיין, ואם הוא לא `pirsum4pirsum.co.il`, מעדכנים את `SITE_URL` בשני הקבצים.
-6. **להפוך את עצמך למנהל:** נכנסים פעם אחת דרך `dashboard.html` עם המייל שלך. אחר כך מריצים ב-SQL Editor:
-   ```sql
-   insert into p4p_admins(user_id) select id from auth.users where email = 'המייל-שלך';
-   ```
-7. **פרסומות הבית:** בבק אופיס ← "פרסומות הבית", מוסיפים לפחות אחת (למשל לאתר רשימת הקניות).
-8. **הרשת גם אצלך:** רושמים את האתר עצמו ב-`dashboard.html`, מאשרים אותו בבק אופיס,
-   ושמים את המפתח שלו ב-`HOUSE_KEY` ב-`js/config.js`. מעכשיו גם בדף הראשי מוצגות פרסומות של החברים.
+| | |
+|---|---|
+| ארגון ב-Supabase | **yamshopping.com** (נפתח עם המייל העסקי) |
+| פרויקט | **פירסום4פירסום** · `umguoulvboabcdyxzxfw` · Frankfurt |
+| כתובת | `https://umguoulvboabcdyxzxfw.supabase.co` |
+| המפתח הציבורי | ב-`js/config.js` וב-`embed.js` |
+
+זה **לא** המסד של אתר רשימת הקניות (`ygyfodxfbebnkwdcbjrp`, בארגון הישן). כל שינוי במסד של הרשת נעשה כאן בלבד.
+המפתח הציבורי (publishable) אמור להיות גלוי באתר. את ה-secret ואת סיסמת המסד לא שמים בקבצים.
+
+## הפעלה
+
+- [x] פרויקט Supabase נפתח, ו-`supabase/schema.sql` הורץ בו (5 טבלאות, 14 פונקציות, תיקיית התמונות `p4p-ads`)
+- [x] הכתובת והמפתח ב-`js/config.js` וב-`embed.js`
+- [ ] **קוד בן 6 ספרות במייל:** Authentication ← Emails ← Magic Link, להוסיף לתבנית את `{{ .Token }}`
+- [ ] **העלאה לאוויר:** Cloudflare Pages, עם התיקייה `pirsum4pirsum-site`, בלי פקודת build.
+      האתר מזהה את הכתובת שלו לבד, כך שאין מה לשנות כשעוברים לדומיין הסופי.
+- [ ] **כתובת האתר ב-Supabase:** Authentication ← URL Configuration ← Site URL = הכתובת של האתר
+- [ ] **להפוך את עצמך למנהל:** נכנסים פעם אחת דרך `dashboard.html`, ואז ב-SQL Editor:
+      ```sql
+      insert into p4p_admins(user_id) select id from auth.users where email = 'המייל-שלך';
+      ```
+- [ ] **פרסומת בית ראשונה:** בבק אופיס ← "פרסומות הבית"
+- [ ] **הרשת גם אצלך:** רושמים את האתר עצמו ב-`dashboard.html`, מאשרים בבק אופיס, ושמים את המפתח שלו ב-`HOUSE_KEY` ב-`js/config.js`
 
 ## איך הספירה עובדת
 

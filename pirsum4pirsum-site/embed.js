@@ -11,10 +11,12 @@
 (function () {
   'use strict';
 
-  /* ⚙️ אותם ערכים כמו ב-js/config.js */
-  var SUPABASE_URL = '';
-  var SUPABASE_ANON_KEY = '';
-  var SITE_URL = 'https://pirsum4pirsum.co.il';
+  /* ⚙️ אותם ערכים כמו ב-js/config.js — פרויקט "פירסום4פירסום" בארגון yamshopping.com */
+  var SUPABASE_URL = 'https://umguoulvboabcdyxzxfw.supabase.co';
+  var SUPABASE_ANON_KEY = 'sb_publishable_kzoOav2Nh2lHMANhrL5hag_B_h9nhxw';
+  /* הכתובת של הרשת: מאיפה שהקובץ הזה נטען (כך הוא עובד גם בכתובת זמנית וגם בדומיין הסופי) */
+  var me = document.currentScript && document.currentScript.src;
+  var SITE_URL = me ? me.replace(/\/embed\.js.*$/, '') : 'https://pirsum4pirsum.co.il';
 
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !window.fetch) return;
   if (window.P4P && window.P4P.loaded) { window.P4P.refresh(); return; }
@@ -22,7 +24,7 @@
   function rpc(name, args) {
     return fetch(SUPABASE_URL + '/rest/v1/rpc/' + name, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + SUPABASE_ANON_KEY },
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
       body: JSON.stringify(args),
       keepalive: true
     }).then(function (r) { return r.ok ? r.json() : null; });
