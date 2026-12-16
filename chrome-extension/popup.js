@@ -47,7 +47,7 @@ async function render() {
   $('#status').innerHTML = st.lastError ? '<span class="err">' + esc(st.lastError) + '</span>'
     : st.lastPoll ? 'נבדק ' + esc(new Date(st.lastPoll).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })) : 'בודק...';
 
-  const events = (st.events || []).filter(e => kinds.includes(e.kind));
+  const events = (st.events || []).filter(e => kinds.includes(e.kind) && settings.kinds[e.kind] !== false);
   const present = kinds.filter(k => events.some(e => e.kind === k));
   if (filter && !present.includes(filter)) filter = '';
   $('#filters').innerHTML = present.length > 1
@@ -242,7 +242,12 @@ $('#btnSave').onclick = async () => {
 };
 $('#btnLogout').onclick = async () => { await logout(); view('vLogin'); render(); };
 
-chrome.storage.onChanged.addListener(() => render());
+// כל שינוי (בדיקה חדשה ברקע) מרענן את החלון. כשמה שממתין השתנה (למשל אישרו באתר) — גם את "לאישור עכשיו"
+let todoTimer = null;
+chrome.storage.onChanged.addListener(ch => {
+  render();
+  if (ch.pending || ch.events) { clearTimeout(todoTimer); todoTimer = setTimeout(loadTodo, 300); }
+});
 
 // ---------- פתיחה ----------
 (async () => {
