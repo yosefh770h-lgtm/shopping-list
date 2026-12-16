@@ -20,17 +20,19 @@
   <!-- כניסה -->
   <div id="login" hidden>
     <h1 style="font-size:28px;margin:0 0 8px">כניסה</h1>
-    <p class="muted" style="margin-top:0">בלי סיסמה. נשלח לכם קוד למייל, ואותו מקלידים כאן.</p>
+    <p class="muted" style="margin-top:0">בלי סיסמה. נשלח לכם קישור למייל, ולוחצים עליו.</p>
     <form id="fEmail" class="card">
       <label for="email">כתובת מייל</label>
       <input id="email" type="email" required autocomplete="email" dir="ltr">
-      <p style="margin:14px 0 0"><button class="btn">שליחת קוד</button></p>
+      <p style="margin:14px 0 0"><button class="btn">שליחת קישור</button></p>
     </form>
-    <form id="fCode" class="card" hidden>
-      <label for="code">הקוד שקיבלתם במייל <small id="sentTo"></small></label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" required dir="ltr" maxlength="10">
-      <p style="margin:14px 0 0"><button class="btn">כניסה</button> <button type="button" class="btn ghost sm" id="back">מייל אחר</button></p>
-    </form>
+    <div id="sent" class="card" hidden>
+      <h3>בדקו את המייל</h3>
+      <p>שלחנו קישור כניסה אל <b id="sentTo" dir="ltr"></b>. לוחצים עליו, וחוזרים לכאן מחוברים.</p>
+      <p class="muted">לא הגיע תוך דקה? בדקו גם בתיקיית הספאם ובקידומי מכירות. המייל נשלח מ-Supabase.
+        פותחים את הקישור באותו מכשיר ובאותו דפדפן.</p>
+      <button type="button" class="btn ghost sm" id="back">מייל אחר או שליחה מחדש</button>
+    </div>
   </div>
 
   <!-- אחרי כניסה -->

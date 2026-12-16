@@ -1,36 +1,44 @@
-/* האזור של החבר: כניסה בקוד במייל, האתרים שלו, הקוד להדבקה, הפרסומת שלו, והמספרים */
+/* האזור של החבר: כניסה בקישור במייל, האתרים שלו, הקוד להדבקה, הפרסומת שלו, והמספרים */
 (function () {
   if (!sb) { notConfigured(); return; }
   var user = null;
-  var pendingEmail = '';
+  var ready = false;
+
+  /* קישור שפג תוקפו או כבר נוצל: Supabase מחזיר לכאן עם הסבר בסוף הכתובת */
+  var h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('error')) {
+    say(/expired|invalid/i.test(h.get('error_description') || '')
+      ? 'קישור הכניסה כבר נוצל או שפג תוקפו. שלחו לעצמכם קישור חדש.'
+      : 'הכניסה לא הצליחה: ' + (h.get('error_description') || h.get('error')), 'err');
+    history.replaceState(null, '', location.pathname);
+  }
 
   /* ───── כניסה ───── */
   $('fEmail').addEventListener('submit', async function (e) {
     e.preventDefault();
-    var btn = e.submitter || this.querySelector('button');
+    var btn = this.querySelector('button');
     btn.disabled = true;
-    pendingEmail = $('email').value.trim();
-    var r = await sb.auth.signInWithOtp({ email: pendingEmail, options: { shouldCreateUser: true } });
+    var email = $('email').value.trim();
+    var r = await sb.auth.signInWithOtp({
+      email: email,
+      options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname }
+    });
     btn.disabled = false;
     if (r.error) { say(errText(r.error), 'err'); return; }
     say('');
-    $('sentTo').textContent = '(נשלח ל-' + pendingEmail + ')';
+    $('sentTo').textContent = email;
     $('fEmail').hidden = true;
-    $('fCode').hidden = false;
-    $('code').focus();
+    $('sent').hidden = false;
   });
-  $('fCode').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var r = await sb.auth.verifyOtp({ email: pendingEmail, token: $('code').value.trim(), type: 'email' });
-    if (r.error) { say(errText(r.error), 'err'); return; }
-    say('');
-  });
-  $('back').addEventListener('click', function () { $('fCode').hidden = true; $('fEmail').hidden = false; });
+  $('back').addEventListener('click', function () { $('sent').hidden = true; $('fEmail').hidden = false; });
   $('logout').addEventListener('click', async function (e) { e.preventDefault(); await sb.auth.signOut(); });
 
   sb.auth.onAuthStateChange(function (_ev, session) {
     var u = session && session.user;
-    if ((u && u.id) === (user && user.id)) return;
+    if (ready && (u && u.id) === (user && user.id)) return;
+    ready = true;
+    /* אחרי לחיצה על הקישור: מנקים את פרטי הכניסה מהכתובת */
+    if (u && /access_token|type=magiclink/.test(location.hash)) history.replaceState(null, '', location.pathname);
     user = u || null;
     $('login').hidden = !!user;
     $('app').hidden = !user;

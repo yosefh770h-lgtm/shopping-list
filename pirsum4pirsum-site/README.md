@@ -8,7 +8,7 @@
 | קובץ | מה הוא עושה |
 |---|---|
 | `index.html` | הדף הראשי |
-| `dashboard.html` | האזור של החבר: כניסה בקוד במייל, הוספת אתר, הקוד להדבקה, העלאת פרסומת, מספרים וגרף |
+| `dashboard.html` | האזור של החבר: כניסה בקישור במייל, הוספת אתר, הקוד להדבקה, העלאת פרסומת, מספרים וגרף |
 | `admin.html` | בק אופיס: אישור אתרים ופרסומות, כל האתרים, פרסומות הבית, הגדרות |
 | `embed.js` | הקוד שהחברים מדביקים באתר שלהם |
 | `c.html` | כל לחיצה על פרסומת עוברת כאן, נספרת וממשיכה ליעד |
@@ -31,10 +31,14 @@
 
 - [x] פרויקט Supabase נפתח, ו-`supabase/schema.sql` הורץ בו (5 טבלאות, 14 פונקציות, תיקיית התמונות `p4p-ads`)
 - [x] הכתובת והמפתח ב-`js/config.js` וב-`embed.js`
-- [ ] **קוד בן 6 ספרות במייל:** Authentication ← Emails ← Magic Link, להוסיף לתבנית את `{{ .Token }}`
-- [ ] **העלאה לאוויר:** Cloudflare Pages, עם התיקייה `pirsum4pirsum-site`, בלי פקודת build.
+- [x] הכניסה עובדת עם הקישור במייל הרגיל של Supabase, בלי לשנות תבניות
+- [ ] **העלאה לאוויר:** Cloudflare Pages מהמאגר `pirsum4pirsum`, ענף `main`, בלי פקודת build ובלי תיקייה (האתר בשורש).
       האתר מזהה את הכתובת שלו לבד, כך שאין מה לשנות כשעוברים לדומיין הסופי.
-- [ ] **כתובת האתר ב-Supabase:** Authentication ← URL Configuration ← Site URL = הכתובת של האתר
+- [ ] **כתובת האתר ב-Supabase** (בלי זה, הקישור במייל מוביל למקום הלא נכון):
+      Authentication ← URL Configuration
+      - Site URL = הכתובת של האתר, למשל `https://pirsum4pirsum.pages.dev`
+      - Redirect URLs ← Add URL = אותה כתובת עם `/**` בסוף, למשל `https://pirsum4pirsum.pages.dev/**`
+      - כשמחברים דומיין: מוסיפים גם אותו באותה צורה
 - [ ] **להפוך את עצמך למנהל:** נכנסים פעם אחת דרך `dashboard.html`, ואז ב-SQL Editor:
       ```sql
       insert into p4p_admins(user_id) select id from auth.users where email = 'המייל-שלך';
