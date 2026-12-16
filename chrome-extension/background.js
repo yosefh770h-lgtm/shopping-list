@@ -1,12 +1,14 @@
 // בודק כל דקה מה חדש באתר ומקפיץ התראה. השרת מחזיר רק מה שמותר לתפקיד של המחובר.
 import { rpc, getSession, getSettings, logout, mfaNeeded, siteUrl, KINDS, kindsForRole, ApiError, checkUpdate, getSeen } from './api.js';
-// כמה מבקשות ההצטרפות שסומנו "קראתי" עדיין ממתינות (כדי להוריד רק אותן מהמספר)
-async function seenStillPending(seen) {
-  try { return ((await rpc('staff_pending_items')) || []).filter(e => e.kind === 'bizreq' && seen['bizreq:' + e.ref]).length; } catch (e) { return 0; }
+// כל מה שממתין עכשיו בשרת (30 ימים אחורה, עד 150 פריטים). null = לא הצלחנו לבדוק
+async function pendingItems() {
+  try { return (await rpc('staff_pending_items')) || []; } catch (e) { return null; }
 }
 
 const ALARM = 'yam-poll';
 const MAX_EVENTS = 200;
+const MAX_NOISE = 40;            // "חזר לאתר" / "הצטרף" — לא יותר מזה, כדי שלא ידחקו החוצה את מה שצריך לאשר
+const NOISE = new Set(['visit', 'signup']);
 const MAX_POPUPS = 6;
 
 async function schedule() {
@@ -51,19 +53,36 @@ async function doPoll() {
     const allowed = new Set(kindsForRole(role).filter(k => settings.kinds[k] !== false));
     // קצת אחורה מהאירוע האחרון שראינו, כדי לא לפספס; כפילויות מסוננות לפי מזהה
     const since = st.lastSeen ? new Date(new Date(st.lastSeen).getTime() - 5 * 60000).toISOString() : null;
-    const [rows, pending, seen] = await Promise.all([rpc('staff_events', { p_since: since }), rpc('staff_pending'), getSeen()]);
+    const [rows, pending, seen, items] = await Promise.all([rpc('staff_events', { p_since: since }), rpc('staff_pending'), getSeen(), pendingItems()]);
     // מה שסימנו "קראתי" (באתר או כאן) — לא ממתין יותר
     (rows || []).forEach(e => { if (seen[key(e)]) e.pending = false; });
-    const seenBiz = Object.keys(seen).filter(k => k.startsWith('bizreq:')).length;
-    if (pending && seenBiz) pending.bizreq = Math.max(0, (Number(pending.bizreq) || 0) - (await seenStillPending(seen)));
+    if (pending && items) pending.bizreq = Math.max(0, (Number(pending.bizreq) || 0) - items.filter(e => e.kind === 'bizreq' && seen[key(e)]).length);
+
+    // מה שממתין עכשיו בשרת. בלי זה, משהו שאושר באתר (למשל סניף בבק אופיס) נשאר בתוסף "ממתין לאישור" לתמיד,
+    // כי קודם עדכנו את המצב רק לאירועים מ-5 הדקות האחרונות
+    const stillPending = items && new Set(items.filter(e => !seen[key(e)]).map(key));
+    // השרת מחזיר עד 150. אם הגענו לתקרה — על ישנים יותר מהפריט הכי ישן ברשימה לא מחליטים
+    const cutoff = !items ? null : items.length >= 150 ? items.reduce((m, e) => (e.created_at < m ? e.created_at : m), items[0].created_at) : new Date(Date.now() - 30 * 864e5).toISOString();
+    const isDone = e => !!(stillPending && e.pending && e.created_at >= cutoff && !stillPending.has(key(e)));
 
     const old = st.events || [];
     const known = new Set(old.map(key));
+    const byKey = new Map((rows || []).map(r => [key(r), r]));
     const fresh = (rows || []).filter(e => !known.has(key(e)));
+    let noise = 0;
     const events = fresh.concat(old)
-      .map(e => { const u = (rows || []).find(r => key(r) === key(e)); return u ? { ...e, pending: u.pending } : e; })
-      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, MAX_EVENTS);
-    const lastSeen = events.length ? events[0].created_at : st.lastSeen;
+      .filter(e => settings.kinds[e.kind] !== false)  // סוג שכובה בהגדרות — לא שומרים, כדי שלא יתפוס מקום
+      .map(e => { const u = byKey.get(key(e)); const n = u ? { ...e, pending: u.pending } : e; return isDone(n) ? { ...n, pending: false } : n; })
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .filter(e => !NOISE.has(e.kind) || ++noise <= MAX_NOISE)
+      .slice(0, MAX_EVENTS);
+    const lastSeen = (rows || []).reduce((m, e) => (!m || e.created_at > m ? e.created_at : m), st.lastSeen || null);
+    // מה שכבר טופל באתר יורד גם מהחלון הקופץ
+    if (stillPending) {
+      const { alertQueue = [] } = await chrome.storage.local.get('alertQueue');
+      const q = alertQueue.filter(e => !isDone(e));
+      if (q.length !== alertQueue.length) await chrome.storage.local.set({ alertQueue: q });
+    }
 
     const toShow = fresh.filter(e => allowed.has(e.kind) && (!settings.pendingOnly || e.pending));
     let unread = (st.unread || 0);

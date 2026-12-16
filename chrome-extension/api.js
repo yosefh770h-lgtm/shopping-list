@@ -49,8 +49,18 @@ export function siteUrl(settings, section, item) {
 
 export class ApiError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
 
+// כל בקשה לשרת עם הגבלת זמן. בלי זה בקשה אחת שנתקעה (רשת / סינון) עצרה את כל הבדיקות של התוסף
+// עד שהדפדפן נסגר — ולכן התוסף "הפסיק להתעדכן"
+async function tfetch(url, opts = {}) {
+  try { return await fetch(url, { ...opts, signal: AbortSignal.timeout(20000) }); }
+  catch (e) {
+    if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new ApiError('השרת לא ענה בזמן — ננסה שוב בבדיקה הבאה', 'timeout');
+    throw new ApiError('אין חיבור לשרת — ננסה שוב בבדיקה הבאה', 'network');
+  }
+}
+
 async function authFetch(path, body) {
-  const res = await fetch(SB_URL + '/auth/v1/' + path, {
+  const res = await tfetch(SB_URL + '/auth/v1/' + path, {
     method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -83,7 +93,7 @@ async function refresh(force) {
 
 export async function rpc(name, args = {}, retried) {
   const s = await refresh(false);
-  const res = await fetch(SB_URL + '/rest/v1/rpc/' + name, {
+  const res = await tfetch(SB_URL + '/rest/v1/rpc/' + name, {
     method: 'POST',
     headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' },
     body: JSON.stringify(args),
@@ -100,7 +110,7 @@ export async function rpc(name, args = {}, retried) {
 // קריאה ישירה מטבלה (GET). ההרשאות נאכפות בשרת (RLS): צוות רואה גם מחירים שממתינים לאישור.
 export async function rest(path, retried) {
   const s = await refresh(false);
-  const res = await fetch(SB_URL + '/rest/v1/' + path, { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } });
+  const res = await tfetch(SB_URL + '/rest/v1/' + path, { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } });
   if (res.status === 401 && !retried) { await refresh(true); return rest(path, true); }
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError((data && (data.message || data.hint)) || ('HTTP ' + res.status), (data && data.code) || res.status);
@@ -145,7 +155,7 @@ export async function login(email, code) {
   let d = null;
   // כניסה דרך ההגנה של האתר (auth-guard): הגבלת ניסיונות ותיעוד בשרת. אם היא עוד לא הועלתה — כמו קודם.
   try {
-    const r = await fetch(SB_URL + '/functions/v1/auth-guard', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', email, code }) });
+    const r = await tfetch(SB_URL + '/functions/v1/auth-guard', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'login', email, code }) });
     if (r.status !== 404) {
       const g = await r.json().catch(() => ({}));
       if (g.error === 'locked') throw new ApiError('יותר מדי ניסיונות — הכניסה נחסמה ל-' + (g.minutes || 15) + ' דקות', 'locked');
@@ -153,7 +163,7 @@ export async function login(email, code) {
       if (g.error) throw new ApiError('המייל או הקוד לא נכונים', 'bad_login');
       if (g.session && g.session.access_token) d = g.session;
     }
-  } catch (e) { if (e instanceof ApiError) throw e; }
+  } catch (e) { if (e instanceof ApiError && e.code !== 'network' && e.code !== 'timeout') throw e; }
   if (!d) {
     try { d = await authFetch('token?grant_type=password', { email, password: code }); }
     catch (e) {
@@ -185,7 +195,7 @@ export async function mfaNeeded() {
   if (jwtClaims(s.access_token).aal === 'aal2') return null;
   let totp = null, alt = {};
   try {
-    const r = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } });
+    const r = await tfetch(SB_URL + '/auth/v1/user', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } });
     const u = await r.json().catch(() => ({}));
     totp = ((u && u.factors) || []).find(f => f.factor_type === 'totp' && f.status === 'verified') || null;
   } catch (e) {}
@@ -208,7 +218,7 @@ export async function verifyMfa(kind, code) {
     if (c.length !== 6) throw new ApiError('צריך 6 ספרות', 'bad_code');
     const s = await refresh(false);
     // דרך השרת (auth-guard): שתי הבקשות מאותה כתובת — אחרת בסינון / סלולרי Supabase דוחה קוד נכון
-    const r = await fetch(SB_URL + '/functions/v1/auth-guard', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mfa_verify', factor_id: m.totp, code: c }) });
+    const r = await tfetch(SB_URL + '/functions/v1/auth-guard', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'mfa_verify', factor_id: m.totp, code: c }) });
     const g = await r.json().catch(() => ({}));
     if (g.ok && g.session && g.session.access_token) await storeSession(g.session, s.email);
     else throw new ApiError(g.error === 'invalid' ? 'הקוד לא נכון או שפג תוקפו — נסו את הקוד הבא באפליקציה' : g.error === 'rate' ? 'יותר מדי ניסיונות, נסו בעוד דקה' : 'לא הצלחנו לבדוק את הקוד', 'bad_code');
@@ -229,7 +239,7 @@ export async function logout() {
   const s = await getSession();
   if (s) {
     // scope=local: יוצאים רק מהתוסף. בלי זה Supabase מנתק את כל המכשירים (אתר ואפליקציה)
-    try { await fetch(SB_URL + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } }); } catch (e) {}
+    try { await tfetch(SB_URL + '/auth/v1/logout?scope=local', { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token } }); } catch (e) {}
   }
   await clearLocal();
 }
@@ -264,7 +274,7 @@ async function markSeen(key) {
   Object.entries(await getSeen()).forEach(([k, t]) => { if (t > cut) o[k] = t; });
   o[key] = Date.now();
   const s = await refresh(false);
-  const res = await fetch(SB_URL + '/rest/v1/site_config?on_conflict=key', {
+  const res = await tfetch(SB_URL + '/rest/v1/site_config?on_conflict=key', {
     method: 'POST',
     headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify({ key: 'pend_seen', value: o, updated_at: new Date().toISOString() }),
@@ -290,7 +300,7 @@ const vnum = v => String(v || '0').split('.').map(n => parseInt(n, 10) || 0);
 export const newer = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 export async function checkUpdate() {
   try {
-    const r = await fetch(UPDATE_INFO + '?t=' + Date.now(), { cache: 'no-store' });
+    const r = await tfetch(UPDATE_INFO + '?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return null;
     const j = await r.json();
     const mine = chrome.runtime.getManifest().version;
