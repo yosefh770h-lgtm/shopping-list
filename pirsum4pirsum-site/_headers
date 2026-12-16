@@ -1,0 +1,10 @@
+# Cloudflare Pages / Netlify — כותרות אבטחה לכל האתר
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# הקוד שהחברים טוענים מהאתרים שלהם: כל אתר יכול לטעון אותו, ומתעדכן אצלם תוך שעה
+/embed.js
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600

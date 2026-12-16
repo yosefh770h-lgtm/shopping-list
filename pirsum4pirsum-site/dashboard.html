@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>האזור שלי · פרסום 4 פרסום</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="./">פרסום <span class="four">4</span> פרסום</a>
+  <nav><a href="./#how">איך זה עובד</a><a href="dashboard.html" aria-current="page">האזור שלי</a><a href="#" id="logout" hidden>יציאה</a></nav>
+</div></header>
+
+<main class="wrap narrow" style="padding-top:32px">
+  <div id="msg"></div>
+
+  <!-- כניסה -->
+  <div id="login" hidden>
+    <h1 style="font-size:28px;margin:0 0 8px">כניסה</h1>
+    <p class="muted" style="margin-top:0">בלי סיסמה. נשלח לכם קוד למייל, ואותו מקלידים כאן.</p>
+    <form id="fEmail" class="card">
+      <label for="email">כתובת מייל</label>
+      <input id="email" type="email" required autocomplete="email" dir="ltr">
+      <p style="margin:14px 0 0"><button class="btn">שליחת קוד</button></p>
+    </form>
+    <form id="fCode" class="card" hidden>
+      <label for="code">הקוד שקיבלתם במייל <small id="sentTo"></small></label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" required dir="ltr" maxlength="10">
+      <p style="margin:14px 0 0"><button class="btn">כניסה</button> <button type="button" class="btn ghost sm" id="back">מייל אחר</button></p>
+    </form>
+  </div>
+
+  <!-- אחרי כניסה -->
+  <div id="app" hidden>
+    <h1 style="font-size:28px;margin:0 0 4px">האתרים שלי</h1>
+    <p class="muted" style="margin-top:0" id="who"></p>
+    <div id="sites"></div>
+
+    <details class="card" id="addBox">
+      <summary style="cursor:pointer;font-weight:700">+ הוספת אתר</summary>
+      <form id="fSite">
+        <label for="sName">שם האתר</label>
+        <input id="sName" required maxlength="80">
+        <label for="sUrl">כתובת</label>
+        <input id="sUrl" type="url" required dir="ltr" placeholder="https://">
+        <div class="row">
+          <div><label for="sCat">תחום</label>
+            <select id="sCat"><option>כללי</option><option>קניות ומבצעים</option><option>חדשות ועדכונים</option><option>תורה ויהדות</option>
+              <option>משפחה ובית</option><option>עסקים ושירותים</option><option>לימודים ועבודה</option><option>טכנולוגיה</option><option>אחר</option></select></div>
+          <div><label for="sVisits">כניסות בחודש <small>(בערך)</small></label><input id="sVisits" type="number" min="0" inputmode="numeric"></div>
+        </div>
+        <p style="margin:16px 0 0"><button class="btn">שליחה לאישור</button></p>
+      </form>
+    </details>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  <span>פרסום 4 פרסום</span>
+  <span><a href="terms.html">תנאי שימוש ופרטיות</a></span>
+</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

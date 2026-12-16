@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>בק אופיס · פרסום 4 פרסום</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="./">פרסום <span class="four">4</span> פרסום</a>
+  <nav><a href="dashboard.html">האזור שלי</a><a href="admin.html" aria-current="page">בק אופיס</a></nav>
+</div></header>
+
+<main class="wrap" style="padding-top:28px">
+  <div id="msg"></div>
+  <p id="needLogin" hidden class="card">צריך להיכנס קודם דרך <a href="dashboard.html">האזור שלי</a>, עם המייל של המנהל.</p>
+  <p id="notAdmin" hidden class="err">המשתמש הזה לא מוגדר כמנהל. ההוראות בסוף הקובץ supabase/schema.sql.</p>
+
+  <div id="app" hidden>
+    <h1 style="font-size:28px;margin:0">בק אופיס</h1>
+    <div class="stats" id="totals"></div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="pending" aria-selected="true">ממתינים <span id="pendCount"></span></button>
+      <button role="tab" data-tab="sites" aria-selected="false">כל האתרים</button>
+      <button role="tab" data-tab="house" aria-selected="false">פרסומות הבית</button>
+      <button role="tab" data-tab="settings" aria-selected="false">הגדרות</button>
+    </div>
+
+    <div data-panel="pending"></div>
+    <div data-panel="sites" hidden></div>
+    <div data-panel="house" hidden></div>
+    <div data-panel="settings" hidden></div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
