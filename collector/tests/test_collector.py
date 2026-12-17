@@ -1947,3 +1947,26 @@ def test_api_logo_served(built, tmp_path, monkeypatch):
     assert r.status_code == 200 and r.headers["content-type"] == "image/png" and "86400" in r.headers["cache-control"]
     assert c.get("/logo/RAMI_LEVY", headers=h).status_code == 404
     assert c.get("/logo/..%2Fprices.db", headers=h).status_code in (403, 404)
+
+
+def test_blocked_chain_leaves_daily_summary(tmp_path, monkeypatch):
+    """רשת שהאתר שלה חוסם את השרת (סופר פארם, 492) — אחרי 3 ימים יוצאת מהסיכום היומי, וההתראה הנפרדת אומרת שזו חסימה."""
+    from yam import run, scrape
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    err = "רשימת הקבצים: GET https://prices.super-pharm.co.il/?Category-equals=Stores&page=1: 492 Client Error: for url: x"
+    assert run.blocked_error(err) and not run.blocked_error("אין קבצים להיום")
+    monkeypatch.setattr(scrape, "download", lambda *a, **k: (_ for _ in ()).throw(RuntimeError(err)))
+    monkeypatch.setattr(scrape, "cleanup", lambda *a: None)
+    monkeypatch.setattr(run.geo, "geocode_cities", lambda *a, **k: 0)
+    monkeypatch.setattr(run.logos, "refresh", lambda *a, **k: 0)
+    monkeypatch.setattr(run.C, "enabled_chains", lambda cfg, known=None: ["SUPER_PHARM"])
+    fake = FakeSupa()
+    for day in range(1, 5):
+        r = run.Runner("full")
+        r.supa = fake
+        r.con.execute("delete from sent_errors")
+        r.run()
+    msgs = fake.rows.get("client_errors", [])
+    assert sum("סיכום יומי" in m for m in msgs) == 2, msgs  # ימים 1-2 בלבד
+    streak = [m for m in msgs if "לא מתעדכנת כבר" in m]
+    assert len(streak) == 1 and "חוסם את השרת" in streak[0], msgs

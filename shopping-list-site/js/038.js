@@ -190,7 +190,7 @@ function voiceBox45(){let o=$45('#voice45');if(o)return o;o=document.createEleme
   o.addEventListener('keydown',e=>{if(e.key==='Escape')voiceClose45();});
   return o;}
 function voiceDraw45(){const o=voiceBox45();const txt=(v45.fin+' '+v45.interim).trim();const its=voiceItems45(txt);
-  o.querySelector('.vmic').classList.toggle('on',v45.on);o.querySelector('.vstate').textContent=v45.on&&v45.busy?'⏳ '+T('מפענחת את מה שאמרת... עוד רגע','Transcribing... one moment'):v45.on?T('מקשיבה... מדברים עכשיו','Listening... speak now'):(txt?T('ההקלטה נעצרה — אפשר להמשיך בלחיצה על המיקרופון','Stopped — tap the mic to continue'):T('לוחצים על המיקרופון ומדברים','Tap the mic and speak'));
+  o.querySelector('.vmic').classList.toggle('on',v45.on);o.querySelector('.vstate').textContent=v45.busy?'⏳ '+T('מפענחת את מה שאמרת... עוד רגע','Transcribing... one moment'):v45.on?T('מקשיבה... מדברים עכשיו','Listening... speak now'):(txt?T('ההקלטה נעצרה — אפשר להמשיך בלחיצה על המיקרופון','Stopped — tap the mic to continue'):T('לוחצים על המיקרופון ומדברים','Tap the mic and speak'));
   o.querySelector('.vlive').textContent=txt?'"'+txt+'"':'';
   o.querySelector('.vchips').innerHTML=its.map(i=>{const k=norm(i.name);return '<button type="button" data-v45i="'+esc(k)+'" class="'+(v45.off.has(k)?'off':'')+'" aria-pressed="'+(!v45.off.has(k))+'">'+emojiOf(i.name)+' '+esc(i.name)+(i.qty?' ×'+esc(i.qty):'')+'</button>';}).join('');
   const n=its.filter(i=>!v45.off.has(norm(i.name))).length;const add=o.querySelector('[data-v45="add"]');add.disabled=!n&&!txt;
@@ -208,10 +208,14 @@ function voiceStart45(){if(!SR45)return;try{if(v45.rec){v45.rec.onend=null;v45.r
   rec.onend=()=>{v45.interim='';v45.busy=false;if(v45.on&&!$45('#voice45').hidden){v45.quiet=v45.heard?0:v45.quiet+1;if(v45.quiet<2){try{rec.start();v45.heard=false;return;}catch(e){}}}v45.on=false;v45.quiet=0;voiceDraw45();};
   try{rec.start();}catch(e){v45.on=false;flash(T('לא הצלחתי להקליט 😕','Could not record 😕'));}voiceDraw45();}
 function voiceStop45(){if(v45.busy)return;v45.on=false;try{v45.rec&&v45.rec.stop();}catch(e){}voiceDraw45();}
-function voiceClose45(){v45.on=false;try{if(v45.rec){v45.rec.onend=null;v45.rec.abort();}}catch(e){}v45.rec=null;const o=$45('#voice45');if(o)o.hidden=true;const m=$45('#btnMic');if(m){m.classList.remove('rec');try{m.focus();}catch(e){}}}
+/* 🎤 דצמבר 2026 (QIN3ULTRA): בטלפון שבו ההקלטה נשלחת לפענוח בשרת, סגירה (✕, "חזור", לחיצה ליד החלון) באמצע הדיבור או בזמן הפענוח
+   זרקה את מה שאמרו. עכשיו הלחיצה הראשונה שולחת לפענוח ומשאירה את החלון; רק לחיצה נוספת (תוך 15 שניות) סוגרת בלי לשמור */
+function voiceClose45(force){if(!force&&v45.rec&&v45.rec.yamPending&&v45.rec.yamPending()&&!(v45.ask>Date.now())){v45.ask=Date.now()+15000;
+    if(!v45.busy){v45.on=false;try{v45.rec.stop();}catch(e){}}flash(T('⏳ מפענחת את מה שאמרת — עוד לחיצה על ✕ תסגור בלי לשמור','⏳ Transcribing what you said — tap ✕ again to close without saving'));voiceDraw45();return;}
+  v45.ask=0;v45.on=false;try{if(v45.rec){v45.rec.onend=null;v45.rec.abort();}}catch(e){}v45.rec=null;const o=$45('#voice45');if(o)o.hidden=true;const m=$45('#btnMic');if(m){m.classList.remove('rec');try{m.focus();}catch(e){}}}
 function openVoice45(){if(!SR45){flash(T('הדפדפן הזה לא תומך בהקלטה 😕 — נסו בכרום או בספארי','This browser cannot record 😕'));return;}
   const o=voiceBox45();v45.fin='';v45.interim='';v45.off.clear();v45.quiet=0;o.hidden=false;const m=$45('#btnMic');if(m)m.classList.add('rec');voiceStart45();setTimeout(()=>{const x=o.querySelector('.vmic');if(x)x.focus();},50);}
-function voiceAdd45(){const txt=voiceClean45((v45.fin+' '+v45.interim).trim());const its=voiceItems45(txt).filter(i=>!v45.off.has(norm(i.name)));voiceClose45();if(!txt)return;
+function voiceAdd45(){const txt=voiceClean45((v45.fin+' '+v45.interim).trim());const its=voiceItems45(txt).filter(i=>!v45.off.has(norm(i.name)));voiceClose45(true);if(!txt)return;
   /* משפט אחד (פקודה כמו "סיימתי קנייה" או מוצר אחד) — עובר כמו הקלדה רגילה */
   if(its.length<2){const el=$45('#inText');if(el){el.value=its.length===1&&!v45.off.size?txt:(its[0]?its[0].name+(its[0].qty?' '+its[0].qty:''):'');if(el.value)sendCurrent();}return;}
   if(its.some(i=>hasProfanity(i.name))){flash('🙏');return;}

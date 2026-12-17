@@ -16,6 +16,8 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
     cur=this;this._id=++seq;this._c=null;this._heard=false;this._t0=Date.now();this._got=false;if(cloudOn()){cloud(this,true);return;}watch(this);try{A.speechStart(this._id,String(this.lang||document.documentElement.lang||'he-IL'),!!this.interimResults);}
     catch(e){var me=this;cur=null;setTimeout(function(){fire(me,'error',{error:'service-not-allowed'});fire(me,'end',{});},0);}};
   SR.prototype.stop=function(){if(cur!==this)return;if(this._c)this._c.done();else try{A.speechStop(this._id);}catch(e){}};
+  /* 🎤 יש הקלטה שעוד לא פוענחה (דיברו, או שהיא כבר בדרך לפענוח) — סגירה עכשיו תזרוק אותה (js/038.js שואל לפני) */
+  SR.prototype.yamPending=function(){return cur===this&&!!(this._c&&this._c.pending());};
   SR.prototype.abort=function(){if(cur!==this)return;cur=null;if(this._c)this._c.kill();else try{A.speechAbort(this._id);}catch(e){}var me=this;setTimeout(function(){fire(me,'end',{});},0);};
   window.__yamSR=function(id,t,x){var r=cur;if(!r||r._id!==id)return;r._got=true;if(t!=='start'){clearTimeout(r._wd);r._wd=0;}
     if(t==='start'){fire(r,'start',{});fire(r,'audiostart',{});return;}
@@ -50,7 +52,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
     try{var d=new Date().toDateString();if(localStorage.getItem('yam_sr_oldupd')!==d&&window.openAppUpd66){localStorage.setItem('yam_sr_oldupd',d);setTimeout(function(){try{openAppUpd66();}catch(e){}},1200);}}catch(e){}}
   function say(he,en){try{if(window.flash)flash(window.T?T(he,en):he);}catch(e){}}
   function cloud(r,fresh){var id=r._id,dead=false,stream=null,ctx=null,chunks=[],rate=16000,heard=false,quiet=0,total=0,floor=1,blocks=0,ended=false,peak=0;
-    var wait=0,c=r._c={done:function(){if(!dead&&!ended)finish();},kill:function(){if(!dead&&ended&&wait)diag('דרך האתר: נסגר לפני שהפענוח חזר (חיכו '+((Date.now()-wait)/1000).toFixed(1)+' שניות)',Date.now()-r._t0);if(!dead&&!ended&&total)diag('דרך האתר: בוטל באמצע אחרי '+total.toFixed(1)+' שניות הקלטה'+(heard?' (נשמע דיבור)':'')+why(),Date.now()-r._t0);dead=true;cleanup();}};
+    var wait=0,c=r._c={pending:function(){return !dead&&(ended?!!wait:heard);},done:function(){if(!dead&&!ended)finish();},kill:function(){if(!dead&&ended&&wait)diag('דרך האתר: נסגר לפני שהפענוח חזר (חיכו '+((Date.now()-wait)/1000).toFixed(1)+' שניות)',Date.now()-r._t0);if(!dead&&!ended&&total)diag('דרך האתר: בוטל באמצע אחרי '+total.toFixed(1)+' שניות הקלטה'+(heard?' (נשמע דיבור)':'')+why(),Date.now()-r._t0);dead=true;cleanup();}};
     function live(){return !dead&&cur===r&&r._id===id;}
     function cleanup(){clearTimeout(wd);try{pr&&(pr.onaudioprocess=null);src&&src.disconnect();pr&&pr.disconnect();}catch(e){}try{stream&&stream.getTracks().forEach(function(t){t.stop();});}catch(e){}try{ctx&&ctx.close();}catch(e){}stream=ctx=pr=src=null;}
     /* גם תקלה בהקלטה דרך האתר נרשמת ביומן (בלי 'לא דיברו') — אחרת לא נדע למה זה לא עבד */
