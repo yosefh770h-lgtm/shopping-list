@@ -43,6 +43,11 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
   function cloudRemember(code){try{localStorage.setItem('yam_sr_cloud',String(Date.now()+7*864e5));}catch(e){}}
   /* sb (חיבור ל-Supabase) מוגדר ב-js/006.js עם let — הוא לא נמצא על window, אז ניגשים אליו בשם */
   function SB(){try{return typeof sb!=='undefined'&&sb?sb:null;}catch(e){return null;}}
+  /* אפליקציה לפני 2.3.1 חסרה הרשאת MODIFY_AUDIO_SETTINGS — בלעדיה חלון האפליקציה לא יכול לפתוח את המיקרופון (NotReadableError),
+     וניסיון חוזר לא יעזור. מבקשים לעדכן (חלון העדכון פעם ביום), ולא נשארים 7 ימים בהקלטה דרך האתר — בפעם הבאה מנסים שוב את הזיהוי של הטלפון */
+  function oldApp(){var v=(navigator.userAgent.match(/YamShoppingApp\/(\d+)\.(\d+)(?:\.(\d+))?/)||[]);return !!v[1]&&(+v[1]*1e4+(+v[2])*100+(+v[3]||0))<20301;}
+  function oldAppMic(){try{localStorage.removeItem('yam_sr_cloud');}catch(e){}say('🎤 כדי שההקלטה תעבוד צריך לעדכן את האפליקציה','🎤 Please update the app so voice input can work');
+    try{var d=new Date().toDateString();if(localStorage.getItem('yam_sr_oldupd')!==d&&window.openAppUpd66){localStorage.setItem('yam_sr_oldupd',d);setTimeout(function(){try{openAppUpd66();}catch(e){}},1200);}}catch(e){}}
   function say(he,en){try{if(window.flash)flash(window.T?T(he,en):he);}catch(e){}}
   function cloud(r,fresh){var id=r._id,dead=false,stream=null,ctx=null,chunks=[],rate=16000,heard=false,quiet=0,total=0,floor=1,blocks=0,ended=false,peak=0;
     var wait=0,c=r._c={done:function(){if(!dead&&!ended)finish();},kill:function(){if(!dead&&ended&&wait)diag('דרך האתר: נסגר לפני שהפענוח חזר (חיכו '+((Date.now()-wait)/1000).toFixed(1)+' שניות)',Date.now()-r._t0);if(!dead&&!ended&&total)diag('דרך האתר: בוטל באמצע אחרי '+total.toFixed(1)+' שניות הקלטה'+(heard?' (נשמע דיבור)':'')+why(),Date.now()-r._t0);dead=true;cleanup();}};
@@ -70,7 +75,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
     function soft(){var f=Math.min(floor,0.02);return peak>Math.max(0.003,f*4);}
     function why(){var t=stream&&stream.getAudioTracks()[0];return ' · ctx='+(ctx?ctx.state:'-')+' · track='+(t?t.readyState+(t.muted?'/muted':'')+(t.enabled?'':'/off'):'-')+' · עוצמה '+peak.toFixed(4)+(raw?' · בלי סינון':'');}
     var tries=0;function mic(){return navigator.mediaDevices.getUserMedia({audio:raw?{echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).catch(function(e){
-      if(e&&(e.name==='NotReadableError'||e.name==='AbortError')&&++tries<=3&&live())return new Promise(function(ok){setTimeout(ok,700);}).then(mic);throw e;});}
+      if(e&&(e.name==='NotReadableError'||e.name==='AbortError')&&!(e.name==='NotReadableError'&&oldApp())&&++tries<=3&&live())return new Promise(function(ok){setTimeout(ok,700);}).then(mic);throw e;});}
     function go(){mic().then(function(s){
       stream=s;if(!live()){cleanup();return;}
       ctx=new (window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaStreamSource(s);pr=ctx.createScriptProcessor(4096,1,1);var sec=4096/ctx.sampleRate,step=ctx.sampleRate/rate;
@@ -87,7 +92,7 @@ if(OFF_APP){try{const off=Number(localStorage.getItem('yam_off_clock'))||0;if(of
         /* נעצרים: 1.6 שניות שקט אחרי דיבור (דצמבר 2026: היה 2.5 — הרגיש איטי), 7 שניות בלי דיבור בכלל, או חצי דקה */
         if(heard&&quiet>1.6||total>30)finish();else if(!heard&&total>7&&soft())finish();else if(!heard&&total>7){ended=true;fail('no-speech','לא נשמע דיבור 7 שניות'+why()+(peak===0?' (המיקרופון שולח שקט מוחלט)':''));}};
       src.connect(pr);pr.connect(ctx.destination);
-    }).catch(function(e){fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')));});}
+    }).catch(function(e){var old=e&&e.name==='NotReadableError'&&oldApp();if(old)oldAppMic();fail(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'not-allowed':'audio-capture',e&&(e.name+': '+e.message+(tries?' · אחרי '+tries+' ניסיונות':'')+(old?' · אפליקציה ישנה (לפני 2.3.1)':'')));});}
     go();
     function finish(){ended=true;var pcm=chunks;chunks=[];cleanup();if(!live())return;if(!heard&&soft())heard=true;if(!heard){fail('no-speech','נעצר לפני שנשמע דיבור, '+total.toFixed(1)+' שניות · עוצמה '+peak.toFixed(4));return;}
       var len=0;pcm.forEach(function(a){len+=a.length;});var buf=new DataView(new ArrayBuffer(44+len*2)),p=44;
