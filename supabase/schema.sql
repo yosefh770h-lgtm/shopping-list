@@ -780,25 +780,6 @@ revoke all on function public.staff_pending() from public, anon;
 grant execute on function public.staff_events(timestamptz) to authenticated;
 grant execute on function public.staff_pending() to authenticated;
 
--- ---------- מחיקת חשבון (דרישה של Google Play) ----------
--- המשתמש מוחק את עצמו: החשבון, הפרופיל, הרשימות שבבעלותו, המעקבים וההרשאות נמחקים;
--- דיווחים ציבוריים (מחירים, מתכונים, הערות) נשארים אבל בלי שם ובלי מייל.
-create or replace function public.delete_my_account() returns text
-language plpgsql security definer set search_path = public, auth as $$
-declare uid uuid := auth.uid();
-begin
-  if uid is null then return 'not_signed_in'; end if;
-  if public.is_owner() then return 'owner'; end if;
-  update public.prices set by_name = '' where by_id = uid;
-  update public.recipes set author_name = '' where author_id = uid;
-  update public.bot_knowledge set author_name = '' where author_id = uid;
-  update public.store_posts set author_name = '' where created_by = uid;
-  update public.divrei_torah set author_name = '' where author_id = uid;
-  update public.site_reviews set author_name = '' where user_id = uid;
-  update public.feedback set name = '', email = '' where user_id = uid;
-  delete from auth.users where id = uid;
-  return 'deleted';
-end $$;
 
 -- ---------- היסטוריית שינויים (כל שינוי נשמר, אפשר לשחזר מהבק אופיס) ----------
 create table if not exists public.audit_log (
@@ -1035,34 +1016,10 @@ begin
   update auth.users set email_confirmed_at = coalesce(email_confirmed_at, now()) where id = p_user;
   return 'ok';
 end $$;
-
--- מחיקת משתמש ע"י המנהל. את הבעלים אי אפשר למחוק; מנהל נוסף — רק הבעלים יכול למחוק.
-create or replace function public.admin_delete_user(p_user uuid) returns text
-language plpgsql security definer set search_path = public, auth as $$
-declare em text;
-begin
-  if not public.is_admin() then return 'forbidden'; end if;
-  if p_user = auth.uid() then return 'self'; end if;
-  select lower(email) into em from auth.users where id = p_user;
-  if em is null then return 'not_found'; end if;
-  if exists (select 1 from auth.users ou where ou.id = p_user and public.yam_owner_match(ou.email, ou.raw_app_meta_data)) then return 'owner'; end if;
-  if exists (select 1 from public.staff where user_id = p_user and role = 'admin') and not public.is_owner() then return 'forbidden'; end if;
-  update public.prices set by_name = '' where by_id = p_user;
-  update public.recipes set author_name = '' where author_id = p_user;
-  update public.bot_knowledge set author_name = '' where author_id = p_user;
-  update public.store_posts set author_name = '' where created_by = p_user;
-  update public.divrei_torah set author_name = '' where author_id = p_user;
-  update public.site_reviews set author_name = '' where user_id = p_user;
-  update public.feedback set name = '', email = '' where user_id = p_user;
-  delete from auth.users where id = p_user;
-  return 'deleted';
-end $$;
 revoke all on function public.admin_user_list() from public, anon;
 revoke all on function public.admin_confirm_user(uuid) from public, anon;
-revoke all on function public.admin_delete_user(uuid) from public, anon;
 grant execute on function public.admin_user_list() to authenticated;
 grant execute on function public.admin_confirm_user(uuid) to authenticated;
-grant execute on function public.admin_delete_user(uuid) to authenticated;
 
 -- ---------- שינוי שם של חנות/רשת — מתעדכן בכל מקום (סניפים, מחירים, מבצעים, עוקבים, בעלי סופרים) ----------
 create or replace function public.admin_rename_chain(p_old text, p_new text) returns text
@@ -5458,28 +5415,6 @@ end $$;
 revoke all on function public.staff_perms_set(uuid, jsonb) from public, anon;
 grant execute on function public.staff_perms_set(uuid, jsonb) to authenticated;
 
--- מחיקת משתמשים — מנהל רק אם הבעלים לא כיבה לו את זה
-create or replace function public.admin_delete_user(p_user uuid) returns text
-language plpgsql security definer set search_path = public, auth as $$
-declare em text;
-begin
-  if not public.is_admin() or not public.staff_can('delete_users') then return 'forbidden'; end if;
-  if p_user = auth.uid() then return 'self'; end if;
-  select lower(email) into em from auth.users where id = p_user;
-  if em is null then return 'not_found'; end if;
-  if exists (select 1 from auth.users ou where ou.id = p_user and public.yam_owner_match(ou.email, ou.raw_app_meta_data)) then return 'owner'; end if;
-  if exists (select 1 from public.staff where user_id = p_user and role = 'admin') and not public.is_owner() then return 'forbidden'; end if;
-  perform public.audit_note('users', 'DELETE', p_user::text, jsonb_build_object('name', (select name from public.profiles where id = p_user), 'email', em), null);
-  update public.prices set by_name = '' where by_id = p_user;
-  update public.recipes set author_name = '' where author_id = p_user;
-  update public.bot_knowledge set author_name = '' where author_id = p_user;
-  update public.store_posts set author_name = '' where created_by = p_user;
-  update public.divrei_torah set author_name = '' where author_id = p_user;
-  update public.site_reviews set author_name = '' where user_id = p_user;
-  update public.feedback set name = '', email = '' where user_id = p_user;
-  delete from auth.users where id = p_user;
-  return 'deleted';
-end $$;
 -- רשימת המשתמשים: מנהל שהבעלים כיבה לו "מיילים" רואה את הרשימה בלי מיילים
 create or replace function public.admin_user_list()
 returns table(id uuid, name text, email text, created_at timestamptz, last_seen timestamptz, role text, confirmed boolean, last_sign_in timestamptz, provider text)
@@ -10744,3 +10679,108 @@ begin
 end $$;
 drop trigger if exists profiles_phone_unverify on public.profiles;
 create trigger profiles_phone_unverify before update of phone on public.profiles for each row execute function public.profiles_phone_unverify();
+
+-- =====================================================================================================
+-- 🗑️ מחיקת חשבון + יומן "חשבונות שנמחקו" (בק אופיס ← משתמשים)
+--   • המשתמש מוחק את עצמו (תפריט ← "מחיקת החשבון שלי", דרישה של Google Play), או מנהל מוחק משתמש מהבק אופיס.
+--   • בשתי הדרכים נכתבת שורה אחת ביומן: מתי, מי מחק (המשתמש עצמו / שם איש הצוות), ורמז מוסתר לזיהוי
+--     (אות ראשונה של השם, תחילת המייל + הדומיין). לא נשמרים המייל המלא, השם המלא, הרשימות או כל מידע אחר.
+--   • השורות נמחקות לבד אחרי 24 חודשים (צמצום מידע — חוק הגנת הפרטיות).
+--   • בחשבון עצמו: הפרופיל, הרשימות, המעקבים וההרשאות נמחקים; דיווחים ציבוריים (מחירים, מתכונים, הערות) נשארים בלי שם ובלי מייל.
+-- =====================================================================================================
+create table if not exists public.deleted_accounts (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  user_id uuid not null,               -- מזהה פנימי בלבד (החשבון כבר לא קיים) — כדי לזהות פנייה חוזרת
+  who text not null check (who in ('self', 'staff')),
+  by_id uuid,                          -- איש הצוות שמחק (ריק כשהמשתמש מחק את עצמו)
+  by_name text not null default '',
+  name_hint text not null default '',
+  email_hint text not null default '',
+  joined_at timestamptz,
+  provider text not null default ''
+);
+create index if not exists deleted_accounts_at on public.deleted_accounts (at desc);
+alter table public.deleted_accounts enable row level security;
+revoke all on public.deleted_accounts from anon, authenticated;
+grant select on public.deleted_accounts to authenticated;
+drop policy if exists "deleted accounts staff read" on public.deleted_accounts;
+create policy "deleted accounts staff read" on public.deleted_accounts for select
+  using (public.is_admin() and public.staff_can('delete_users'));
+
+-- רמז מוסתר: "yo***@gmail.com" (דומיין נפוץ נשאר, דומיין פרטי מוסתר), "מ***"
+create or replace function public.mask_email_hint(p text) returns text
+language sql immutable set search_path = public as $$
+  select case when coalesce(p, '') !~ '@' then ''
+    else left(split_part(lower(p), '@', 1), case when length(split_part(p, '@', 1)) <= 3 then 1 else 2 end) || '***@' ||
+      case when split_part(lower(p), '@', 2) in ('gmail.com', 'googlemail.com', 'walla.co.il', 'walla.com', 'yahoo.com', 'hotmail.com',
+                 'outlook.com', 'outlook.co.il', 'live.com', 'icloud.com', 'me.com', 'netvision.net.il', 'bezeqint.net', '012.net.il', 'zahav.net.il', 'smile.net.il')
+           then split_part(lower(p), '@', 2)
+           else left(split_part(lower(p), '@', 2), 1) || '***.' || regexp_replace(split_part(lower(p), '@', 2), '^.*\.', '') end end;
+$$;
+create or replace function public.mask_name_hint(p text) returns text
+language sql immutable set search_path = public as $$
+  select case when coalesce(trim(p), '') = '' then '' else left(trim(p), 1) || '***' end;
+$$;
+
+-- כתיבה ליומן (רק מתוך פונקציות המחיקה)
+create or replace function public.deleted_account_note(p_user uuid, p_who text) returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  insert into public.deleted_accounts(user_id, who, by_id, by_name, name_hint, email_hint, joined_at, provider)
+  select u.id, p_who,
+         case when p_who = 'staff' then auth.uid() end,
+         case when p_who = 'staff' then public.my_name() else '' end,
+         public.mask_name_hint((select name from public.profiles where id = u.id)),
+         public.mask_email_hint(u.email), u.created_at,
+         coalesce(u.raw_app_meta_data->>'provider', 'email')
+  from auth.users u where u.id = p_user;
+  delete from public.deleted_accounts where at < now() - interval '24 months';
+end $$;
+revoke all on function public.deleted_account_note(uuid, text) from public, anon, authenticated;
+
+-- מה שנשאר ציבורי — בלי שם ובלי מייל
+create or replace function public.account_anonymize(p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update public.prices set by_name = '' where by_id = p_user;
+  update public.recipes set author_name = '' where author_id = p_user;
+  update public.bot_knowledge set author_name = '' where author_id = p_user;
+  update public.store_posts set author_name = '' where created_by = p_user;
+  update public.divrei_torah set author_name = '' where author_id = p_user;
+  update public.site_reviews set author_name = '' where user_id = p_user;
+  update public.feedback set name = '', email = '' where user_id = p_user;
+end $$;
+revoke all on function public.account_anonymize(uuid) from public, anon, authenticated;
+
+-- המשתמש מוחק את עצמו
+create or replace function public.delete_my_account() returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then return 'not_signed_in'; end if;
+  if public.is_owner() then return 'owner'; end if;
+  perform public.deleted_account_note(uid, 'self');
+  perform public.account_anonymize(uid);
+  delete from auth.users where id = uid;
+  return 'deleted';
+end $$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
+
+-- מנהל מוחק משתמש. את הבעלים אי אפשר למחוק; מנהל נוסף — רק הבעלים; מנהל רק אם הבעלים לא כיבה לו "מחיקת משתמשים"
+create or replace function public.admin_delete_user(p_user uuid) returns text
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if not public.is_admin() or not public.staff_can('delete_users') then return 'forbidden'; end if;
+  if p_user = auth.uid() then return 'self'; end if;
+  if not exists (select 1 from auth.users where id = p_user) then return 'not_found'; end if;
+  if exists (select 1 from auth.users ou where ou.id = p_user and public.yam_owner_match(ou.email, ou.raw_app_meta_data)) then return 'owner'; end if;
+  if exists (select 1 from public.staff where user_id = p_user and role = 'admin') and not public.is_owner() then return 'forbidden'; end if;
+  perform public.deleted_account_note(p_user, 'staff');
+  perform public.account_anonymize(p_user);
+  delete from auth.users where id = p_user;
+  return 'deleted';
+end $$;
+revoke all on function public.admin_delete_user(uuid) from public, anon;
+grant execute on function public.admin_delete_user(uuid) to authenticated;
