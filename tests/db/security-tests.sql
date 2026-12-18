@@ -2390,7 +2390,7 @@ select tst.ok((select true from (select public.yam_pre_request()) x), '📱 a co
 set role anon; select tst.as_user(''); select set_config('request.jwt.claims', '', false);
 select tst.err($$select * from public.my_devices()$$, '📱 guests cannot list devices');
 reset role;
--- 🗑️ יומן חשבונות שנמחקו: מחיקה עצמית ומחיקה ע"י מנהל נרשמות עם רמז מוסתר בלבד; רק צוות עם הרשאת מחיקה קורא
+-- 🗑️ יומן חשבונות שנמחקו: מחיקה עצמית ומחיקה ע"י מנהל נרשמות עם שם ומייל; רק מנהל עם הרשאת מחיקה קורא, מייל רק עם הרשאת מיילים
 select set_config('request.jwt.claims', '', false);
 insert into auth.users(id, email, email_confirmed_at, raw_app_meta_data) values
   ('00000000-0000-0000-0000-0000000000d1', 'selfdel@gmail.com', now(), '{"provider":"google"}'),
@@ -2399,18 +2399,17 @@ update public.profiles set name = 'Shimon' where id = '00000000-0000-0000-0000-0
 set role authenticated; select tst.as_user('00000000-0000-0000-0000-0000000000d1');
 select tst.ok(public.delete_my_account() = 'deleted', '🗑️ user deletes own account');
 select tst.err($$insert into public.deleted_accounts(user_id, who) values ('00000000-0000-0000-0000-00000000000a', 'self')$$, '🗑️ users cannot write the deletion log');
+select tst.err($$select * from public.deleted_accounts$$, '🗑️ users cannot read the deletion table directly');
 select tst.as_user('00000000-0000-0000-0000-00000000000a');
-select tst.ok((select count(*) from public.deleted_accounts) = 0, '🗑️ regular user cannot read the deletion log');
+select tst.err($$select * from public.admin_deleted_accounts()$$, '🗑️ regular user cannot read the deletion log');
 select tst.err($$select public.deleted_account_note('00000000-0000-0000-0000-00000000000a', 'self')$$, '🗑️ users cannot call the log writer');
 select tst.as_user('00000000-0000-0000-0000-000000000002');
-select tst.ok((select count(*) from public.deleted_accounts) = 0, '🗑️ moderator cannot read the deletion log');
+select tst.err($$select * from public.admin_deleted_accounts()$$, '🗑️ moderator cannot read the deletion log');
 select tst.as_user('00000000-0000-0000-0000-000000000001');
 select tst.ok(public.admin_delete_user('00000000-0000-0000-0000-0000000000d2') = 'deleted', '🗑️ owner deletes a user');
-select tst.ok((select who = 'self' and by_id is null and name_hint = 'S***' and email_hint = 'se***@gmail.com' and provider = 'google'
-  from public.deleted_accounts where user_id = '00000000-0000-0000-0000-0000000000d1'), '🗑️ self deletion logged with masked hints only');
-select tst.ok((select who = 'staff' and by_id = '00000000-0000-0000-0000-000000000001' and email_hint = 'st***@m***.il'
-  from public.deleted_accounts where user_id = '00000000-0000-0000-0000-0000000000d2'), '🗑️ staff deletion logged with who deleted, private domain masked');
-select tst.ok(not exists (select 1 from public.deleted_accounts d where d.email_hint like '%selfdel%' or d.email_hint like '%mycompany%'), '🗑️ no full email kept');
+select tst.ok((select who = 'self' and by_name = '' and name = 'Shimon' and email = 'selfdel@gmail.com' and provider = 'google'
+  from public.admin_deleted_accounts() where email = 'selfdel@gmail.com'), '🗑️ self deletion logged with name and email');
+select tst.ok((select who = 'staff' and by_name = 'Owner' from public.admin_deleted_accounts() where email = 'staffdel@mycompany.co.il'), '🗑️ staff deletion logged with who deleted');
 reset role;
 select tst.ok(true, 'ALL DONE');
 -- auth_user_state: only the server may call it

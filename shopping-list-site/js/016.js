@@ -97,18 +97,19 @@ async users(){
       if((await uiPrompt('כדי לאשר מחיקה, כתבו: מחק'))!=='מחק'){flash('המחיקה בוטלה');return;}
       const {data,error}=await sb.rpc('admin_delete_user',{p_user:id});
       if(error||data!=='deleted'){flash('⚠️ '+((error&&error.message)||({owner:'את הבעלים אי אפשר למחוק',self:'את עצמך מוחקים מהתפריט "מחיקת החשבון שלי"',forbidden:'רק הבעלים יכול למחוק מנהל',not_found:'המשתמש לא נמצא'}[data])||data));return;}
-      users=users.filter(x=>x.id!==id);tr.remove();flash('🗑️ המשתמש נמחק');delLog();}
+      users=users.filter(x=>x.id!==id);tr.remove();flash('🗑️ המשתמש נמחק');}
   };
-  /* 🗑️ יומן חשבונות שנמחקו: מי מחק (המשתמש עצמו או איש צוות), מתי, ורמז מוסתר בלבד. נשמר 24 חודשים (supabase/schema.sql ← deleted_accounts) */
-  const delLog=async()=>{const {data,error}=await sb.from('deleted_accounts').select('at,who,by_name,name_hint,email_hint,joined_at,provider').order('at',{ascending:false}).limit(500);
-    if(!document.getElementById('utb'))return;const old=document.getElementById('delLog');if(old)old.remove();
-    const rows=data||[];
-    const body=error?'<p class="muted">⚠️ כדי לראות את היומן — צריך להריץ את קוד ה-SQL החדש (או שאין לך הרשאת מחיקת משתמשים).</p>'
-      :!rows.length?'<p class="muted">עוד לא נמחק אף חשבון מאז שהיומן התחיל לפעול.</p>'
-      :'<div class="tw"><table><thead><tr><th>מתי נמחק</th><th>מי מחק</th><th>שם</th><th>מייל</th><th>נרשם</th><th>כניסה דרך</th></tr></thead><tbody>'+
-        rows.map(r=>'<tr><td>'+esc(fmt(r.at))+'</td><td>'+(r.who==='self'?'👤 המשתמש עצמו':'🛠️ '+esc(r.by_name||'איש צוות'))+'</td><td>'+esc(r.name_hint||'—')+'</td><td dir="ltr" style="text-align:right">'+esc(r.email_hint||'—')+'</td><td>'+esc(fmt(r.joined_at))+'</td><td>'+esc(r.provider==='google'?'Google':r.provider==='email'?'מייל':(r.provider||''))+'</td></tr>').join('')+'</tbody></table></div>';
-    $('#boMain').insertAdjacentHTML('beforeend','<div class="card" id="delLog"><h2>🗑️ חשבונות שנמחקו'+(rows.length?' ('+rows.length+')':'')+'</h2><p class="muted">נשמר רק מה שצריך: מתי, מי מחק, ורמז מוסתר לזיהוי. בלי מייל מלא ובלי הרשימות. נמחק לבד אחרי 24 חודשים.</p>'+body+'</div>');};
-  delLog();
+},
+/* ---------- 🗑️ חשבונות שנמחקו: מי מחק (המשתמש עצמו או איש צוות) ומתי. נשמר 24 חודשים (supabase/schema.sql ← deleted_accounts) ---------- */
+async deleted(){
+  const {data,error}=await sb.rpc('admin_deleted_accounts');
+  const rows=data||[];const self=rows.filter(r=>r.who==='self').length;
+  const body=error?'<p class="muted">⚠️ אין הרשאה לראות את היומן, או שצריך להריץ את קוד ה-SQL.</p>'
+    :!rows.length?'<p class="muted">עוד לא נמחק אף חשבון מאז שהיומן התחיל לפעול (18.12.2026).</p>'
+    :'<div class="tw"><table><thead><tr><th>מתי נמחק</th><th>מי מחק</th><th>שם</th><th>מייל</th><th>נרשם</th><th>כניסה דרך</th></tr></thead><tbody>'+
+      rows.map(r=>'<tr><td>'+esc(fmt(r.at))+'</td><td>'+(r.who==='self'?'👤 המשתמש עצמו':'🛠️ '+esc(r.by_name||'איש צוות'))+'</td><td>'+esc(r.name||'—')+'</td><td dir="ltr" style="text-align:right">'+esc(r.email||'—')+'</td><td>'+esc(fmt(r.joined_at))+'</td><td>'+esc(r.provider==='google'?'Google':r.provider==='email'?'מייל':(r.provider||''))+'</td></tr>').join('')+'</tbody></table></div>';
+  $('#boMain').innerHTML='<div class="card"><h2>🗑️ חשבונות שנמחקו ('+rows.length+')</h2>'+(rows.length?'<p class="muted">מחקו בעצמם: '+self+' · נמחקו ע״י הצוות: '+(rows.length-self)+'</p>':'')+
+    '<p class="muted">נשמרים רק השם, המייל, מתי ומי מחק. נמחק לבד אחרי 24 חודשים (כתוב למשתמש בחלון המחיקה ובמדיניות הפרטיות).</p>'+body+'</div>';
 },
 /* ---------- הבוט וה-AI ---------- */
 async bot(){
@@ -1216,7 +1217,7 @@ const BO_GROUPS=[
   ['📊','ראשי',['dash','pending','activity']],
   ['🛡️','בוטים ואבטחה',['lockdown','shield','scrapers','security']],
   ['✅','לאישור ותוכן מהקהילה',['reviews','clothing']],
-  ['👥','משתמשים וקשר',['users','support','broadcast','feedback','abuse','secondary','reporters','staff']],
+  ['👥','משתמשים וקשר',['users','deleted','support','broadcast','feedback','abuse','secondary','reporters','staff']],
   ['🏪','חנויות ומחירים',['chains','biz','bizreq','stores','posts','messages','prices','sources','products','categories','icons','ready']],
   ['🎨','האתר והבוט',['texts','content','ui','bot','ads','updates']],
   ['⚙️','מערכת',['errors','backup','setup']]];
@@ -1228,6 +1229,7 @@ const BO_GROUPS=[
   if(!nav.querySelector('[data-s="shield"]'))nav.insertAdjacentHTML('beforeend','<button data-s="shield">🛡️ חומת הגנה ובוטים <span class="bobadge" id="boShN" hidden></span></button>');
   /* 🚧 מצב שיפוצים — סגירת האתר לכולם בלחיצה (js/093-lockdown.js) */
   if(!nav.querySelector('[data-s="lockdown"]'))nav.insertAdjacentHTML('beforeend','<button data-s="lockdown">🚧 מצב שיפוצים</button>');
+  if(!nav.querySelector('[data-s="deleted"]'))nav.insertAdjacentHTML('beforeend','<button data-s="deleted">🗑️ חשבונות שנמחקו</button>');
   if(!nav.querySelector('[data-s="scrapers"]'))nav.insertAdjacentHTML('beforeend','<button data-s="scrapers">🕵️ מי מעתיק מחירים</button>');
   const act=nav.querySelector('[data-s="activity"]');if(act)act.textContent='👀 מה כולם עושים';
   const btns={};nav.querySelectorAll('button[data-s]').forEach(b=>btns[b.dataset.s]=b);

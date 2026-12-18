@@ -2263,7 +2263,7 @@ document.querySelector('#miDelete').onclick=async()=>{
   document.querySelector('#hMenu').classList.remove('open');
   if(!sb||!authUser){flash(T('צריך להיות מחוברים','Sign in first'));return;}
   if(isOwner()){(await uiAlert(T('את חשבון בעל האתר אי אפשר למחוק מתוך האתר.','The site owner account cannot be deleted here.')));return;}
-  if(!(await uiConfirm(T('למחוק את החשבון לצמיתות?\nיימחקו: השם, המייל, הרשימות שלך, ההיסטוריה והמעקבים.\nמחירים ותוכן ציבורי שפרסמת יישארו — בלי השם שלך.\nאי אפשר לבטל.','Delete your account permanently?\nYour name, email, lists, history and follows will be deleted. Prices and public content you posted stay, without your name. This cannot be undone.'))))return;
+  if(!(await uiConfirm(T('למחוק את החשבון לצמיתות?\nיימחקו: הרשימות שלך, ההיסטוריה, המעקבים והפרופיל.\nמחירים ותוכן ציבורי שפרסמת יישארו — בלי השם שלך.\nלצורך אבטחה ומניעת שימוש לרעה נשמר אצלנו רישום של המחיקה (השם, המייל ומועד המחיקה) עד 24 חודשים, ואז נמחק.\nאי אפשר לבטל.','Delete your account permanently?\nYour lists, history, follows and profile will be deleted. Prices and public content you posted stay, without your name.\nFor security and abuse prevention we keep a record of the deletion (name, email and date) for up to 24 months, then it is erased.\nThis cannot be undone.'))))return;
   const typed=(await uiPrompt(T('כדי לאשר, כתבו: מחק','To confirm, type: DELETE')));
   if(!typed||!['מחק','delete'].includes(typed.trim().toLowerCase())){flash(T('המחיקה בוטלה','Cancelled'));return;}
   const {data,error}=await sb.rpc('delete_my_account');
