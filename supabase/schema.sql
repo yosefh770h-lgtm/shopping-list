@@ -10681,58 +10681,60 @@ drop trigger if exists profiles_phone_unverify on public.profiles;
 create trigger profiles_phone_unverify before update of phone on public.profiles for each row execute function public.profiles_phone_unverify();
 
 -- =====================================================================================================
--- 🗑️ מחיקת חשבון + יומן "חשבונות שנמחקו" (בק אופיס ← משתמשים)
+-- 🗑️ מחיקת חשבון + יומן "חשבונות שנמחקו" (בק אופיס ← משתמשים וקשר ← 🗑️ חשבונות שנמחקו)
 --   • המשתמש מוחק את עצמו (תפריט ← "מחיקת החשבון שלי", דרישה של Google Play), או מנהל מוחק משתמש מהבק אופיס.
---   • בשתי הדרכים נכתבת שורה אחת ביומן: מתי, מי מחק (המשתמש עצמו / שם איש הצוות), ורמז מוסתר לזיהוי
---     (אות ראשונה של השם, תחילת המייל + הדומיין). לא נשמרים המייל המלא, השם המלא, הרשימות או כל מידע אחר.
---   • השורות נמחקות לבד אחרי 24 חודשים (צמצום מידע — חוק הגנת הפרטיות).
+--   • בשתי הדרכים נכתבת שורה אחת ביומן: מתי, מי מחק (המשתמש עצמו / שם איש הצוות), השם והמייל של החשבון,
+--     תאריך ההרשמה ודרך הכניסה. לא נשמר שום דבר אחר (רשימות, היסטוריה וכו' נמחקים).
+--   • המשתמש רואה את זה מראש בחלון המחיקה ובמדיניות הפרטיות. השורות נמחקות לבד אחרי 24 חודשים.
 --   • בחשבון עצמו: הפרופיל, הרשימות, המעקבים וההרשאות נמחקים; דיווחים ציבוריים (מחירים, מתכונים, הערות) נשארים בלי שם ובלי מייל.
+--   • קוראים רק דרך admin_deleted_accounts(): מנהל עם הרשאת "מחיקת משתמשים"; את המייל רואה רק מי שיש לו הרשאת "מיילים".
 -- =====================================================================================================
 create table if not exists public.deleted_accounts (
   id bigserial primary key,
   at timestamptz not null default now(),
-  user_id uuid not null,               -- מזהה פנימי בלבד (החשבון כבר לא קיים) — כדי לזהות פנייה חוזרת
+  user_id uuid not null,               -- המזהה הפנימי של החשבון שנמחק
   who text not null check (who in ('self', 'staff')),
   by_id uuid,                          -- איש הצוות שמחק (ריק כשהמשתמש מחק את עצמו)
   by_name text not null default '',
-  name_hint text not null default '',
-  email_hint text not null default '',
+  name text not null default '',
+  email text not null default '',
   joined_at timestamptz,
   provider text not null default ''
 );
+-- הגרסה הראשונה (17.12.2026) שמרה רק רמז מוסתר — עוברים לשם ומייל מלאים
+alter table public.deleted_accounts drop column if exists name_hint;
+alter table public.deleted_accounts drop column if exists email_hint;
+alter table public.deleted_accounts add column if not exists name text not null default '';
+alter table public.deleted_accounts add column if not exists email text not null default '';
+drop function if exists public.mask_email_hint(text);
+drop function if exists public.mask_name_hint(text);
 create index if not exists deleted_accounts_at on public.deleted_accounts (at desc);
 alter table public.deleted_accounts enable row level security;
 revoke all on public.deleted_accounts from anon, authenticated;
-grant select on public.deleted_accounts to authenticated;
 drop policy if exists "deleted accounts staff read" on public.deleted_accounts;
-create policy "deleted accounts staff read" on public.deleted_accounts for select
-  using (public.is_admin() and public.staff_can('delete_users'));
 
--- רמז מוסתר: "yo***@gmail.com" (דומיין נפוץ נשאר, דומיין פרטי מוסתר), "מ***"
-create or replace function public.mask_email_hint(p text) returns text
-language sql immutable set search_path = public as $$
-  select case when coalesce(p, '') !~ '@' then ''
-    else left(split_part(lower(p), '@', 1), case when length(split_part(p, '@', 1)) <= 3 then 1 else 2 end) || '***@' ||
-      case when split_part(lower(p), '@', 2) in ('gmail.com', 'googlemail.com', 'walla.co.il', 'walla.com', 'yahoo.com', 'hotmail.com',
-                 'outlook.com', 'outlook.co.il', 'live.com', 'icloud.com', 'me.com', 'netvision.net.il', 'bezeqint.net', '012.net.il', 'zahav.net.il', 'smile.net.il')
-           then split_part(lower(p), '@', 2)
-           else left(split_part(lower(p), '@', 2), 1) || '***.' || regexp_replace(split_part(lower(p), '@', 2), '^.*\.', '') end end;
-$$;
-create or replace function public.mask_name_hint(p text) returns text
-language sql immutable set search_path = public as $$
-  select case when coalesce(trim(p), '') = '' then '' else left(trim(p), 1) || '***' end;
-$$;
+create or replace function public.admin_deleted_accounts()
+returns table(at timestamptz, who text, by_name text, name text, email text, joined_at timestamptz, provider text)
+language plpgsql stable security definer set search_path = public as $$
+declare em boolean := public.staff_can('emails');
+begin
+  if not public.is_admin() or not public.staff_can('delete_users') then raise exception 'forbidden' using errcode = '42501'; end if;
+  return query select d.at, d.who, d.by_name, d.name, (case when em then d.email else '' end)::text, d.joined_at, d.provider
+    from public.deleted_accounts d order by d.at desc limit 2000;
+end $$;
+revoke all on function public.admin_deleted_accounts() from public, anon;
+grant execute on function public.admin_deleted_accounts() to authenticated;
 
 -- כתיבה ליומן (רק מתוך פונקציות המחיקה)
 create or replace function public.deleted_account_note(p_user uuid, p_who text) returns void
 language plpgsql security definer set search_path = public, auth as $$
 begin
-  insert into public.deleted_accounts(user_id, who, by_id, by_name, name_hint, email_hint, joined_at, provider)
+  insert into public.deleted_accounts(user_id, who, by_id, by_name, name, email, joined_at, provider)
   select u.id, p_who,
          case when p_who = 'staff' then auth.uid() end,
          case when p_who = 'staff' then public.my_name() else '' end,
-         public.mask_name_hint((select name from public.profiles where id = u.id)),
-         public.mask_email_hint(u.email), u.created_at,
+         coalesce((select pr.name from public.profiles pr where pr.id = u.id), ''),
+         coalesce(lower(u.email), ''), u.created_at,
          coalesce(u.raw_app_meta_data->>'provider', 'email')
   from auth.users u where u.id = p_user;
   delete from public.deleted_accounts where at < now() - interval '24 months';
