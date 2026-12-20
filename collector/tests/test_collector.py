@@ -1970,3 +1970,24 @@ def test_blocked_chain_leaves_daily_summary(tmp_path, monkeypatch):
     assert sum("סיכום יומי" in m for m in msgs) == 2, msgs  # ימים 1-2 בלבד
     streak = [m for m in msgs if "לא מתעדכנת כבר" in m]
     assert len(streak) == 1 and "חוסם את השרת" in streak[0], msgs
+
+
+def test_split_chain_pickable(built):
+    """יש חסד מופיעה ברשימת הרשתות בשם שלה, ואפשר להשוות ולחפש רק בסניפים שלה (chain=SHUFERSAL|יש חסד)."""
+    con, api = built
+    for row in [("7:31", "SHUFERSAL", "31", "יש חסד", "השומר"), ("7:32", "SHUFERSAL", "32", "שופרסל דיל", "ז'בוטינסקי")]:
+        con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values (?,?,?,?,?,'עיר רשתות')", row)
+    con.commit()
+    api._local.con = None
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app)
+    cs = {x["chain"]: x for x in c.get("/chains").json()}
+    assert cs["SHUFERSAL|יש חסד"]["name"] == "יש חסד" and cs["SHUFERSAL|יש חסד"]["base"] == "SHUFERSAL"
+    assert cs["SHUFERSAL|יש חסד"]["stores"] >= 1 and cs["SHUFERSAL"]["name"] == "שופרסל"
+    only = [r["store"] for r in c.get("/stores", params={"city": "עיר רשתות", "chain": "SHUFERSAL|יש חסד"}).json()]
+    assert only == ["7:31"]
+    base = [r["store"] for r in c.get("/stores", params={"city": "עיר רשתות", "chain": "SHUFERSAL"}).json()]
+    assert base == ["7:32"]
+    from yam.api import pick_stores
+    got = pick_stores(api.con(), city="עיר רשתות", chain="SHUFERSAL|יש חסד", online=True)
+    assert [r["key"] for r in got] == ["7:31"]

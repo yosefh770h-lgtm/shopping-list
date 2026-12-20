@@ -1,7 +1,7 @@
 """API קטן לקריאה בלבד: https://server.yamshopping.com
 
     GET /health                      מצב השרת
-    GET /chains                      הרשתות, כמה סניפים ומתי עודכנו
+    GET /chains                      הרשתות, כמה סניפים ומתי עודכנו (רשת נפרדת על קבצים של אחרת: chain="SHUFERSAL|יש חסד")
     GET /cities?q=בני                ערים שיש בהן סניפים (להשלמה אוטומטית)
     GET /stores?city=&chain=&q=&lat=&lng=&limit=
     GET /prices?store=&items=        מחירים בסניף אחד
@@ -335,6 +335,19 @@ def split_chain(chain, sub, name=""):
             if any(w in t for w in words):
                 return label
     return ""
+
+
+def chain_filter(chain):
+    """chain= מהאתר: קוד רשת ("SHUFERSAL") או רשת נפרדת שיושבת על הקבצים שלה ("SHUFERSAL|יש חסד").
+    מחזיר (הקוד לשאילתה, פונקציה שבודקת סניף). בקוד לבד — בלי הרשתות הנפרדות, שמופיעות בבחירה בשם שלהן."""
+    base, _, label = (chain or "").partition("|")
+    if not base:
+        return "", lambda r: True
+    if label:
+        return base, lambda r: split_chain(base, r["sub_chain"], r["name"]) == label
+    if base in SPLIT:
+        return base, lambda r: not split_chain(base, r["sub_chain"], r["name"])
+    return base, lambda r: True
 
 
 # תת-רשת שזה השם שלה בפני עצמו, בלי להוסיף לפניו את שם הרשת
@@ -831,6 +844,7 @@ def excluded(exclude):
 
 def online_stores(c, chain="", skip=()):
     """אתר ההזמנות של כל רשת (שופרסל ONLINE...) — משלוח לכל הארץ, אז נכנס להשוואה בכל עיר. אחד לכל רשת: זה עם הכי הרבה מחירים."""
+    chain, ok = chain_filter(chain)
     try:
         rows = c.execute("""select s.*, (select count(*) from prices p where p.store = s.id) n from stores s
                             where s.online = 1""" + (" and s.chain = ?" if chain else ""), (chain,) if chain else ()).fetchall()
@@ -838,13 +852,14 @@ def online_stores(c, chain="", skip=()):
         return []
     best = {}
     for r in rows:
-        if r["n"] and r["chain"] not in skip and r["n"] > best.get(r["chain"], (None, 0))[1]:
+        if r["n"] and r["chain"] not in skip and ok(r) and r["n"] > best.get(r["chain"], (None, 0))[1]:
             best[r["chain"]] = (r, r["n"])
     return [r for r, _ in best.values()]
 
 
 def pick_stores(c, stores="", city="", chain="", lat=None, lng=None, limit=30, exclude="", online=True):
     limit = max(1, min(MAX_STORES, limit))
+    whole, (chain, ok) = chain, chain_filter(chain)
     if stores:
         keys = [s for s in stores.split(",") if s][:MAX_STORES]
         rows = c.execute(f"select * from stores where key in ({','.join('?' * len(keys))})", keys).fetchall()
@@ -858,7 +873,7 @@ def pick_stores(c, stores="", city="", chain="", lat=None, lng=None, limit=30, e
     else:
         raise HTTPException(400, "צריך לבחור עיר, סניפים או מיקום")
     skip = excluded(exclude)
-    rows = [r for r in rows if r["chain"] not in skip]
+    rows = [r for r in rows if r["chain"] not in skip and (stores or ok(r))]
     if not stores:  # סניפים בלי אף מחיר (בית מרקחת, סניף שהקבצים שלו עוד לא ירדו) לא תופסים מקום ברשימה
         has = with_prices(c, [r["id"] for r in rows])
         if has:
@@ -868,7 +883,7 @@ def pick_stores(c, stores="", city="", chain="", lat=None, lng=None, limit=30, e
     rows = rows[:limit]
     if online and not stores:  # ההזמנה מהאתר של הרשת — גם כשאין לה סניף בעיר
         have = {r["id"] for r in rows}
-        extra = [r for r in online_stores(c, chain, skip) if r["id"] not in have]
+        extra = [r for r in online_stores(c, whole, skip) if r["id"] not in have]
         rows = rows[:max(1, limit - len(extra))] + extra
     return rows
 
@@ -919,8 +934,21 @@ def chains_list():
     c = con()
     rows = c.execute("""select s.chain, count(*) stores, cs.last_ok, cs.items, cs.error from stores s
                         left join chain_status cs on cs.chain = s.chain group by s.chain order by stores desc""").fetchall()
-    return [{"chain": r["chain"], "name": C.hebrew(r["chain"]), "stores": r["stores"], "items": r["items"] or 0,
-             "updated": r["last_ok"], "ok": not r["error"]} for r in rows]
+    # רשת נפרדת שיושבת על הקבצים של רשת אחרת (יש חסד בקבצים של שופרסל) מופיעה בשם שלה, כדי שאפשר יהיה לבחור רק אותה
+    split = {}
+    if SPLIT:
+        for s in c.execute(f"select chain, sub_chain, name from stores where chain in ({','.join('?' * len(SPLIT))})", list(SPLIT)):
+            label = split_chain(s["chain"], s["sub_chain"], s["name"])
+            if label:
+                split[(s["chain"], label)] = split.get((s["chain"], label), 0) + 1
+    out = []
+    for r in rows:
+        own = sum(n for (ch, _), n in split.items() if ch == r["chain"])
+        common = {"items": r["items"] or 0, "updated": r["last_ok"], "ok": not r["error"], "base": r["chain"]}
+        if r["stores"] > own:
+            out.append({"chain": r["chain"], "name": C.hebrew(r["chain"]), "stores": r["stores"] - own, **common})
+        out += [{"chain": f"{ch}|{label}", "name": label, "stores": n, **common} for (ch, label), n in split.items() if ch == r["chain"]]
+    return out
 
 
 @app.get("/cities")
@@ -940,6 +968,7 @@ def stores(city: str = Query("", max_length=40), chain: str = Query("", max_leng
     if city:
         where.append("ncity(city) = ?")
         args.append(norm_city(city))
+    chain, ok = chain_filter(chain)
     if chain:
         where.append("chain = ?")
         args.append(chain)
@@ -963,7 +992,7 @@ def stores(city: str = Query("", max_length=40), chain: str = Query("", max_leng
     if not where:
         raise HTTPException(400, "צריך עיר, רשת, חיפוש או מיקום")
     skip = excluded(exclude)
-    rows = [r for r in c.execute("select * from stores where " + " and ".join(where) + " limit 2000", args).fetchall() if r["chain"] not in skip]
+    rows = [r for r in c.execute("select * from stores where " + " and ".join(where) + " limit 2000", args).fetchall() if r["chain"] not in skip and ok(r)]
     if lat is not None and lng is not None:
         rows = sorted(rows, key=lambda r: km(lat, lng, r["lat"], r["lng"]) if r["lat"] is not None else 1e9)
     return [store_json(r, lat, lng) for r in rows[:limit]]
