@@ -1991,3 +1991,12 @@ def test_split_chain_pickable(built):
     from yam.api import pick_stores
     got = pick_stores(api.con(), city="עיר רשתות", chain="SHUFERSAL|יש חסד", online=True)
     assert [r["key"] for r in got] == ["7:31"]
+
+
+def test_guess_city_skips_street_names():
+    """"19 אריאל שרון" הוא רחוב בשדרות, לא העיר אריאל; "דרך חברון" הוא רחוב בירושלים."""
+    from yam import db
+    cs = ["שדרות", "אריאל", "בני ברק", "חברון", "ירושלים"]
+    assert db.guess_city(None, "19 אריאל שרון", "יש חסד שדרות", cities=cs) == "שדרות"
+    assert db.guess_city(None, "דרך חברון 10", "ירושלים תלפיות", cities=cs) == "ירושלים"
+    assert db.guess_city(None, "רח' הרצל 5 בני-ברק", "", cities=cs) == "בני ברק"
