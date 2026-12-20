@@ -2,7 +2,7 @@
 /* ================= 🏪 חיפוש לפי רשת: "רק אושר עד" — למוצר אחד ולכל הסל (השרת: /compare?chain=) ================= */
 (function(){
 let chainsP=null;
-function chainList(){if(!chainsP)chainsP=priceApi('/chains').then(cs=>(Array.isArray(cs)?cs:[]).filter(c=>c&&c.chain&&c.name&&!srvHidden().includes(c.chain)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'he')),()=>{chainsP=null;return [];});return chainsP;}
+function chainList(){if(!chainsP)chainsP=priceApi('/chains').then(cs=>(Array.isArray(cs)?cs:[]).filter(c=>c&&c.chain&&c.name&&!srvHidden().includes(c.base||c.chain))/* "יש חסד" מגיעה כרשת משלה (SHUFERSAL|יש חסד), ונסתרת יחד עם שופרסל */.sort((a,b)=>String(a.name).localeCompare(String(b.name),'he')),()=>{chainsP=null;return [];});return chainsP;}
 function curChain(){return typeof state.srvChain==='string'?state.srvChain:'';}
 function setChain(c){state.srvChain=c;save();}
 function chainName(c){return (window.__chainNames||{})[c]||c;}

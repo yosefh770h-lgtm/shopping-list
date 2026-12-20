@@ -144,10 +144,15 @@ def _city_list(con):
     return sorted((n for n in names if len(n) >= 3 and n not in NOT_CITY), key=len, reverse=True)
 
 
+# רחובות שיש בשמם שם של יישוב: "19 אריאל שרון" בשדרות הוא לא אריאל, ו"דרך חברון" בירושלים הוא לא חברון
+STREET_RX = re.compile(r" (?:אריאל שרון|מנחם בגין|(?:דרך|שדרות|שד|רחוב|רח|כביש|כיכר|ככר|סמטת|סמ) \S+) ")
+
+
 def guess_city(con, *texts, cities=None):
     """העיר מתוך הכתובת או שם הסניף, לרשתות שלא ממלאות עיר בקובץ ("אשדוד", "רח' הרצל 5 בני-ברק"). לא נמצא ← ""."""
     for text in texts:
         t = " " + re.sub(r"[\s,.\-–()\"'׳״]+", " ", text or "") + " "
+        t = STREET_RX.sub("  ", t)  # שני רווחים, שהמילה שאחרי (עיר) עדיין תתחיל ברווח
         if t.strip():
             for c in cities if cities is not None else _city_list(con):
                 if f" {c} " in t:
