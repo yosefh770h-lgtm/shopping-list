@@ -98,6 +98,18 @@ async function allowPw(uid: string) {
   const { error } = await admin.from("auth_pw_allow").upsert({ user_id: uid, until: new Date(Date.now() + 120000).toISOString() });
   if (error) console.error("auth_pw_allow", error);
 }
+// 🔑 הקוד של המשתמש כבר נשמר בשיטה החדשה (קוד נגזר) — מסמנים, ומורידים סימון "הקוד הישן בוטל" אם היה
+async function markV1(uid: string) {
+  if (!uid) return;
+  const { error } = await admin.from("auth_pw_v1").upsert({ user_id: uid, at: new Date().toISOString() });
+  if (error) console.error("auth_pw_v1", error);
+  await admin.from("auth_pw_locked").delete().eq("user_id", uid);
+}
+async function isPwLocked(email: string) {
+  const { data } = await admin.from("auth_pw_locked").select("user_id").ilike("email", email).limit(1);
+  return ((data as unknown[] | null) || []).length > 0;
+}
+const PW_LOCK_AFTER_DAYS = 60;
 async function log(kind: string, email: string, ip: string, ua: string, user_id: string | null = null, detail = "") {
   await admin.from("auth_events").insert({ kind, email, ip, ua, user_id, detail: detail.slice(0, 200) });
 }
@@ -366,6 +378,7 @@ Deno.serve(withOriginCheck(async (req) => {
           return json({ error: "generic" });
         }
       }
+      await markV1(cu.user.id);
       if (verify) {
         // שולחים מייל עם קישור לאימות. בלי אימות אי אפשר להיכנס — כך אף אחד לא יכול לפתוח חשבון על מייל של מישהו אחר
         const sent = await sendVerify(email, String(b.redirect || ""), rawIp);
@@ -420,13 +433,18 @@ Deno.serve(withOriginCheck(async (req) => {
         return json({ error: "locked", minutes: c.login_window_min });
       }
       let t = await gotrue("token?grant_type=password", { email, password: await derive(email, code) }, rawIp);
+      let v1 = t.ok;
       if (!t.ok && code.length <= 72) {
         // משתמש ותיק שעוד לא עבר לשיטה החדשה — מנסים את הקוד כמו שהוא, ואם הצליח מעבירים אותו לשיטה החדשה (פעם אחת, ברקע)
         const legacy = await gotrue("token?grant_type=password", { email, password: code }, rawIp);
         if (legacy.ok) {
           t = legacy;
           const uid = (legacy.data.user as { id?: string })?.id;
-          if (uid) { await allowPw(uid); await admin.auth.admin.updateUserById(uid, { password: await derive(email, code) }); }
+          if (uid) {
+            await allowPw(uid);
+            const { error: me } = await admin.auth.admin.updateUserById(uid, { password: await derive(email, code) });
+            if (me) console.error("migrate pw", me); else v1 = true;
+          }
         }
       }
       if (t.ok && ((t.data.user as { app_metadata?: { pw_contested?: unknown } })?.app_metadata?.pw_contested === true)) {
@@ -439,6 +457,7 @@ Deno.serve(withOriginCheck(async (req) => {
       }
       if (t.ok) {
         const uid = (t.data.user as { id?: string })?.id || null;
+        if (uid && v1) await markV1(uid);
         if (tryId) await setTry({ kind: "login", user_id: uid, detail: "" }); else await log("login", email, ip, ua, uid);
         return json({ ok: true, session: session(t.data) });
       }
@@ -455,6 +474,8 @@ Deno.serve(withOriginCheck(async (req) => {
         return json({ error: "generic" });
       }
       if (tryId) await setTry({ detail: "" }); else await log("login_fail", email, ip, ua);
+      // הקוד הישן של החשבון בוטל (חידוש קודים ישנים) — מסבירים שצריך לקבוע קוד חדש ב"שכחתי את הקוד"
+      if (await isPwLocked(email)) return json({ error: "reset_required" });
       // הניסיון הנוכחי כבר נספר (נרשם לפני הבדיקה)
       return json({ error: "invalid", left: st.left });
     }
@@ -537,12 +558,76 @@ Deno.serve(withOriginCheck(async (req) => {
         ...(rec && am1.pw_contested ? { app_metadata: { ...am1, pw_contested: false } } : {}),
       });
       if (pe) { console.error("updateUser", pe); return json({ error: "generic" }); }
+      await markV1(user.id);
       // מנתקים את כל החיבורים הפעילים של המשתמש (כל המכשירים)
       await admin.auth.admin.signOut(jwt, "global").catch(() => {});
       await log("password_changed", email, ip, ua, user.id, rec ? "reset_link" : "settings");
       // ונכנסים מחדש רק במכשיר הזה — כך המשתמש לא מרגיש שום שלב נוסף
       const t = await gotrue("token?grant_type=password", { email, password: await derive(email, code) }, rawIp);
       return json({ ok: true, session: t.ok ? session(t.data) : null });
+    }
+
+    // ---------- 🔑 חידוש קוד ישן: המשתמש המחובר מקליד פעם אחת את הקוד שלו, והוא עובר לשיטה החדשה ----------
+    if (action === "pw_upgrade") {
+      const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      const { data: ud, error: ue } = await admin.auth.getUser(jwt);
+      if (ue || !ud?.user) return json({ error: "auth" }, 401);
+      const user = ud.user, email = String(user.email || "").toLowerCase(), code = String(b.code || "");
+      if (!email || !code || code.length > 200) return json({ error: "invalid" });
+      // אותה נעילה כמו בכניסה — שהבדיקה כאן לא תהפוך לדרך לנחש קודים
+      const { data: tryRow } = await admin.from("auth_events").insert({ kind: "login_fail", email, ip, ua, user_id: user.id, detail: "try:pw_upgrade" }).select("id").single();
+      const tryId = (tryRow as { id?: number } | null)?.id;
+      const st = await lockState(email, ip, c, allowIp, !!tryId);
+      if (st.why) {
+        if (tryId) await admin.from("auth_events").update({ kind: "login_locked", detail: st.why }).eq("id", tryId);
+        return json({ error: "locked", minutes: c.login_window_min });
+      }
+      // הבדיקה מול Supabase פותחת חיבור חדש — סוגרים אותו מיד (שלא יופיע ב"מכשירים מחוברים")
+      const check = async (password: string) => {
+        const t = await gotrue("token?grant_type=password", { email, password }, rawIp);
+        if (t.ok && t.data.access_token) await admin.auth.admin.signOut(String(t.data.access_token), "local").catch(() => {});
+        return t.ok;
+      };
+      let ok = await check(await derive(email, code));
+      if (!ok && code.length <= 72 && await check(code)) {
+        await allowPw(user.id);
+        const { error: pe } = await admin.auth.admin.updateUserById(user.id, { password: await derive(email, code) });
+        if (pe) { console.error("pw_upgrade", pe); if (tryId) await admin.from("auth_events").delete().eq("id", tryId); return json({ error: "generic" }); }
+        ok = true;
+      }
+      if (!ok) {
+        if (tryId) await admin.from("auth_events").update({ detail: "pw_upgrade" }).eq("id", tryId);
+        return json({ error: "invalid", left: st.left });
+      }
+      if (tryId) await admin.from("auth_events").delete().eq("id", tryId);
+      await markV1(user.id);
+      await log("password_changed", email, ip, ua, user.id, "pw_upgrade");
+      return json({ ok: true });
+    }
+
+    // ---------- 🔑 ביטול הקודים הישנים שנשארו (הבעלים, אחרי 60 יום). בלי confirm — רק סופרים ----------
+    if (action === "pw_lock_legacy") {
+      const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      const me = await staffRole(jwt);
+      if (me.role !== "owner") return json({ error: "forbidden" }, 403);
+      const { data: sec } = await admin.from("auth_secret").select("pw_v1_since").eq("id", 1).maybeSingle();
+      const since = Date.parse(String((sec as { pw_v1_since?: string } | null)?.pw_v1_since || ""));
+      if (!since) return json({ error: "no_sql" });
+      const daysLeft = Math.max(0, Math.ceil(PW_LOCK_AFTER_DAYS - (Date.now() - since) / 864e5));
+      const { data: list, error: le } = await admin.rpc("pw_legacy_list");
+      if (le) { console.error("pw_legacy_list", le); return json({ error: "no_sql" }); }
+      const rows = ((list || []) as { id: string; email: string }[]).filter((r) => r.id !== me.id);
+      if (b.confirm !== true || daysLeft > 0) return json({ ok: true, legacy: rows.length, days_left: daysLeft });
+      let done = 0;
+      for (const r of rows.slice(0, 300)) {
+        await allowPw(r.id);
+        const { error: pe } = await admin.auth.admin.updateUserById(r.id, { password: "x." + randHex(32) });
+        if (pe) { console.error("pw_lock", r.id, pe); continue; }
+        await admin.from("auth_pw_locked").upsert({ user_id: r.id, email: String(r.email || "").toLowerCase() });
+        done++;
+      }
+      await log("pw_lock_legacy", me.email, ip, ua, me.id, String(done));
+      return json({ ok: true, locked: done, left: Math.max(0, rows.length - done) });
     }
 
     // ---------- תיעוד כניסה עם גוגל (IP, דפדפן, שעה) ----------

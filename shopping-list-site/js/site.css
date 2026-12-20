@@ -3360,3 +3360,7 @@ body.dark .a105 .a105go{background:#2f5d8f}
 #app105 .qpcard:focus-visible{outline:none!important;border-radius:20px 20px 0 0}
 /* גרירת תמונה לצ'אט (js/040.js dnd96) */
 :is(#bo,body) .drop96{outline:2px dashed #128c7e;outline-offset:-4px;background-color:rgba(18,140,126,.08)}
+/* 🔑 חידוש קוד ישן (js/106-pwcode.js) */
+.p106{display:flex;flex-direction:column;gap:10px}.p106>p{margin:0;line-height:1.6}
+.p106 .err{color:var(--bad,#b23b3b);margin:0;font-weight:600}
+.p106 input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:10px}

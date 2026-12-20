@@ -2411,6 +2411,36 @@ select tst.ok((select who = 'self' and by_name = '' and name = 'Shimon' and emai
   from public.admin_deleted_accounts() where email = 'selfdel@gmail.com'), '🗑️ self deletion logged with name and email');
 select tst.ok((select who = 'staff' and by_name = 'Owner' from public.admin_deleted_accounts() where email = 'staffdel@mycompany.co.il'), '🗑️ staff deletion logged with who deleted');
 reset role;
+-- 🔑 חידוש קודים ישנים: מי שעם קוד ישן רואה "upgrade", ואף משתמש לא יכול לקרוא את הרשימות או לסמן את עצמו
+insert into public.auth_pw_allow(user_id, until) values ('00000000-0000-0000-0000-00000000000b', now() + interval '1 minute') on conflict (user_id) do update set until = excluded.until;
+update auth.users set encrypted_password = '$2a$10$x' where id = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+  if public.pw_status() <> 'upgrade' then raise exception 'FAIL pw_status legacy'; end if;
+  begin insert into public.auth_pw_v1(user_id) values ('00000000-0000-0000-0000-00000000000b'); raise exception 'FAIL user marked own code as new'; exception when insufficient_privilege then null; end;
+  begin perform 1 from public.auth_pw_locked; raise exception 'FAIL user reads locked list'; exception when insufficient_privilege then null; end;
+  begin perform public.pw_legacy_list(); raise exception 'FAIL user calls pw_legacy_list'; exception when insufficient_privilege then null; end;
+  begin perform public.pw_legacy_stats(); raise exception 'FAIL non-admin pw_legacy_stats'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', true);
+  if public.pw_status() <> 'ok' then raise exception 'FAIL pw_status without password'; end if;
+  reset role;
+  insert into public.auth_pw_v1(user_id) values ('00000000-0000-0000-0000-00000000000b');
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true);
+  if public.pw_status() <> 'ok' then raise exception 'FAIL pw_status after upgrade'; end if;
+  reset role;
+  insert into public.auth_pw_locked(user_id, email) values ('00000000-0000-0000-0000-00000000000b', 'b@x.com');
+  set local role authenticated;
+  if public.pw_status() <> 'locked' then raise exception 'FAIL pw_status locked'; end if;
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+  if (public.pw_legacy_stats()->>'locked')::int <> 1 or (public.pw_legacy_stats()->>'days_left')::int <> 60 then raise exception 'FAIL owner pw_legacy_stats'; end if;
+  reset role;
+  delete from public.auth_pw_locked; delete from public.auth_pw_v1;
+  insert into public.auth_pw_allow(user_id, until) values ('00000000-0000-0000-0000-00000000000b', now() + interval '1 minute') on conflict (user_id) do update set until = excluded.until;
+  update auth.users set encrypted_password = null where id = '00000000-0000-0000-0000-00000000000b';
+end $$;
+select 'PASS old-code upgrade status + stats';
 select tst.ok(true, 'ALL DONE');
 -- auth_user_state: only the server may call it
 do $$ begin

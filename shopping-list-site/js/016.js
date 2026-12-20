@@ -1050,6 +1050,7 @@ VIEWS.security=async function(){
     '<div class="card"><h2>🚨 התראות למנהל <span class="pill" style="background:'+(c.alerts_off!==true?'#d8f0e3;color:#0b5a3c':'#fbe3e3;color:#8a1c1c')+';padding:3px 10px;border-radius:999px;font-size:13px">'+(c.alerts_off!==true?'✅ פעיל':'⏸️ כבוי')+'</span></h2>'+
     '<p class="muted">כל 15 דקות השרת בודק את השעה האחרונה, ואם משהו חריג (הרבה כניסות כושלות, הרשמות שנחסמו, תקלות אצל משתמשים, או ניסיון לנחש סיסמאות) — כל המנהלים מקבלים התראה לטלפון. כל סוג לכל היותר פעם ב-6 שעות.</p>'+
     '<button class="btn'+(c.alerts_off!==true?' sec':'')+'" id="scAlerts">'+(c.alerts_off!==true?'⏸️ לכבות את ההתראות':'▶️ להפעיל את ההתראות')+'</button></div>'+
+    '<div class="card" id="scPw106" hidden></div>'+
     '<div class="card"><h2>🔐 הגדרות אבטחה</h2><p class="muted">כל ההגנות עובדות בשרת וברקע — המשתמשים לא מרגישים בהן. דרושה הפונקציה auth-guard (⚙️ הגדרה ראשונית ← שלב 6).</p>'+
     '<div class="row"><label style="flex:1">מקסימום הרשמות מאותו IP בשעה</label><input id="sc1" type="number" min="1" max="1000" value="'+c.signup_per_ip_hour+'" style="max-width:100px"></div>'+
     '<div class="row"><label style="flex:1">מקסימום כניסות כושלות (לכל מייל / IP)</label><input id="sc2" type="number" min="3" max="100" value="'+c.login_fail_max+'" style="max-width:100px"></div>'+
@@ -1066,7 +1067,20 @@ VIEWS.security=async function(){
   $('#scSave').onclick=async()=>{const v=id=>parseInt($(id).value,10);await setCfg('security',Object.assign({},c,{signup_per_ip_hour:v('#sc1'),login_fail_max:v('#sc2'),login_window_min:v('#sc3'),reset_per_email_hour:v('#sc4'),reset_link_min:v('#sc5'),ip_allow:$('#sc6').value.split(/\s+/).map(x=>x.trim()).filter(Boolean).slice(0,200),verify_email:vOn}),'💾 נשמר');};
   $('#scAlerts').onclick=async()=>{const on=c.alerts_off!==true;if(await setCfg('security',Object.assign({},c,{alerts_off:on}),on?'⏸️ ההתראות כבויות':'✅ ההתראות פעילות'))VIEWS.security();};
   $('#scVerify').onclick=async()=>{if(vOn&&!(await uiConfirm('לכבות את אימות המייל? נרשמים חדשים ייכנסו מיד, בלי לאשר את המייל.')))return;if(await setCfg('security',Object.assign({},c,{verify_email:!vOn}),vOn?'⏸️ אימות המייל כבוי':'✅ אימות המייל פעיל'))VIEWS.security();};
+  pwCard106();
 };
+/* 🔑 חידוש קודים ישנים (js/106-pwcode.js): כמה עוד עם קוד בשיטה הישנה, ואחרי 60 יום — ביטול שלהם (הבעלים בלבד) */
+async function pwCard106(){const box=$('#scPw106');if(!box)return;
+  const {data:s,error}=await sb.rpc('pw_legacy_stats');if(error||!s){box.hidden=true;return;}
+  const left=Number(s.days_left)||0,n=Number(s.legacy)||0;
+  box.hidden=false;box.innerHTML='<h2>🔑 קודים ישנים</h2><p class="muted">משתמש שהקוד שלו עוד בשיטה הישנה — אפשר לנסות לנחש את הקוד שלו ישירות מול שרת ההתחברות, בלי הנעילה שלנו. האתר מבקש מהם להקליד פעם אחת את הקוד (בלי לשנות אותו). מי שנכנס עם הקוד — עובר לבד.</p>'+
+    '<div class="stats"><div class="stat"><div class="n">'+n+'</div><div class="l">עוד עם קוד ישן</div></div><div class="stat"><div class="n">'+(Number(s.legacy_active30)||0)+'</div><div class="l">מהם פעילים בחודש</div></div><div class="stat"><div class="n">'+(Number(s.migrated)||0)+'</div><div class="l">כבר בשיטה החדשה</div></div><div class="stat"><div class="n">'+(Number(s.locked)||0)+'</div><div class="l">קוד ישן בוטל</div></div></div>'+
+    (n?(left>0?'<p class="muted">אפשר לבטל את הקודים הישנים שנשארו בעוד '+left+' ימים. מי שבוטל לו הקוד יקבל "צריך לקבוע קוד חדש" ויבחר קוד דרך קישור למייל.</p>':'<button class="btn bad" id="pwLock106">🔒 לבטל '+n+' קודים ישנים</button><p class="muted">רק הבעלים. אי אפשר לבטל את הפעולה — כל אחד מהם יצטרך לקבוע קוד חדש דרך "שכחתי את הקוד".</p>'):'<p class="muted">✅ אין יותר קודים ישנים.</p>');
+  const b=$('#pwLock106');if(b)b.onclick=async()=>{
+    if(!(await uiConfirm('לבטל עכשיו '+n+' קודים ישנים? כל אחד מהם יצטרך לקבוע קוד חדש דרך "שכחתי את הקוד". אי אפשר לבטל את הפעולה.')))return;
+    b.disabled=true;const r=await guard('pw_lock_legacy',{confirm:true},true);
+    flash(r&&r.ok&&r.locked!=null?'🔒 בוטלו '+r.locked+' קודים ישנים'+(r.left?' (נשארו '+r.left+' — ללחוץ שוב)':''):r&&r.error==='forbidden'?'רק הבעלים יכול':'⚠️ לא הצלחנו — '+esc((r&&r.error)||''));
+    pwCard106();};}
 /* ---------- גרסה 16: 📜 פעילות — מה כל אחד עושה באתר ---------- */
 VIEWS.activity=async function(){
   const {data,error}=await sb.from('activity_log').select('user_id,name,action,detail,created_at').order('created_at',{ascending:false}).limit(1000);
