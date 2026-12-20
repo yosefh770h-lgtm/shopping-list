@@ -480,7 +480,7 @@ def _toks(q):
 
 
 # מילים שהופכות מוצר בסיסי לגרסה מיוחדת. בחיפוש בלי המילה — הגרסה יורדת למטה (לא נעלמת)
-VARIANT = re.compile(r"(?<!\w)(מועשר|חלבון|סויה|שקדים|שיבולת|עיזים|כבשים|בטעם|שוקו|משקה|נטול|לקטוז|מרוכז|אבקה|תינוקות|קפה|וניל|תות|בננה|פרו(?!\w)|קרמל)")
+VARIANT = re.compile(r"(?<!\w)(מועשר|חלבון|סויה|שקדים|שיבולת|עיזים|עזים|כבשים|בטעם|שוקו|משקה|נטול|לקטוז|מרוכז|אבקה|תינוקות|קפה|וניל|תות|בננה|פרו(?!\w)|קרמל)")
 
 
 def candidates(c, q, k=8, stores=None):
@@ -494,7 +494,8 @@ def candidates(c, q, k=8, stores=None):
     if not toks:
         return []
     q_ = lambda ts: " AND ".join('"' + t.replace('"', "") + '"*' for t in ts)
-    best = _ranked(_fts(c, q_(toks)), toks[0])
+    # עם סניפים — רק מה שנמכר בהם, אחרת "חלב"* נתקע ב-400 התוצאות הראשונות מכל הארץ וחלב בשקית לא נכנס
+    best = _ranked(_fts_in(c, q_(toks), stores) if stores else _fts(c, q_(toks)), toks[0])
     if len(best) < k:
         key = " ".join(toks)
         alts = SYNONYMS.get(key) or []
@@ -511,7 +512,9 @@ def candidates(c, q, k=8, stores=None):
     qn = " " + " ".join(toks) + " "
     def plain(v):  # "חלב" = חלב רגיל (שקית / קרטון), לא "חלב מועשר בחלבון", חלב עיזים או משקה סויה — אלא אם ביקשו
         extra = {w for w in VARIANT.findall(v[1]) if w not in qn}
-        return v[0] - 3 * bool(extra)
+        words = set(re.findall(r"\w+", v[1]))
+        part = any(t not in words for t in toks if not t.isdigit())  # "חלב" שנמצא רק בתוך "חלבה" / "חלבי"
+        return v[0] - 3 * bool(extra) - 3 * part
     ranked = [code for code, _ in sorted(best.items(), key=lambda kv: -plain(kv[1]))]
     if stores:
         sold = set()

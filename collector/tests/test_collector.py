@@ -2022,10 +2022,12 @@ def test_plain_milk_before_variants(built):
     db.save_prices(con, db.ItemCache(con, "SHUFERSAL"), store, [
         {"code": "7290000000101", "name": "חלב מועשר בחלבון 1 ליטר", "price": 13.3},
         {"code": "7290000000102", "name": "חלב עיזים 4% 1 ליטר", "price": 16.2},
-        {"code": "7290000000103", "name": "חלב 3% מהדרין שקית 1 ל", "price": 6.41}], full=False)
+        {"code": "7290000000103", "name": "חלב 3% מהדרין שקית 1 ל", "price": 6.41},
+        {"code": "7290000000104", "name": "חלבה מיקס פינוקיות 20*10ג", "price": 11.9},
+        {"code": "7290000000105", "name": "חלב עזים קרטון 1ל", "price": 18.2}], full=False)
     con.commit()
     api._local.con = None
     from yam.api import candidates
     got = candidates(api.con(), "חלב", k=20, stores=[store])
-    assert got.index("7290000000103") < got.index("7290000000101") and got.index("7290000000103") < got.index("7290000000102")
+    assert all(got.index("7290000000103") < got.index(x) for x in ("7290000000101", "7290000000102", "7290000000104", "7290000000105"))
     assert candidates(api.con(), "חלב עיזים", k=5, stores=[store])[0] == "7290000000102"
