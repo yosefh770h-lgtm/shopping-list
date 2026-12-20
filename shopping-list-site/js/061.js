@@ -32,7 +32,7 @@
   {const _s=onSignedIn;onSignedIn=async function(){const r=await _s.apply(this,arguments);setTimeout(()=>{claim();ping();},3000);return r;};}
 
   /* ---------- בבק אופיס ---------- */
-  const SRC={login:'מסך הכניסה',first:'שאלה בכניסה הראשונה',menu:'התפריט',link:'קישור #apk',install:'—',offline:'📴 האפליקציה האופליין'};
+  const SRC={login:'מסך הכניסה',first:'שאלה בביקור הראשון (אנדרואיד)',menu:'התפריט',link:'קישור #apk',install:'—',offline:'📴 האפליקציה האופליין'};
   const VIA=v=>v==='site'?'<small class="muted">🌐 הורד מהאתר שלנו</small>':v==='other'?'<span class="kd55 x">🔗 ממקום אחר</span>':'<small class="muted">מקור לא ידוע</small>';
   const when55=t=>{const d=new Date(t);return d.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' '+d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});};
   const place=(r,adm)=>{const g=r.geo||{};const city=[g.city,g.region&&g.region!==g.city?g.region:'',g.country||(r.country==='IL'?'ישראל':r.country)].filter(Boolean).join(', ');
