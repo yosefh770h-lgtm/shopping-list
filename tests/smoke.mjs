@@ -3981,7 +3981,36 @@ await test('🪄 אשף הגדרה בפתיחה הראשונה: פשוט/מלא,
   await ctx.close();
 });
 
-await test('📲 כניסה ראשונה מטלפון: להוריד את האפליקציה (מומלץ) או להמשיך באתר — פעם אחת בלבד', async () => {
+await test('🚪 מבקרים: אורח שרק הגיע לעמוד הכניסה מסומן אחרת ממי שנכנס לאתר בלי חשבון', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'he-IL' });
+  await ctx.route(/supabase\.(co|js)|fonts\.(googleapis|gstatic)|\/api\/prices\//, (r) => r.abort());
+  await ctx.addInitScript(() => { window.__fakeSb = true; window.__vp = []; });
+  await ctx.addInitScript(STUB);
+  await ctx.addInitScript(() => { Object.defineProperty(window, 'supabase', { configurable: true, get() { return { createClient: () => { const c = window.__stub({}); const r = c.rpc; c.rpc = (n, a) => { if (n === 'visit_ping') window.__vp.push(a.p_device); return r(n, a); }; return c; } }; } }); });
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(BASE); await page.waitForTimeout(6000);
+  let vp = await page.evaluate(() => window.__vp);
+  assert(vp.length === 1 && / ·\(L\)$/.test(vp[0]), 'עמוד כניסה לא סומן: ' + JSON.stringify(vp));
+  await page.click('#btnGuest'); await page.waitForTimeout(3200);
+  vp = await page.evaluate(() => window.__vp);
+  assert(vp.length === 2 && / ·\(G\)$/.test(vp[1]), 'כניסה כאורח לא נרשמה: ' + JSON.stringify(vp));
+  const a = await page.evaluate((d) => window.anon41(d), vp[0]);
+  assert(a.st === 'L' && !/\(L\)/.test(a.dev) && a.dev.length > 3, 'הסימון לא מתפרש: ' + JSON.stringify(a));
+  // בבק אופיס ← מבקרים: שלוש שורות — עמוד כניסה בלבד, אורח שנכנס, ומשתמש רשום
+  const now = Date.now(), iso = (m) => new Date(now - m * 60000).toISOString();
+  const D = { 'rpc:staff_visits': [
+    { kind: 'visit', at: iso(2), user_id: null, src: 'whatsapp', landing: 'https://yamshopping.com/', referrer: '', device: 'אתר · טלפון · Android · Chrome ·(L)' },
+    { kind: 'visit', at: iso(9), user_id: null, src: 'google', landing: 'https://yamshopping.com/', referrer: 'https://www.google.com/', device: 'אתר · טלפון · iOS · Safari ·(G)' },
+    { kind: 'visit', at: iso(20), user_id: 'u1', name: 'משתמש לדוגמה', src: 'direct', landing: 'https://yamshopping.com/', referrer: '', device: 'אפליקציה APK · טלפון · Android' }] };
+  await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; state.user = { id: 'me', name: 'מנהל', email: 'owner@x.com' }; openBO('guests'); }, D);
+  await page.waitForSelector('#vis41b table', { timeout: 8000 });
+  const tx = await page.locator('#vis41b').textContent();
+  assert(tx.includes('הגיע/ה לעמוד הכניסה ולא נכנס/ה לאתר') && tx.includes('נכנס/ה לאתר בלי חשבון') && !tx.includes('(L)') && !tx.includes('(G)'), 'התוויות בבק אופיס לא נכונות');
+  if (process.env.SHOTS) await page.locator('#vis41').screenshot({ path: process.env.SHOTS + '/מבקרים-עמוד-כניסה-מול-כניסה-לאתר.png' });
+  assert(!errors.length, errors.join(' | ')); await ctx.close();
+});
+
+await test('📲 כניסה ראשונה מטלפון אנדרואיד: להוריד את האפליקציה (מומלץ) או להמשיך באתר — פעם אחת בלבד', async () => {
   const AND = 'Mozilla/5.0 (Linux; Android 14; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
   const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
   const fresh = async (ua, opts = {}) => {
@@ -4014,15 +4043,9 @@ await test('📲 כניסה ראשונה מטלפון: להוריד את האפ�
   assert(!(await page.locator('#app105').count()) && await page.evaluate(() => localStorage.getItem('yam_app105')) === 'site', 'להמשיך באתר לא עבד');
   assert(await page.evaluate(() => document.querySelector('#login').classList.contains('open')), 'מסך הכניסה לא נשאר אחרי "להמשיך באתר"');
   await ctx.close();
-  // אייפון: הוראות להוספה למסך הבית
-  ({ ctx, page, errors } = await fresh(IOS));
-  await page.goto(BASE); await page.waitForSelector('#app105', { timeout: 6000 });
-  await page.click('#app105 [data-go105]'); await page.waitForTimeout(200);
-  assert(await page.locator('#app105 .a105ios').isVisible(), 'אין הוראות לאייפון');
-  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/3-אייפון-מסך-הבית.png' });
-  await ctx.close();
-  // לא מוצג: בתוך האפליקציה, במחשב, למי שכבר השתמש, ובקישור עם מטרה (#join)
+  // לא מוצג: באייפון (אין לנו אפליקציה לאייפון), בתוך האפליקציה, במחשב, למי שכבר השתמש, ובקישור עם מטרה (#join)
   for (const [ua, url, init, why] of [
+    [IOS, BASE, null, 'באייפון'],
     [AND + ' YamShoppingApp/2.3', BASE, null, 'בתוך האפליקציה'],
     ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', BASE, null, 'במחשב'],
     [AND, BASE, () => { if (!localStorage.getItem('yamh_prefs')) localStorage.setItem('yamh_prefs', '{}'); }, 'למשתמש ותיק'],

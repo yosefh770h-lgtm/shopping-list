@@ -23,16 +23,25 @@ function device41(){const ua=navigator.userAgent||'';const tab=/iPad|Tablet/i.te
   return [kind,os,br,app].filter(Boolean).join(' · ');}
 function src41(){try{const u=new URL(window.__yamLand||location.href);const s=(u.searchParams.get('src')||u.searchParams.get('utm_source')||'').toLowerCase();if(/^[a-z0-9._-]{1,40}$/.test(s))return s;}catch(e){}
   return typeof visitSrc40==='function'?visitSrc40():'direct';}
-async function visitPing41(){if(!sb)return;const who=authUser?authUser.id:'anon';let done='';try{done=sessionStorage.getItem('yam_vp41')||'';}catch(e){}
-  if(done===who||(done&&done!=='anon'&&who==='anon'))return;
-  try{const {error}=await sb.rpc('visit_ping',{p_src:src41(),p_landing:landing41(),p_referrer:referrer41(),p_device:device41()});if(!error)sessionStorage.setItem('yam_vp41',who);}catch(e){}}
+/* אורח: האם רק הגיע לעמוד הכניסה (L) או באמת נכנס לאתר בלי חשבון — "התנסות ללא חשבון" (G). הסימון בסוף "מכשיר" */
+const guest41=()=>!!(typeof state!=='undefined'&&state.user&&state.user.guest);
+function anon41(d){d=String(d||'');const m=d.match(/ ·\((L|G)\)$/);return {st:m?m[1]:'',dev:m?d.slice(0,-m[0].length):d};}
+window.anon41=anon41;
+async function visitPing41(){if(!sb)return;const who=authUser?authUser.id:guest41()?'anon-g':'anon-l';let done='';try{done=sessionStorage.getItem('yam_vp41')||'';}catch(e){}
+  if(done==='anon')done='anon-l'; /* סימון ישן */
+  /* מי שכבר נרשם כאן כמשתמש, או כבר נכנס כאורח — לא רושמים שוב כ"עמוד כניסה" */
+  if(done===who||(done&&!/^anon/.test(done)&&/^anon/.test(who))||(done==='anon-g'&&who==='anon-l'))return;
+  let dev=device41();if(!authUser){const mk=who==='anon-g'?' ·(G)':' ·(L)';dev=dev.slice(0,60-mk.length)+mk;}
+  try{const {error}=await sb.rpc('visit_ping',{p_src:src41(),p_landing:landing41(),p_referrer:referrer41(),p_device:dev});if(!error)sessionStorage.setItem('yam_vp41',who);}catch(e){}}
+/* לחצו "התנסות ללא חשבון" אחרי שכבר נרשמו כ"עמוד כניסה" — נרשמים שוב, הפעם כמי שנכנס לאתר */
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#btnGuest'))setTimeout(visitPing41,2500);});
 setTimeout(visitPing41,5000);
 {const _v41Signed=onSignedIn;onSignedIn=async function(){const r=await _v41Signed.apply(this,arguments);setTimeout(visitPing41,2500);setTimeout(staffBell41,3000);return r;};}
 
 /* ---------- 2. בבק אופיס ← 👀 מבקרים: מי נכנס, מאיזו פלטפורמה, מאיזה קישור ומאיזה דף ---------- */
 window.boAfter&&window.boAfter('guests',async main=>{if(!main||main.querySelector('#vis41'))return;
   const card=document.createElement('div');card.className='card';card.id='vis41';
-  card.innerHTML='<h2>👤 מי נכנס ומאיפה</h2><p class="muted">כל כניסה לאתר (פעם בחצי שעה לכל אדם): מי זה, מאיזו פלטפורמה הגיע, הקישור המדויק שלחץ עליו והדף שבו היה הקישור. אורח שלא נרשם מופיע בלי שם.'+(permOk('emails')?'':' המיילים מוסתרים — רק שמות.')+'</p>'+
+  card.innerHTML='<h2>👤 מי נכנס ומאיפה</h2><p class="muted">כל כניסה לאתר (פעם בחצי שעה לכל אדם): מי זה, מאיזו פלטפורמה הגיע, הקישור המדויק שלחץ עליו והדף שבו היה הקישור. אורח שלא נרשם מופיע בלי שם: 🚪 = הגיע רק לעמוד הכניסה ולא נכנס לאתר, 👀 = נכנס לאתר בלי חשבון ("התנסות ללא חשבון").'+(permOk('emails')?'':' המיילים מוסתרים — רק שמות.')+'</p>'+
     '<p class="muted">💡 וואטסאפ, טלגרם ורוב האפליקציות לא מוסרים מאיזו קבוצה או שיחה לחצו. גוגל מוסר רק "גוגל", בלי מה חיפשו. כדי לדעת בדיוק — משתפים כל מקום עם קישור משלו, למשל <span dir="ltr">yamshopping.com/?src=wa-group-beitar</span>. מה שבא אחרי <span dir="ltr">?src=</span> יופיע כאן כמקור.</p>'+
     '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><select id="vis41d" style="max-width:150px"><option value="1">היום</option><option value="7" selected>7 ימים</option><option value="30">30 יום</option><option value="90">90 יום</option></select>'+
     '<select id="vis41k" style="max-width:190px"><option value="">כולם</option><option value="users">👋 רק משתמשים קיימים שחזרו</option><option value="signup">🎉 רק מי שהצטרף עכשיו</option><option value="guests">רק אורחים</option></select><select id="vis41s" style="max-width:220px"><option value="">כל המקורות</option></select><input id="vis41q" placeholder="חיפוש שם" style="max-width:180px"></div>'+
@@ -45,8 +54,8 @@ window.boAfter&&window.boAfter('guests',async main=>{if(!main||main.querySelecto
     const link=u=>u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer" dir="ltr" style="overflow-wrap:anywhere">'+esc(u.replace(/^https?:\/\//,''))+'</a>':'<span class="muted">—</span>';
     const ref=u=>!u?'<span class="muted">לא נמסר</span>':/^android-app:/.test(u)?'📱 אפליקציה: <span dir="ltr">'+esc(u.replace(/^android-app:\/\//,''))+'</span>':link(u);
     box.className='';box.innerHTML='<div class="tw" tabindex="0" role="region" aria-label="כניסות"><table><thead><tr><th>מתי</th><th>מי</th><th>מאיפה (פלטפורמה)</th><th>הקישור שנכנסו אליו</th><th>הדף שבו היה הקישור</th><th>מכשיר</th></tr></thead><tbody>'+
-      list.map(r=>'<tr><td style="white-space:nowrap">'+when41(r.at)+'</td><td>'+(r.user_id?'<b>'+esc(r.name||'משתמש/ת')+'</b>'+(r.kind==='signup'?' <span class="pill">🎉 הצטרף/ה עכשיו</span>':' <span class="pill">👋 חזר/ה</span>')+(r.email?'<br><small class="muted" dir="ltr">'+esc(r.email)+'</small>':''):'<span class="muted">אורח/ת (לא רשום)</span>')+'</td><td>'+esc(srcName41(r.src))+'</td><td>'+link(r.landing)+'</td><td>'+ref(r.referrer)+'</td><td><small>'+esc(r.device||'')+'</small></td></tr>').join('')+'</tbody></table></div>'+
-      '<p class="muted" style="margin-top:6px">'+list.length+' כניסות · '+new Set(list.filter(r=>r.user_id).map(r=>r.user_id)).size+' אנשים רשומים</p>';};
+      list.map(r=>'<tr><td style="white-space:nowrap">'+when41(r.at)+'</td><td>'+(r.user_id?'<b>'+esc(r.name||'משתמש/ת')+'</b>'+(r.kind==='signup'?' <span class="pill">🎉 הצטרף/ה עכשיו</span>':' <span class="pill">👋 חזר/ה</span>')+(r.email?'<br><small class="muted" dir="ltr">'+esc(r.email)+'</small>':''):(a=>a.st==='L'?'<span class="muted">🚪 הגיע/ה לעמוד הכניסה ולא נכנס/ה לאתר</span>':a.st==='G'?'<span class="muted">👀 אורח/ת, נכנס/ה לאתר בלי חשבון</span>':'<span class="muted">אורח/ת (לא רשום)</span>')(anon41(r.device)))+'</td><td>'+esc(srcName41(r.src))+'</td><td>'+link(r.landing)+'</td><td>'+ref(r.referrer)+'</td><td><small>'+esc(anon41(r.device).dev)+'</small></td></tr>').join('')+'</tbody></table></div>'+
+      '<p class="muted" style="margin-top:6px">'+(n=>(list.length-n)+' כניסות לאתר'+(n?' · '+n+' רק הגיעו לעמוד הכניסה':''))(list.filter(r=>!r.user_id&&anon41(r.device).st==='L').length)+' · '+new Set(list.filter(r=>r.user_id).map(r=>r.user_id)).size+' אנשים רשומים</p>';};
   const load=async()=>{const d=+(card.querySelector('#vis41d')||{}).value||7;const {data,error}=await sb.rpc('staff_visits',{p_since:new Date(Date.now()-d*864e5).toISOString(),p_limit:2000});
     /* עברו למסך אחר בזמן הטעינה — המסך הזה כבר לא מוצג */
     if(!card.isConnected)return;
@@ -133,7 +142,7 @@ function bellPanel41(){const old=$41('#sbp41');if(old){old.remove();return;}cons
 async function bellPoll41(first){if(!sb||!isStaff()||document.hidden&&!first)return;
   const from=since41||new Date(Date.now()-864e5).toISOString();const now=new Date().toISOString();const got=[];
   if(permOk('visitors')){try{const {data}=await sb.rpc('staff_visits',{p_since:from,p_limit:200});(data||[]).forEach(r=>{
-    if(r.kind==='visit'&&!r.user_id)got.push({kind:'visit',at:r.at,title:'אורח/ת נכנס/ה',detail:srcName41(r.src)+(r.device?' · '+r.device:''),anon:1});
+    if(r.kind==='visit'&&!r.user_id){const a=anon41(r.device);got.push({kind:'visit',at:r.at,title:a.st==='L'?'מישהו הגיע לעמוד הכניסה (לא נכנס לאתר)':a.st==='G'?'אורח/ת נכנס/ה לאתר בלי חשבון':'אורח/ת פתח/ה את האתר',detail:srcName41(r.src)+(a.dev?' · '+a.dev:''),anon:1});}
     else got.push({kind:r.kind,at:r.at,title:(r.name||'משתמש/ת')+(r.kind==='signup'?' — משתמש/ת חדש/ה, הצטרף/ה עכשיו':' — משתמש/ת קיים/ת, חזר/ה לאתר'),detail:srcName41(r.src)+(r.device?' · '+r.device:'')});});}catch(e){}}
   try{const {data}=await sb.rpc('staff_events',{p_since:from});(data||[]).forEach(r=>{if(r.kind==='user'||r.kind==='visit'||r.kind==='signup')return;got.push({kind:r.kind,at:r.created_at,title:r.title||'',detail:(r.who?r.who+' · ':'')+String(r.detail||'').slice(0,120)});});}catch(e){}
   since41=now;const keyOf=x=>x.kind+'|'+x.at+'|'+x.title;const have=new Set(feed41.map(keyOf));const fresh=got.filter(x=>!have.has(keyOf(x)));
