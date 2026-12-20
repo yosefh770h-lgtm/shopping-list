@@ -2000,3 +2000,32 @@ def test_guess_city_skips_street_names():
     assert db.guess_city(None, "19 אריאל שרון", "יש חסד שדרות", cities=cs) == "שדרות"
     assert db.guess_city(None, "דרך חברון 10", "ירושלים תלפיות", cities=cs) == "ירושלים"
     assert db.guess_city(None, "רח' הרצל 5 בני-ברק", "", cities=cs) == "בני ברק"
+
+
+def test_big_city_compare_takes_every_chain(built):
+    """עיר עם יותר סניפים מהמגבלה: כל רשת נכנסת להשוואה, לא רק הסניפים הראשונים במאגר."""
+    con, api = built
+    rows = [(f"5:{n}", "RAMI_LEVY", str(n), "", f"סניף {n}") for n in range(8)] + [("7:91", "SHUFERSAL", "91", "יש חסד", "השומר")]
+    for row in rows:
+        con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values (?,?,?,?,?,'עיר גדולה')", row)
+    con.commit()
+    api._local.con = None
+    from yam.api import pick_stores
+    got = [r["key"] for r in pick_stores(api.con(), city="עיר גדולה", limit=3, online=False)]
+    assert len(got) == 3 and "7:91" in got
+
+
+def test_plain_milk_before_variants(built):
+    """"חלב" = חלב רגיל (שקית/קרטון) קודם, לא חלב מועשר בחלבון או חלב עיזים; כשמבקשים "חלב עיזים" — הוא קודם."""
+    con, api = built
+    store = con.execute("select id from stores where chain = 'SHUFERSAL' limit 1").fetchone()[0]
+    db.save_prices(con, db.ItemCache(con, "SHUFERSAL"), store, [
+        {"code": "7290000000101", "name": "חלב מועשר בחלבון 1 ליטר", "price": 13.3},
+        {"code": "7290000000102", "name": "חלב עיזים 4% 1 ליטר", "price": 16.2},
+        {"code": "7290000000103", "name": "חלב 3% מהדרין שקית 1 ל", "price": 6.41}], full=False)
+    con.commit()
+    api._local.con = None
+    from yam.api import candidates
+    got = candidates(api.con(), "חלב", k=20, stores=[store])
+    assert got.index("7290000000103") < got.index("7290000000101") and got.index("7290000000103") < got.index("7290000000102")
+    assert candidates(api.con(), "חלב עיזים", k=5, stores=[store])[0] == "7290000000102"

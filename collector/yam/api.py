@@ -479,6 +479,10 @@ def _toks(q):
     return [t for t in re.findall(r"\w+", norm(q)) if len(t) >= 2 or t.isdigit()][:6]
 
 
+# מילים שהופכות מוצר בסיסי לגרסה מיוחדת. בחיפוש בלי המילה — הגרסה יורדת למטה (לא נעלמת)
+VARIANT = re.compile(r"(?<!\w)(מועשר|חלבון|סויה|שקדים|שיבולת|עיזים|כבשים|בטעם|שוקו|משקה|נטול|לקטוז|מרוכז|אבקה|תינוקות|קפה|וניל|תות|בננה|פרו(?!\w)|קרמל)")
+
+
 def candidates(c, q, k=8, stores=None):
     """הברקודים שהכי מתאימים לטקסט — לפי התאמה לשם ולפי כמה סניפים מוכרים את המוצר.
     stores: רק מוצרים שיש להם מחיר באחד מהסניפים האלה (אחרת בעיר שהרשתות שלה מוכרות מוצרים אחרים לא נמצא כלום).
@@ -504,7 +508,11 @@ def candidates(c, q, k=8, stores=None):
             groups = ["(" + " OR ".join('"' + s.replace('"', "") + '"*' for s in _stems(t)) + ")" for t in toks]
             for code, v in _ranked(_fts(c, " AND ".join(groups)), toks[0], bonus=-1.5).items():
                 best.setdefault(code, v)
-    ranked = [code for code, _ in sorted(best.items(), key=lambda kv: -kv[1][0])]
+    qn = " " + " ".join(toks) + " "
+    def plain(v):  # "חלב" = חלב רגיל (שקית / קרטון), לא "חלב מועשר בחלבון", חלב עיזים או משקה סויה — אלא אם ביקשו
+        extra = {w for w in VARIANT.findall(v[1]) if w not in qn}
+        return v[0] - 3 * bool(extra)
+    ranked = [code for code, _ in sorted(best.items(), key=lambda kv: -plain(kv[1]))]
     if stores:
         sold = set()
         for i in range(0, len(ranked), 200):
@@ -857,6 +865,19 @@ def online_stores(c, chain="", skip=()):
     return [r for r, _ in best.values()]
 
 
+def mix_chains(rows):
+    """עיר גדולה (בירושלים כ-150 סניפים) כשאפשר להשוות רק חלק: סניף מכל רשת לפי התור, ולא הראשונים במאגר —
+    אחרת רשת שנוספה מאוחר (יש חסד) לא נכנסה בכלל להשוואה."""
+    groups = {}
+    for r in rows:
+        groups.setdefault(shown_chain(r["chain"], r["sub_chain"], r["name"]), []).append(r)
+    out, queues = [], list(groups.values())
+    while queues:
+        out += [q.pop(0) for q in queues]
+        queues = [q for q in queues if q]
+    return out
+
+
 def pick_stores(c, stores="", city="", chain="", lat=None, lng=None, limit=30, exclude="", online=True):
     limit = max(1, min(MAX_STORES, limit))
     whole, (chain, ok) = chain, chain_filter(chain)
@@ -880,6 +901,8 @@ def pick_stores(c, stores="", city="", chain="", lat=None, lng=None, limit=30, e
             rows = [r for r in rows if r["id"] in has]
     if lat is not None and lng is not None:
         rows = sorted(rows, key=lambda r: km(lat, lng, r["lat"], r["lng"]) if r["lat"] is not None else 1e9)
+    elif not stores and len(rows) > limit:
+        rows = mix_chains(rows)
     rows = rows[:limit]
     if online and not stores:  # ההזמנה מהאתר של הרשת — גם כשאין לה סניף בעיר
         have = {r["id"] for r in rows}
