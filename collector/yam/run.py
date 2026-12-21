@@ -79,7 +79,8 @@ class Runner:
 
     def save_visible(self):
         """אילו רשתות המשתמשים רואים (מהבק אופיס) — נשמר במאגר, כדי שדפי המחיר לגוגל (seo.py) יציגו רק אותן."""
-        v = {"public": self.cfg.get("public") is True, "hidden": [x for x in (self.cfg.get("hidden") or []) if isinstance(x, str)]}
+        v = {"public": self.cfg.get("public") is True, "hidden": [x for x in (self.cfg.get("hidden") or []) if isinstance(x, str)],
+             "off": [c for c in self.known if c not in C.enabled_chains(self.cfg, self.known)]}  # כבויות באיסוף: לא מוצגות כעדכניות (chains.inactive)
         self.con.execute("insert or replace into meta(k, v) values ('visible', ?)", (json.dumps(v),))
         self.con.commit()
 

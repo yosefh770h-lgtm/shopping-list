@@ -4,6 +4,8 @@
 רשת חדשה שתתווסף ל-sources.SOURCES תיאסף אוטומטית, ותוצג באתר בשם האנגלי שלה עד שנוסיף לה שם כאן.
 """
 
+import json
+
 HEBREW = {
     "BAREKET": "עוף והודו ברקת",
     "YAYNO_BITAN_AND_CARREFOUR": "קרפור",
@@ -71,6 +73,25 @@ def enabled_chains(cfg: dict, known=None) -> list:
             on = c not in OFF_BY_DEFAULT
         if on:
             out.append(c)
+    return out
+
+
+STALE_DAYS = 4  # שבת + חג של יומיים = עד 3 ימים בלי עדכון; יותר מזה המחירים כבר לא עדכניים
+
+
+def inactive(con, now: int) -> set:
+    """רשתות שלא מציגים את המחירים שלהן כאילו הם עדכניים: כבויות באיסוף (בבק אופיס), לא התעדכנו STALE_DAYS ימים,
+    או בלי אף מוצר. הנתונים נשארים במאגר, וכשהרשת חוזרת לפעולה ומתעדכנת היא מופיעה שוב מעצמה."""
+    out = set()
+    try:
+        row = con.execute("select v from meta where k = 'visible'").fetchone()
+        off = json.loads(row[0]).get("off") if row else None
+        out.update(x for x in (off or []) if isinstance(x, str))
+    except Exception:
+        pass
+    for r in con.execute("select chain, last_ok, items from chain_status"):
+        if not r[1] or r[1] < now - STALE_DAYS * 86400 or not r[2]:
+            out.add(r[0])
     return out
 
 

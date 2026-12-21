@@ -204,14 +204,11 @@ async function isAdminUser(admin: any, user: { id: string; email?: string; email
   return s?.role === "admin";
 }
 
-// רק האתר עצמו (וגרסאות התצוגה שלו ב-Vercel, התוסף ובדיקות מקומיות) יכול לקרוא לפונקציה מדפדפן.
+// רק האתר עצמו יכול לקרוא לפונקציה מדפדפן. (תוסף הצוות לא צריך אישור כאן: יש לו הרשאה לכתובת של Supabase ב-host_permissions.)
 // אתר זר שינסה לקרוא לפונקציה בשם משתמש מחובר ייחסם בדפדפן. (קריאות משרת לשרת לא שולחות Origin ולא מושפעות.)
 const SITE_ORIGIN = "https://www.yamshopping.com";
 const originAllowed = (o: string) =>
-  /^https:\/\/(www\.|server\.)?yamshopping\.com$/.test(o) ||
-  /^https:\/\/yamshopping(-[a-z0-9-]+)?\.vercel\.app$/.test(o) ||
-  /^chrome-extension:\/\/[a-p]{32}$/.test(o) ||
-  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  /^https:\/\/(www\.|server\.)?yamshopping\.com$/.test(o);
 const withOriginCheck = (handler: (req: Request) => Promise<Response>) => async (req: Request) => {
   const res = await handler(req);
   const origin = req.headers.get("origin");
