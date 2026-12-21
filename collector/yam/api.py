@@ -480,7 +480,11 @@ def _toks(q):
 
 
 # מילים שהופכות מוצר בסיסי לגרסה מיוחדת. בחיפוש בלי המילה — הגרסה יורדת למטה (לא נעלמת)
-VARIANT = re.compile(r"(?<!\w)(מועשר|חלבון|סויה|שקדים|שיבולת|עיזים|עזים|כבשים|בטעם|שוקו|משקה|נטול|לקטוז|מרוכז|אבקה|תינוקות|קפה|וניל|תות|בננה|פרו(?!\w)|קרמל)")
+VARIANT = re.compile(r"(?<!\w)(מועשר|חלבון|סויה|שקדים|שיבולת|עיזים|עזים|כבשים|בטעם|שוקו|משקה|נטול|לקטוז|מרוכז|אבקה|תינוקות|קפה|לקפה|הקצפה|להקצפה|וניל|תות|בננה|פרו(?!\w)|קרמל)")
+
+
+# מה שרוב האנשים מתכוונים אליו כשכותבים רק את המילה: "חלב" = חלב בשקית או בקרטון (בפיקוח), לא 2 ליטר או להקצפה
+BASIC = {"חלב": ("שקית", "בשקית", "קרטון", "בקרטון")}
 
 
 def candidates(c, q, k=8, stores=None):
@@ -514,7 +518,8 @@ def candidates(c, q, k=8, stores=None):
         extra = {w for w in VARIANT.findall(v[1]) if w not in qn}
         words = set(re.findall(r"\w+", v[1]))
         part = any(t not in words for t in toks if not t.isdigit())  # "חלב" שנמצא רק בתוך "חלבה" / "חלבי"
-        return v[0] - 3 * bool(extra) - 3 * part
+        basic = any(w in words for w in BASIC.get(" ".join(toks), ()))
+        return v[0] - 3 * bool(extra) - 3 * part + 3 * basic
     ranked = [code for code, _ in sorted(best.items(), key=lambda kv: -plain(kv[1]))]
     if stores:
         sold = set()
