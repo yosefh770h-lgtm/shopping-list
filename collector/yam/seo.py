@@ -8,6 +8,8 @@
     GET /mechir/<מוצר>                   המחיר בכל הארץ, לפי רשת
     GET /mechir/<מוצר>/<עיר>              המחיר בכל סניף בעיר, הכי זול קודם
     GET /mechir/ir/<עיר>                 סל מוצרים בסיסי בעיר: איפה כל מוצר הכי זול
+    GET /mechir/reshet/<רשת>             רשת: הסניפים שלה בכל עיר ומחירי סל בסיסי
+    GET /mechir/reshet/<רשת>/<עיר>        הסניפים של הרשת בעיר ומחירי הסל בהם
     GET /mechir/sitemap.xml              מפת אתר לגוגל
 
 מוצגות רק רשתות שהמנהל פתח למשתמשים בבק אופיס (public + hidden), לפי ההגדרה שהאוסף שומר במאגר (meta: visible).
@@ -17,6 +19,7 @@ import datetime as dt
 import html
 import json
 import os
+import re
 import threading
 import time
 from urllib.parse import quote
@@ -32,6 +35,9 @@ SITE = "https://www.yamshopping.com"
 TTL = int(os.environ.get("SEO_CACHE_SEC", "1800"))
 TOP_CITIES = int(os.environ.get("SEO_CITIES", "40"))
 MIN_CITY_STORES = 3
+# ערים שמקבלות דף גם כשיש בהן מעט סניפים (קהל היעד של האתר). השמות כמו אחרי norm_city.
+ALWAYS_CITIES = ["בני ברק", "ירושלים", "בית שמש", "מודיעין עילית", "ביתר עילית", "אלעד", "עמנואל",
+                 "רכסים", "קריית יערים", "צפת", "אשדוד", "נתיבות", "אופקים", "חריש", "טבריה", "חיפה"]
 TZ = ZoneInfo("Asia/Jerusalem")
 
 # (כתובת, שם בדף, מה מחפשים בקבצי הרשתות). הסדר הוא הסדר בדפים
@@ -125,7 +131,7 @@ def slug_city(slug):
 
 
 def top_cities(c):
-    """הערים עם הכי הרבה סניפים (של רשתות גלויות, שיש בהם מחירים)."""
+    """הערים עם הכי הרבה סניפים (של רשתות גלויות, שיש בהם מחירים), ועוד ALWAYS_CITIES כשיש בהן לפחות סניף אחד."""
     def make():
         vis = visible_chains(c)
         if not vis:
@@ -133,9 +139,13 @@ def top_cities(c):
         rows = c.execute(f"""select min(city) city, count(*) n from stores s
                              where city <> '' and coalesce(online, 0) = 0 and chain in ({','.join('?' * len(vis))})
                                and exists (select 1 from prices p where p.store = s.id)
-                             group by ncity(city) having n >= ? order by n desc limit ?""",
-                         (*vis, MIN_CITY_STORES, TOP_CITIES)).fetchall()
-        return [(r["city"], r["n"]) for r in rows]
+                             group by ncity(city) order by n desc""", tuple(vis)).fetchall()
+        norm = _api().norm_city
+        always = {norm(x) for x in ALWAYS_CITIES}
+        out = [(r["city"], r["n"]) for r in rows if r["n"] >= MIN_CITY_STORES][:TOP_CITIES]
+        have = {norm(cn) for cn, _ in out}
+        out += [(r["city"], r["n"]) for r in rows if norm(r["city"]) in always and norm(r["city"]) not in have]
+        return out
     return cached(("cities",), TTL, make)
 
 
@@ -220,6 +230,44 @@ def product_national(c, slug):
         return None
     prods.sort(key=lambda p: (-len(p["rows"]), p["rank"]))
     return {"stores": by_id, "products": prods[:5]}
+
+
+def chain_slug(name):
+    return re.sub(r"[\s/|]+", "-", (name or "").strip()).strip("-")
+
+
+def chain_groups(c):
+    """הסניפים (הפיזיים, עם מחירים) של כל רשת גלויה, לפי השם שמוצג למשתמשים — כל תת-רשת לבד (יש חסד, שופרסל דיל...)."""
+    def make():
+        vis = visible_chains(c)
+        if not vis:
+            return {}
+        api = _api()
+        groups = {}
+        for s in c.execute(f"""select * from stores s where coalesce(online, 0) = 0 and chain in ({','.join('?' * len(vis))})
+                               and exists (select 1 from prices p where p.store = s.id)""", tuple(vis)):
+            name = api.shown_chain(s["chain"], s["sub_chain"], s["name"])
+            if chain_slug(name):
+                groups.setdefault(name, []).append(s)
+        return groups
+    return cached(("chains",), TTL, make)
+
+
+def chain_by_slug(c, slug):
+    for name, rows in chain_groups(c).items():
+        if chain_slug(name) == slug:
+            return name, rows
+    return None, None
+
+
+def chain_cities(rows):
+    """{עיר מנורמלת: (השם להצגה, הסניפים)} מהעיר עם הכי הרבה סניפים."""
+    norm = _api().norm_city
+    out = {}
+    for s in rows:
+        if (s["city"] or "").strip():
+            out.setdefault(norm(s["city"]), (s["city"], []))[1].append(s)
+    return dict(sorted(out.items(), key=lambda kv: -len(kv[1][1])))
 
 
 # ---------- HTML ----------
@@ -465,12 +513,105 @@ def render_city(c, city_s):
                 [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), (city, canon)])
 
 
+NOT_AFFILIATED = ("ים שופינג הוא אתר השוואת מחירים עצמאי, ואינו קשור לרשת {name} ואינו פועל מטעמה. "
+                  "שם הרשת מופיע רק כדי לתאר את המחירים שהיא עצמה מפרסמת.")
+
+
+def branch_rows(stores):
+    trs = []
+    for s in sorted(stores, key=lambda s: (s["name"] or "")):
+        _, br, ad = store_label(s)
+        trs.append(f'<tr><td>{e(br or "סניף")}</td><td>{e(ad)}</td></tr>')
+    return '<div class="wrap"><table class="tbl"><tr><th>סניף</th><th>כתובת</th></tr>' + "".join(trs) + "</table></div>"
+
+
+def render_chain(c, slug):
+    name, rows = chain_by_slug(c, slug)
+    if not name:
+        return None
+    canon = url("reshet", slug)
+    ids = {s["id"] for s in rows}
+    trs = []
+    for pslug, title, _ in PRODUCTS:
+        d = cached(("pn", pslug), TTL, lambda s=pslug: product_national(c, s))
+        if not d:
+            continue
+        for p in d["products"]:
+            mine = sorted(r["price"] for r in p["rows"] if r["store"] in ids)
+            if mine:
+                trs.append(f'<tr><td><a href="{e(url(pslug))}">{e(title)}</a><span class="sub">{e(p["name"])}</span></td>'
+                           f'<td class="p">{money(mine[0])}</td><td>{money(mine[len(mine) // 2])}</td></tr>')
+                break
+    cities = chain_cities(rows)
+    city_chips = [(f"{name} ב{cn} ({len(st)})", url("reshet", slug, city_slug(cn))) for cn, st in cities.values()]
+    price_html = ("<h2>מחירי סל בסיסי ב" + e(name) + "</h2><p class=\"muted\">המחיר הנמוך והמחיר הנפוץ בין הסניפים של הרשת, לפי המחיר הרגיל על המדף.</p>"
+                  '<div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>הכי נמוך ברשת</th><th>מחיר נפוץ ברשת</th></tr>'
+                  + "".join(trs) + "</table></div>") if trs else ""
+    others = [(n, url("reshet", chain_slug(n))) for n in sorted(chain_groups(c)) if n != name]
+    body = f"""<h1>{e(name)} — סניפים ומחירים</h1>
+<p>{len(rows)} סניפים של {e(name)} ב-{len(cities)} ערים מפרסמים מחירים. בחרו עיר כדי לראות את הסניפים בה ואת המחירים.</p>
+<h2>סניפי {e(name)} לפי עיר</h2>{chips(city_chips)}
+{price_html}
+<a class="cta" href="/?src=reshet">להשוות את כל רשימת הקניות שלי בין הרשתות</a>
+<h2>רשתות נוספות</h2>{chips(others)}
+<p class="muted">{e(NOT_AFFILIATED.format(name=name))}</p>"""
+    desc = f"סניפי {name} ב-{len(cities)} ערים ומחירים עדכניים של חלב, ביצים, לחם ועוד, לפי קבצי המחירים שהרשת מפרסמת."
+    return page(f"{name} – סניפים ומחירים עדכניים | ים שופינג", desc, canon, body,
+                [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), (name, canon)])
+
+
+def render_chain_city(c, slug, city_s):
+    name, rows = chain_by_slug(c, slug)
+    if not name:
+        return None
+    hit = chain_cities(rows).get(slug_city(city_s))
+    if not hit:
+        return None
+    city, stores = hit
+    canon = url("reshet", slug, city_slug(city))
+    ids = {s["id"] for s in stores}
+    trs = []
+    for pslug, title, _ in PRODUCTS:
+        d = cached(("pc", pslug, _api().norm_city(city)), TTL, lambda s=pslug: product_in_city(c, s, city))
+        if not d:
+            continue
+        for p in d["products"]:
+            mine = [r for r in p["rows"] if r["store"] in ids]
+            if mine:
+                r = mine[0]
+                _, br, _ = store_label(d["stores"][r["store"]])
+                deal = f'<span class="deal">מבצע: {e(r["deal"]["text"])}</span>' if r.get("deal") else ""
+                trs.append(f'<tr><td><a href="{e(url(pslug, city_slug(city)))}">{e(title)}</a><span class="sub">{e(p["name"])}</span>{deal}</td>'
+                           f'<td class="p">{money(r["pay"])}</td><td>{e(br) if len(ids) > 1 else ""}<span class="sub">{day_of(r["updated_at"])}</span></td></tr>')
+                break
+    price_html = ("<h2>מחירים ב" + e(name) + " ב" + e(city) + "</h2>"
+                  '<div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>מחיר</th><th>' + ("סניף · " if len(ids) > 1 else "") + "עודכן</th></tr>"
+                  + "".join(trs) + "</table></div>") if trs else ""
+    same_city = [(n, url("reshet", chain_slug(n), city_slug(city))) for n, rs in sorted(chain_groups(c).items())
+                 if n != name and slug_city(city_s) in chain_cities(rs)]
+    other_cities = [(f"{name} ב{cn}", url("reshet", slug, city_slug(cn))) for cn, _ in chain_cities(rows).values()
+                    if _api().norm_city(cn) != _api().norm_city(city)][:16]
+    body = f"""<h1>{e(name)} ב{e(city)} — סניפים ומחירים</h1>
+<p>{f"{len(stores)} סניפים" if len(stores) > 1 else "סניף אחד"} של {e(name)} ב{e(city)} עם מחירים עדכניים.</p>
+<h2>הסניפים</h2>{branch_rows(stores)}
+{price_html}
+<p><a href="{e(url("ir", city_slug(city)))}">השוואה בין כל הרשתות ב{e(city)}</a></p>
+<a class="cta" href="/?src=reshet">להשוות את כל רשימת הקניות שלי ב{e(city)}</a>
+{"<h2>רשתות נוספות ב" + e(city) + "</h2>" + chips(same_city) if same_city else ""}
+{"<h2>" + e(name) + " בערים נוספות</h2>" + chips(other_cities) if other_cities else ""}
+<p class="muted">{e(NOT_AFFILIATED.format(name=name))}</p>"""
+    desc = f"{name} ב{city}: {f"{len(stores)} סניפים" if len(stores) > 1 else "סניף אחד"}, כתובות ומחירים עדכניים של מוצרים בסיסיים, לפי קבצי המחירים של הרשת."
+    return page(f"{name} ב{city} – סניפים ומחירים | ים שופינג", desc, canon, body,
+                [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), (name, url("reshet", slug)), (city, canon)])
+
+
 def render_index(c):
     cities = top_cities(c)
     body = f"""<h1>מחירים בסופר — כמה זה עולה ואיפה הכי זול</h1>
 <p>המחירים העדכניים של מוצרים בסיסיים בכל רשתות הסופר, לפי קבצי המחירים שהרשתות מפרסמות כל יום.</p>
 <h2>לפי מוצר</h2>{chips([(t, url(s)) for s, t, _ in PRODUCTS])}
 <h2>לפי עיר</h2>{chips([(cn, url("ir", city_slug(cn))) for cn, _ in cities])}
+<h2>לפי רשת</h2>{chips([(n, url("reshet", chain_slug(n))) for n in sorted(chain_groups(c))])}
 <a class="cta" href="/?src=mechir">להשוות את כל רשימת הקניות שלי</a>
 <p><a href="/hashvaat-mechirim-supermarket.html">איך עובדת השוואת המחירים</a></p>"""
     return page("מחירים בסופר לפי מוצר ועיר – איפה הכי זול היום | ים שופינג",
@@ -485,6 +626,10 @@ def sitemap(c):
         cs = city_slug(cn)
         urls.append(url("ir", cs))
         urls += [url(s, cs) for s, _, _ in PRODUCTS]
+    for name, rows in sorted(chain_groups(c).items()):
+        slug = chain_slug(name)
+        urls.append(url("reshet", slug))
+        urls += [url("reshet", slug, city_slug(cn)) for cn, _ in chain_cities(rows).values()]
     body = "".join(f"<url><loc>{html.escape(u)}</loc><lastmod>{today}</lastmod><changefreq>daily</changefreq></url>" for u in urls)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + body + "</urlset>"
 
@@ -514,6 +659,20 @@ def seo_city(city: str):
     if len(city) > 40:
         raise HTTPException(404)
     return _serve(("city", slug_city(city)), lambda c: render_city(c, city))
+
+
+@router.get("/mechir/reshet/{chain}", include_in_schema=False)
+def seo_chain(chain: str):
+    if len(chain) > 60:
+        return not_found()
+    return _serve(("chain", chain), lambda c: render_chain(c, chain))
+
+
+@router.get("/mechir/reshet/{chain}/{city}", include_in_schema=False)
+def seo_chain_city(chain: str, city: str):
+    if len(chain) > 60 or len(city) > 40:
+        return not_found()
+    return _serve(("chain-city", chain, slug_city(city)), lambda c: render_chain_city(c, chain, city))
 
 
 @router.get("/mechir/{slug}", include_in_schema=False)

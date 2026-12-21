@@ -1691,13 +1691,40 @@ def test_seo_pages(built, monkeypatch):
     assert c.get("/mechir/no-such-thing").status_code == 404
     sm = c.get("/mechir/sitemap.xml")
     assert sm.status_code == 200 and "/mechir/chalav/%D7%91%D7%A0%D7%99-%D7%91%D7%A8%D7%A7</loc>" in sm.text
+    # דפי רשת: רשת, רשת בעיר, הבהרה שהאתר לא קשור לרשת, ומופיעים במפת האתר
+    rl = seo.chain_slug("רמי לוי")
+    r = c.get(f"/mechir/reshet/{rl}")
+    assert r.status_code == 200, r.text
+    assert "<h1>רמי לוי — סניפים ומחירים" in r.text and "אינו קשור לרשת רמי לוי" in r.text
+    r = c.get(f"/mechir/reshet/{rl}/בני-ברק")
+    assert r.status_code == 200, r.text
+    assert "<h1>רמי לוי בבני ברק" in r.text and "<th>כתובת</th>" in r.text
+    assert c.get(f"/mechir/reshet/{rl}/עיר-שאין").status_code == 404
+    assert c.get("/mechir/reshet/אין-כזאת").status_code == 404
+    assert "/mechir/reshet/%D7%A8%D7%9E%D7%99-%D7%9C%D7%95%D7%99</loc>" in sm.text
+    assert "לפי רשת" in c.get("/mechir/").text
     # רשת שהמנהל הסתיר לא מופיעה בדף
     con.execute("insert or replace into meta(k, v) values ('visible', ?)", ('{"public": true, "hidden": ["RAMI_LEVY"]}',))
     con.commit()
     seo.clear_cache()
     assert "רמי לוי" not in c.get("/mechir/chalav/בני-ברק").text
+    assert c.get(f"/mechir/reshet/{rl}").status_code == 404
     # דף לגוגל לא נספר במכסה של ה-API
     assert not api._daily or all(not v for v in api._daily.values())
+
+
+def test_seo_always_cities(built, monkeypatch):
+    """עיר מהרשימה הקבועה מקבלת דף גם כשיש בה פחות סניפים מהסף."""
+    con, api = built
+    from yam import seo
+    seo.clear_cache()
+    con.execute("insert or replace into meta(k, v) values ('visible', ?)", ('{"public": true, "hidden": []}',))
+    con.commit()
+    monkeypatch.setattr(seo, "MIN_CITY_STORES", 999)
+    monkeypatch.setattr(seo, "ALWAYS_CITIES", ["בני ברק"])
+    names = [api.norm_city(cn) for cn, _ in seo.top_cities(api.con())]
+    assert names == ["בני ברק"]
+    seo.clear_cache()
 
 
 def test_bad_file_does_not_stop_chain(tmp_path, monkeypatch):
