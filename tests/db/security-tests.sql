@@ -2361,6 +2361,17 @@ select tst.ok(public.room_snapshot_restore('HISTT1', (now() at time zone 'Asia/J
 select tst.ok(public.room_snapshot_restore('HISTT1', (now() at time zone 'Asia/Jerusalem')::date) = 0, 'hist: restoring again adds nothing (no duplicates)');
 reset role; select set_config('request.jwt.claims', '', false); select tst.as_user('');
 select tst.ok(jsonb_array_length((select data->'history' from public.rooms where code = 'HISTT1')) = 2, 'hist: history is back after restore');
+select tst.ok(exists (select 1 from cron.job where jobname = 'yam-room-snapshots-watch' and command like '%room_snapshot_watch%'), 'hist: morning check of the nightly backup is scheduled');
+select tst.ok(public.room_snapshot_watch() = 0, 'hist: no alert when the backup finished recently');
+update public.admin_alerts_sent set sent_at = now() - interval '30 hours' where kind = 'snapshot_ok';
+delete from public.admin_alerts_sent where kind = 'snapshot_fail';
+select tst.ok(public.room_snapshot_watch() = 1, 'hist: alert when the backup did not finish for 30 hours');
+select tst.ok(public.room_snapshot_watch() = 0, 'hist: the alert is not repeated within 20 hours');
+select public.room_snapshot_nightly();
+select tst.ok((select sent_at > now() - interval '1 minute' from public.admin_alerts_sent where kind = 'snapshot_ok'), 'hist: a successful backup marks itself done');
+set role authenticated; select tst.as_user('00000000-0000-0000-0000-000000000001');
+select tst.err($$select public.room_snapshot_watch()$$, 'hist: even the owner cannot run the backup check directly (cron only)');
+reset role; select set_config('request.jwt.claims', '', false); select tst.as_user('');
 -- 📱 מכשירים מחוברים: כל אחד רואה ומנתק רק את המכשירים של עצמו
 reset role; select set_config('request.jwt.claims', '', false);
 insert into auth.sessions(id, user_id, user_agent, created_at) values
