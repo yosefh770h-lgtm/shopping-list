@@ -10289,6 +10289,9 @@ begin
      and (r.updated_at > now() - interval '2 days' or not exists (select 1 from public.room_snapshots s where s.code = r.code))
   on conflict (code, day) do update set data = excluded.data, hist_n = excluded.hist_n, lists_n = excluded.lists_n, owner = excluded.owner, at = now();
   get diagnostics n = row_count;
+  -- סימן שהגיבוי הסתיים (בשביל room_snapshot_watch למטה)
+  insert into public.admin_alerts_sent(kind, sent_at, n) values ('snapshot_ok', now(), n)
+    on conflict (kind) do update set sent_at = excluded.sent_at, n = excluded.n;
   delete from public.room_snapshots s
    where s.day < today - 14
      and (exists (select 1 from public.room_snapshots t where t.code = s.code and t.day > s.day)
@@ -10302,6 +10305,43 @@ do $$ begin
   end if;
 exception when others then raise notice 'cron schedule: %', sqlerrm; end $$;
 select public.room_snapshot_nightly();
+
+-- 🚨 התראה לצוות אם הגיבוי הלילי לא הסתיים: כל בוקר ב-05:00 UTC (07:00 בחורף, 08:00 בקיץ) בודקים שיש סימן הצלחה
+-- מ-26 השעות האחרונות. אם אין — התראה לבעלים ולמנהלים, עם הודעת השגיאה של cron אם יש. לכל היותר פעם ב-20 שעות.
+-- "alerts_off" בהגדרות האבטחה מכבה גם את זה.
+create or replace function public.room_snapshot_watch() returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  c jsonb := coalesce((select value from public.site_config where key = 'security'), '{}'::jsonb);
+  last timestamptz; err text := ''; a record;
+begin
+  if coalesce(c->>'alerts_off', '') = 'true' then return 0; end if;
+  select sent_at into last from public.admin_alerts_sent where kind = 'snapshot_ok';
+  if last is not null and last > now() - interval '26 hours' then return 0; end if;
+  if exists (select 1 from public.admin_alerts_sent where kind = 'snapshot_fail' and sent_at > now() - interval '20 hours') then return 0; end if;
+  begin
+    execute $q$select coalesce(d.status || ': ' || left(d.return_message, 150), '')
+                 from cron.job_run_details d join cron.job j on j.jobid = d.jobid
+                where j.jobname = 'yam-room-snapshots' order by d.start_time desc limit 1$q$ into err;
+  exception when others then err := '';
+  end;
+  insert into public.admin_alerts_sent(kind, sent_at, n) values ('snapshot_fail', now(), 1)
+    on conflict (kind) do update set sent_at = excluded.sent_at, n = excluded.n;
+  for a in select distinct id from public.admin_ids() id loop
+    perform public.push_enqueue(a.id, 'staff', '🗓️ הגיבוי הלילי של הרשימות לא רץ',
+      case when last is null then 'עוד לא נרשם אף גיבוי שהסתיים. ' else 'הגיבוי האחרון הסתיים לפני ' || floor(extract(epoch from now() - last) / 3600)::int || ' שעות. ' end
+      || case when coalesce(err, '') <> '' then 'הודעת השרת: ' || err || '. ' else '' end
+      || 'כדאי לבדוק ב-Supabase את משימת yam-room-snapshots.',
+      '/#admin-security', 'alert:snapshot_fail');
+  end loop;
+  return 1;
+end $$;
+revoke all on function public.room_snapshot_watch() from public, anon, authenticated;
+do $$ begin
+  if to_regnamespace('cron') is not null then
+    execute $c$select cron.schedule('yam-room-snapshots-watch', '0 5 * * *', 'select public.room_snapshot_watch()')$c$;
+  end if;
+exception when others then raise notice 'cron schedule: %', sqlerrm; end $$;
 
 -- 3) בבק אופיס (רק הבעלים): הגיבויים של משתמש לפי המייל שלו — הרשימה שלו והרשימות המשותפות שהוא חבר בהן
 create or replace function public.room_snapshots_for(p_email text)
