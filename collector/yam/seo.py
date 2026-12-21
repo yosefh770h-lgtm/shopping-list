@@ -112,7 +112,8 @@ def visible_chains(c):
     except Exception:
         cfg = {}
     chains = [r[0] for r in c.execute("select distinct chain from stores")]
-    return {ch for ch in chains if C.visible(cfg, ch)}
+    off = C.inactive(c, int(time.time()))
+    return {ch for ch in chains if C.visible(cfg, ch) and ch not in off}
 
 
 def city_slug(city):

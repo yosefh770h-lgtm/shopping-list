@@ -210,6 +210,35 @@ def test_api_compare_and_cors(built):
     assert "access-control-allow-origin" not in bad.headers
 
 
+def test_inactive_chain_not_shown_as_current(built):
+    """רשת כבויה באיסוף או בלי עדכון 4 ימים: לא ב-/chains, לא בהשוואה ולא במחירי סניף. הנתונים נשארים, וכשהיא מתעדכנת שוב היא חוזרת."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    c = TestClient(api.app)
+    now = db.now()
+    db.set_status(con, "SHUFERSAL", last_ok=now - 3600, items=10)
+    db.set_status(con, "RAMI_LEVY", last_ok=now - 5 * 86400, items=10)  # לא התעדכנה 5 ימים
+    con.commit()
+    api._local.con = None
+    names = lambda: {x["chain"] for x in c.get("/chains").json()}
+    chains_in = lambda: {s["chain"] for s in c.get("/compare", params={"items": "חלב", "city": "בני ברק"}).json()["stores"]}
+    rami = con.execute("select key from stores where chain='RAMI_LEVY'").fetchone()[0]
+    assert "RAMI_LEVY" not in names() and chains_in() == {"SHUFERSAL"}
+    assert all(s["chain"] != "RAMI_LEVY" for s in c.get("/stores", params={"city": "בני ברק"}).json())
+    assert c.get("/prices", params={"store": rami, "items": "חלב"}).status_code == 404
+    assert con.execute("select count(*) from items where chain='RAMI_LEVY'").fetchone()[0] > 0  # לא נמחק כלום
+    db.set_status(con, "RAMI_LEVY", last_ok=now - 600)  # חזרה לפעולה
+    con.commit()
+    assert "RAMI_LEVY" in names() and chains_in() == {"SHUFERSAL", "RAMI_LEVY"}
+    con.execute("insert or replace into meta(k, v) values ('visible', ?)", ('{"public": true, "hidden": [], "off": ["RAMI_LEVY"]}',))
+    con.commit()  # כובתה עכשיו בבק אופיס: יוצאת מיד, בלי לחכות 4 ימים
+    assert "RAMI_LEVY" not in names() and chains_in() == {"SHUFERSAL"}
+    db.set_status(con, "RAMI_LEVY", items=0)
+    con.execute("delete from meta where k='visible'")
+    con.commit()  # בלי אף מוצר (קופיקס): לא מוצגת
+    assert "RAMI_LEVY" not in names()
+
+
 def test_compare_by_weight(built):
     """מוצר במשקל: "עגבניות*1.5k" = 1.5 ק"ג ← המחיר לק"ג כפול המשקל, לא מחיר של "יחידה"."""
     _, api = built

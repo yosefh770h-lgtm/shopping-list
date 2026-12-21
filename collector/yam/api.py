@@ -853,9 +853,10 @@ def kg_cost(price, kg, pk, weighted, promo):
     return t, reg, deal, n
 
 
-def excluded(exclude):
-    """רשתות שהמנהל הסתיר בבק אופיס (האתר שולח אותן ב-exclude=A,B)."""
-    return {x.strip() for x in (exclude or "").split(",") if x.strip()}
+def excluded(exclude, c):
+    """רשתות שהמנהל הסתיר בבק אופיס (האתר שולח אותן ב-exclude=A,B), ורשתות כבויות או בלי עדכון כמה ימים (chains.inactive),
+    כדי שמחיר ישן לא ייכנס להשוואה כאילו הוא עדכני."""
+    return {x.strip() for x in (exclude or "").split(",") if x.strip()} | C.inactive(c, db.now())
 
 
 def online_stores(c, chain="", skip=()):
@@ -901,7 +902,7 @@ def pick_stores(c, stores="", city="", chain="", lat=None, lng=None, limit=30, e
                          (lat - d, lat + d, lng - d, lng + d, *([chain] if chain else []))).fetchall()
     else:
         raise HTTPException(400, "צריך לבחור עיר, סניפים או מיקום")
-    skip = excluded(exclude)
+    skip = excluded(exclude, c)
     rows = [r for r in rows if r["chain"] not in skip and (stores or ok(r))]
     if not stores:  # סניפים בלי אף מחיר (בית מרקחת, סניף שהקבצים שלו עוד לא ירדו) לא תופסים מקום ברשימה
         has = with_prices(c, [r["id"] for r in rows])
@@ -972,8 +973,11 @@ def chains_list():
             label = split_chain(s["chain"], s["sub_chain"], s["name"])
             if label:
                 split[(s["chain"], label)] = split.get((s["chain"], label), 0) + 1
+    off = C.inactive(c, db.now())
     out = []
     for r in rows:
+        if r["chain"] in off:  # כבויה / לא התעדכנה כמה ימים / בלי מוצרים: לא מוצגת כרשת תקינה עם מחירים ישנים
+            continue
         own = sum(n for (ch, _), n in split.items() if ch == r["chain"])
         common = {"items": r["items"] or 0, "updated": r["last_ok"], "ok": not r["error"], "base": r["chain"]}
         if r["stores"] > own:
@@ -1022,7 +1026,7 @@ def stores(city: str = Query("", max_length=40), chain: str = Query("", max_leng
         args += [lat - 0.45, lat + 0.45, lng - 0.45, lng + 0.45]
     if not where:
         raise HTTPException(400, "צריך עיר, רשת, חיפוש או מיקום")
-    skip = excluded(exclude)
+    skip = excluded(exclude, c)
     rows = [r for r in c.execute("select * from stores where " + " and ".join(where) + " limit 2000", args).fetchall() if r["chain"] not in skip and ok(r)]
     if lat is not None and lng is not None:
         rows = sorted(rows, key=lambda r: km(lat, lng, r["lat"], r["lng"]) if r["lat"] is not None else 1e9)
@@ -1035,6 +1039,8 @@ def prices(store: str = Query(..., max_length=40), items: str = Query(..., max_l
     s = c.execute("select * from stores where key = ?", (store,)).fetchone()
     if not s:
         raise HTTPException(404, "הסניף לא נמצא")
+    if s["chain"] in C.inactive(c, db.now()):
+        raise HTTPException(404, "הרשת הזאת לא מתעדכנת כרגע, אז לא מציגים מחירים ישנים")
     out = []
     for it in parse_items(items):
         def find(codes):
@@ -1247,7 +1253,7 @@ def deals(stores: str = Query(..., max_length=400), per: int = Query(12, ge=1, l
     keys = [s for s in stores.split(",") if s][:MAX_DEAL_STORES]
     if not keys:
         raise HTTPException(400, "צריך לבחור סניפים")
-    skip = excluded(exclude)
+    skip = excluded(exclude, c)
     rows = c.execute(f"select * from stores where key in ({','.join('?' * len(keys))})", keys).fetchall()
     order = {k: n for n, k in enumerate(keys)}
     rows = sorted((r for r in rows if r["chain"] not in skip), key=lambda r: order.get(r["key"], 99))
@@ -1260,7 +1266,7 @@ def products(q: str = Query(..., min_length=2, max_length=80), limit: int = Quer
     """המוצרים שמתאימים לטקסט, כדי לבחור מוצר מדויק לפני ההשוואה: "חלב תנובה" ← קרטון 1 ליטר / שקית / בקבוק 2 ליטר.
     לכל מוצר: הברקוד, השם הנפוץ בקבצי הרשתות, היצרן, בכמה סניפים ורשתות הוא נמכר, ומחיר מינימום / חציון / מקסימום."""
     c = con()
-    skip = excluded(exclude)
+    skip = excluded(exclude, c)
     fresh = fresh_pick(c, q, skip) if fresh else None  # רק בחירת מוצר ברשימה (js/070.js); סל העיר צריך ברקודים
     out = [fresh] if fresh else []
     for code in candidates(c, q, k=limit + (8 if fresh else 0)):
@@ -1377,7 +1383,7 @@ def history(code: str = Query(..., pattern=r"^\d{5,14}$"), days: int = Query(HIS
     המחיר של סניף ביום מסוים משוחזר מ-price_history (שבה נשמר המחיר הקודם ברגע שהשתנה): השינוי הראשון אחרי סוף היום
     אומר מה היה המחיר אז; אם אין שינוי כזה — המחיר הנוכחי, אבל רק אם הוא כבר היה בתוקף (מוצר שנוסף לסניף אחר כך לא נספר)."""
     c = con()
-    skip = excluded(exclude)
+    skip = excluded(exclude, c)
     items = [r for r in c.execute("select id, chain, name from items where code = ?", (code,)).fetchall() if r["chain"] not in skip]
     if not items:
         raise HTTPException(404, "המוצר לא נמצא")
@@ -1462,7 +1468,7 @@ def updates(req: Request, store: str = Query("", max_length=1000), city: str = Q
 
 
 def _updates(c, store, city, chain, code, q, direction, sort, hours, since, limit, offset, exclude, cname=""):
-    skip = excluded(exclude)
+    skip = excluded(exclude, c)
     keys = _csv(store, 20, r"[\w.-]{1,20}:[\w.-]{1,20}")
     chains = [x for x in _csv(chain, 10, r"[A-Z0-9_]{2,40}") if x not in skip]
     where, args = ["h.at > ?"], []
