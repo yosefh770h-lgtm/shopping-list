@@ -10786,3 +10786,68 @@ begin
 end $$;
 revoke all on function public.admin_delete_user(uuid) from public, anon;
 grant execute on function public.admin_delete_user(uuid) to authenticated;
+
+-- ==================== 🔑 חידוש קודים ישנים (דצמבר 2026) ====================
+-- משתמש ותיק שעוד לא נכנס מאז שהקוד נשמר כ"קוד נגזר" (HMAC עם סוד השרת) — אצלו הקוד המקורי עדיין עובד
+-- ישירות מול Supabase Auth, בלי הנעילה של auth-guard. auth-guard מסמן כאן כל מי שהקוד שלו כבר בשיטה החדשה.
+-- האתר מבקש מהוותיקים להקליד פעם אחת את הקוד. אחרי 60 יום הבעלים יכול (בלחיצה, בבק אופיס) לבטל את הקודים הישנים
+-- שנשארו — מי שנשאר יקבע קוד חדש ב"שכחתי את הקוד".
+alter table public.auth_secret add column if not exists pw_v1_since timestamptz not null default now();
+create table if not exists public.auth_pw_v1 (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  at timestamptz not null default now()
+);
+alter table public.auth_pw_v1 enable row level security;
+revoke all on public.auth_pw_v1 from anon, authenticated;
+grant select, insert, update, delete on public.auth_pw_v1 to service_role;
+create table if not exists public.auth_pw_locked (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  email text not null default '',
+  at timestamptz not null default now()
+);
+alter table public.auth_pw_locked enable row level security;
+revoke all on public.auth_pw_locked from anon, authenticated;
+grant select, insert, update, delete on public.auth_pw_locked to service_role;
+create index if not exists auth_pw_locked_email on public.auth_pw_locked (lower(email));
+
+-- המצב של המשתמש המחובר: ok / upgrade (להקליד פעם אחת את הקוד) / locked (הקוד הישן בוטל — לקבוע קוד חדש) / none
+create or replace function public.pw_status() returns text
+language sql stable security definer set search_path = public, auth as $$
+  select case
+    when auth.uid() is null then 'none'
+    when exists (select 1 from public.auth_pw_locked l where l.user_id = auth.uid()) then 'locked'
+    when exists (select 1 from public.auth_pw_v1 v where v.user_id = auth.uid()) then 'ok'
+    when exists (select 1 from auth.users u where u.id = auth.uid() and coalesce(u.encrypted_password, '') <> '') then 'upgrade'
+    else 'ok' end;
+$$;
+revoke all on function public.pw_status() from public, anon;
+grant execute on function public.pw_status() to authenticated;
+
+-- מי עוד עם קוד ישן (לשימוש auth-guard בלבד)
+create or replace function public.pw_legacy_list() returns table(id uuid, email text)
+language sql stable security definer set search_path = public, auth as $$
+  select u.id, coalesce(u.email, '') from auth.users u
+  where coalesce(u.encrypted_password, '') <> '' and u.deleted_at is null
+    and not exists (select 1 from public.auth_pw_v1 v where v.user_id = u.id)
+    and not exists (select 1 from public.auth_pw_locked l where l.user_id = u.id);
+$$;
+revoke all on function public.pw_legacy_list() from public, anon, authenticated;
+grant execute on function public.pw_legacy_list() to service_role;
+
+-- מספרים לבק אופיס (מנהלים בלבד)
+create or replace function public.pw_legacy_stats() returns jsonb
+language plpgsql stable security definer set search_path = public, auth as $$
+declare since timestamptz;
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  select pw_v1_since into since from public.auth_secret where id = 1;
+  return jsonb_build_object(
+    'legacy', (select count(*) from public.pw_legacy_list()),
+    'legacy_active30', (select count(*) from public.pw_legacy_list() l join auth.users u on u.id = l.id where u.last_sign_in_at > now() - interval '30 days'),
+    'migrated', (select count(*) from public.auth_pw_v1),
+    'locked', (select count(*) from public.auth_pw_locked),
+    'since', since,
+    'days_left', greatest(0, 60 - floor(extract(epoch from now() - coalesce(since, now())) / 86400)::int));
+end $$;
+revoke all on function public.pw_legacy_stats() from public, anon;
+grant execute on function public.pw_legacy_stats() to authenticated;
