@@ -160,6 +160,33 @@ def guess_city(con, *texts, cities=None):
     return ""
 
 
+def _n(text):
+    """צורה אחידה להשוואת שמות ערים: בלי גרשיים ומקפים, "קרית" = "קריית"."""
+    t = re.sub(r"[\s,.\-–()\"'`׳״#]+", " ", text or "")
+    return " " + re.sub(r"\bקרית\b", "קריית", t).strip() + " "
+
+
+def _store_cities(con):
+    """ערים שיש בהן לפחות 3 סניפים — רק לאלה מעבירים לפי שם הסניף, כדי ש"סופר כרמל" לא יעבור ליישוב כרמל."""
+    rows = con.execute("select city from stores where city <> '' and city not glob '[0-9]*' group by city having count(*) >= 3")
+    names = {re.sub(r"\s+", " ", r[0].replace("-", " ")).strip() for r in rows}
+    return sorted((n for n in names if len(n) >= 3 and n not in NOT_CITY), key=len, reverse=True)
+
+
+def city_by_name(con, city, name, address, cities=None):
+    """רשת שכתבה בקובץ עיר לא נכונה: "סופר יודה רמת השרון" רשום בחולון, "רחובות מדר 27" רשום באשדוד.
+    כששם הסניף אומר עיר אחרת, ולא העיר שבקובץ — העיר מהשם. אבל אם אותה מילה מופיעה גם בכתובת, זה שם של רחוב
+    ("נרקיסים ירושלים", ירושלים 120 בראשון לציון) ולא משנים."""
+    if not city or city.isdigit() or not name:
+        return city
+    if _n(city) in _n(name):
+        return city
+    other = guess_city(con, name, cities=cities if cities is not None else _store_cities(con))
+    if not other or _n(other) == _n(city) or _n(other) in _n(address):
+        return city
+    return other
+
+
 def fix_cities(con):
     """סניפים שנשמרו עם קוד יישוב מקבלים את שם העיר, ולסניפים בלי עיר — העיר מהכתובת או מהשם
     (ואת המיקום שלה בחיפוש הבא של geo). מחזיר כמה סניפים תוקנו."""
@@ -172,6 +199,14 @@ def fix_cities(con):
             new = guess_city(con, address, name, cities=cities) or new
         if new != city:
             con.execute("update stores set city = ?, lat = null, lng = null where id = ?", (new, sid))
+            n += 1
+    # עיר שגויה בקובץ, לפי שם הסניף (המיקום מתעדכן לבד מהעיר בהרצת geo הבאה)
+    rows = con.execute("select id, city, name, address from stores where city <> '' and name <> ''").fetchall()
+    big = _store_cities(con) if rows else []
+    for sid, city, name, address in rows:
+        new = city_by_name(con, city, name, address, cities=big)
+        if new != city:
+            con.execute("update stores set city = ? where id = ?", (new, sid))
             n += 1
     con.commit()
     return n
@@ -188,7 +223,7 @@ def is_online(s):
 def upsert_stores(con, chain, stores):
     t = now()
     n = 0
-    cities = None
+    cities = big = None
     for s in stores:
         if not s.get("chain_id") or not s.get("store_id"):
             continue
@@ -197,6 +232,9 @@ def upsert_stores(con, chain, stores):
         if not city or city.isdigit():
             cities = cities if cities is not None else _city_list(con)
             city = guess_city(con, s.get("address", ""), s.get("name", ""), cities=cities) or city
+        elif s.get("name"):
+            big = big if big is not None else _store_cities(con)
+            city = city_by_name(con, city, s.get("name", ""), s.get("address", ""), cities=big)
         con.execute(
             """insert into stores(key, chain, chain_id, store_id, sub_chain, name, address, city, zip, online, updated_at)
                values (?,?,?,?,?,?,?,?,?,?,?)
