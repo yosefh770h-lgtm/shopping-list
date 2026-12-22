@@ -430,6 +430,13 @@ body.dark #bo{--bg:#0d1118;--card:#1c2420;--text:#e6e6da;--muted:#8fa096;--line:
 #bo.hidden{display:none!important}
 #bo #boNav{top:62px}
 #bo .row{margin-bottom:0}
+/* 📣 הסל הזול: תוצאות החיפוש להוספת מוצר — שורה לכל מוצר, ההסבר מתחת לשם, בלי חפיפה גם בטלפון צר */
+#salRes{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+#salRes .salpk{display:block;width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--inputbg);color:var(--text);font:inherit;cursor:pointer;line-height:1.4}
+#salRes .salpk b{display:block;font-size:15px}
+#salRes .salpk small{display:block;margin-top:2px;font-size:13px;color:var(--muted)}
+#salRes .salpk:not([data-no]):hover{border-color:var(--hdr2)}
+#salRes .salpk[data-no]{opacity:.6;cursor:not-allowed}
 #bo input[type=color]{height:44px;padding:3px;cursor:pointer}
 #colCard input[type=checkbox]{width:18px;height:18px;flex:none;padding:0;margin:0}
 #colCard label:has(input[type=checkbox]){margin:0;color:var(--text)}

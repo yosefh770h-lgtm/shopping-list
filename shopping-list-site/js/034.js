@@ -358,13 +358,17 @@ try{const nav=document.querySelector('#boNav');if(nav&&!nav.querySelector('[data
       if(t.id==='salQ'){clearTimeout(m._t);const q=t.value.trim();if(q.length<2){$26('#salRes').innerHTML='';return;}
         m._t=setTimeout(async()=>{try{const r=await fetch(PRICE_API+'/products?'+new URLSearchParams({q,limit:'8'}));const d=r.ok?await r.json():[];
           d.forEach(p=>counts[p.code]=p.stores);
-          $26('#salRes').innerHTML=d.length?d.map(p=>'<div class="row"><button class="chip" data-addp="'+esc(p.code)+'" data-n="'+esc(SP.label(p))+'"'+(items.some(i=>i[1]===p.code)||!SP.ok(p)?' disabled':'')+'>➕ '+esc(SP.label(p))+'</button> <small class="muted">'+esc(SP.badge(p))+'</small></div>').join(''):'<p class="muted">לא נמצא</p>';}catch(err){$26('#salRes').innerHTML='<p class="muted">שרת המחירים לא ענה</p>';}},300);}};
+          $26('#salRes').innerHTML=d.length?d.map(p=>{const has=items.some(i=>i[1]===p.code),no=has?'has':!SP.ok(p)?'few':'';
+            /* כל תוצאה היא כפתור אחד לכל הרוחב: השם, ומתחתיו ההסבר. מוצר שאי אפשר להוסיף — אפור, ולחיצה כותבת למה */
+            return '<button type="button" class="salpk" data-addp="'+esc(p.code)+'" data-n="'+esc(SP.label(p))+'"'+(no?' data-no="'+no+'" aria-disabled="true"':'')+'><b>'+(has?'✔️ ':'➕ ')+esc(SP.label(p))+'</b><small>'+(has?'כבר ברשימה':esc(SP.badge(p)))+'</small></button>';}).join(''):'<p class="muted">לא נמצא</p>';}catch(err){$26('#salRes').innerHTML='<p class="muted">שרת המחירים לא ענה</p>';}},300);}};
     m.onchange=e=>{if(e.target.name==='salMd'){md=e.target.value;draw();}
       if(e.target.id==='salCnt'&&md==='auto')draw();
       if(e.target.id==='salDays'||e.target.id==='salStf'){stDays=+$26('#salDays').value||30;stStaff=$26('#salStf').checked;stH='<p class="muted">⏳ טוען...</p>';$26('#salStats').innerHTML=statsCard();loadStats();}};
     m.onclick=async e=>{const t=e.target;
       if(t.closest('[data-rm]')){items.splice(+t.closest('[data-rm]').dataset.rm,1);draw();return;}
-      if(t.closest('[data-addp]')){const b=t.closest('[data-addp]');if(items.length>=200)return;items.push([b.dataset.n.slice(0,60),b.dataset.addp]);draw();$26('#salQ').focus();return;}
+      if(t.closest('[data-addp]')){const b=t.closest('[data-addp]');
+        if(b.dataset.no){flash(b.dataset.no==='has'?'המוצר כבר ברשימה':'⚠️ אפשר להוסיף רק מוצר שנמכר ב-'+SP.MIN_STORES.toLocaleString('he-IL')+' סניפים לפחות');return;}
+        if(items.length>=200){flash('⚠️ אפשר עד 200 מוצרים');return;}items.push([b.dataset.n.slice(0,60),b.dataset.addp]);draw();$26('#salQ').focus();return;}
       if(t.id==='salDef'){items=SP.DEFAULT.slice();md='fixed';draw();flash('לוחצים "שמירה" כדי שזה ייכנס לתוקף');return;}
       if(t.id==='salSave'){if(items.length<SP.MIN){flash('⚠️ צריך לפחות '+SP.MIN+' מוצרים');return;}
         const {error}=await sb.from('site_config').upsert({key:'sal',value:{items,mode:md,count:cnt},updated_at:new Date().toISOString()});
