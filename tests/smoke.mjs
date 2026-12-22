@@ -3562,9 +3562,11 @@ await test('📣 הסל הזול: בחירת המוצרים בבק אופיס (�
   assert(bo.includes('3 אנשים השתמשו') && bo.includes('📤 שיתפו') && bo.includes('דוד — 2 פעמים') && bo.includes('בני ברק 5 (📤 2)'), 'מי השתמש: ' + bo.slice(bo.indexOf('📊'), bo.indexOf('📊') + 400));
   await page.fill('#salQ', 'טחינה'); await page.waitForSelector('[data-addp]');
   // 🏷️ שם החברה בשם המוצר, ומוצר שנמכר במעט סניפים — אי אפשר להוסיף, וכתוב שבשאר החנויות יש מוצר אחר
-  const res = await page.$eval('#salRes', (e) => ({ t: e.textContent, off: e.querySelector('[data-addp="7290000000035"]').disabled }));
+  const res = await page.$eval('#salRes', (e) => ({ t: e.textContent, off: e.querySelector('[data-addp="7290000000035"]').getAttribute('aria-disabled') === 'true' }));
   assert(res.off && res.t.includes('בשאר החנויות יש מוצר אחר') && res.t.includes('טחינה 500 גרם · צבר') && res.t.includes('רוטב מיוחד · יטבתה'), 'תוצאות החיפוש: ' + JSON.stringify(res));
-  await page.click('[data-addp="7290000000011"]');
+  // מוצר אפור: לחיצה לא מוסיפה. ולחיצה על שורת ההסבר (מתחת לשם) מוסיפה — פעם ההסבר כיסה את הכפתור ובלע את הלחיצה
+  await page.click('[data-addp="7290000000035"]', { force: true }); assert(!(await page.$eval('#boMain table', (e) => e.textContent.includes('7290000000035'))), 'מוצר אפור נוסף לרשימה');
+  await page.click('[data-addp="7290000000011"] small');
   await page.click('input[name="salMd"][value="auto"]'); await page.waitForFunction(() => /עוד אין מספיק חיפושים/.test((document.querySelector('#salAuto') || {}).textContent || ''));
   await page.click('[data-rm="0"]'); await page.click('input[name="salMd"][value="fixed"]'); await page.click('#salSave'); await page.waitForTimeout(200);
   const up = await page.evaluate(() => window.__up[0]);
