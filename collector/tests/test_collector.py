@@ -1770,6 +1770,11 @@ def test_seo_family_and_chain_pairs(built, monkeypatch):
     assert c.get("/mechir/sal-mishpacha/עיר-שאין").status_code == 404
     names = seo.pair_chains(api.con())
     assert len(names) >= 2, names
+    monkeypatch.setattr(seo, "NOT_GROCERY_NAMES", {names[0]})  # רשת שאינה סופר לא נכנסת להשוואות
+    seo.clear_cache()
+    assert names[0] not in seo.pair_chains(api.con())
+    monkeypatch.setattr(seo, "NOT_GROCERY_NAMES", set())
+    seo.clear_cache()
     a, b = seo.pair_key(names[0], names[1])
     sa, sb = seo.chain_slug(a), seo.chain_slug(b)
     r = c.get(f"/mechir/hashvaa/{sa}/{sb}")

@@ -747,13 +747,17 @@ def render_family_index(c):
 # ---------- השוואה בין שתי רשתות ----------
 
 PAIR_CHAINS = int(os.environ.get("SEO_PAIR_CHAINS", "12"))  # כמה רשתות (עם הכי הרבה סניפים) מקבלות דפי השוואה
-ALWAYS_PAIR = ["יש חסד"]  # רשתות שתמיד מקבלות דפי השוואה (קהל היעד), אם יש להן סניפים עם מחירים
+ALWAYS_PAIR = ["יש חסד", "אושר עד", "נתיב החסד", "חצי חינם"]  # תמיד מקבלות דפי השוואה (קהל היעד), אם יש להן סניפים עם מחירים
+# רק רשתות סופר: בלי פארם וחנויות נוחות (תחנות דלק וכו'), שההשוואה מולן לא מעניינת קנייה גדולה
+NOT_GROCERY_NAMES = {"יילו", "Be"}
+NOT_GROCERY_WORDS = ("פארם", "דור אלון", "AM:PM")
 MIN_PAIR_ITEMS = 8
 
 
 def pair_chains(c):
     groups = chain_groups(c)
-    names = sorted(groups, key=lambda n: (-len(groups[n]), n))
+    names = sorted((n for n in groups if n not in NOT_GROCERY_NAMES and not any(w in n for w in NOT_GROCERY_WORDS)),
+                   key=lambda n: (-len(groups[n]), n))
     out = names[:PAIR_CHAINS]
     out += [n for n in names if n not in out and any(a in n for a in ALWAYS_PAIR)]
     return out
