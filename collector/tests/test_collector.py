@@ -1046,6 +1046,24 @@ def test_city_from_address_or_name(built):
     assert db.fix_cities(con) == 1 and city("729:14") == "ביתר עילית"
 
 
+def test_wrong_city_in_file_fixed_by_branch_name(built):
+    """רשת שכתבה בקובץ עיר לא נכונה ("סופר יודה רמת השרון" בחולון) — העיר משם הסניף. רחוב בשם של עיר לא מזיז."""
+    con, _ = built
+    for i, c in enumerate(["רמת השרון", "רמת השרון", "רמת השרון", "ראשון לציון", "ראשון לציון", "ראשון לציון", "ירושלים", "ירושלים", "ירושלים", "כרמל"]):
+        con.execute("insert into stores(key, chain, store_id, name, city) values (?, 'OSHER_AD', ?, 'x', ?)", (f"9:{i}", str(i), c))
+    con.execute("insert into stores(key, chain, store_id, name, address, city) values ('9:50','OSHER_AD','50','ישן רמת השרון','אוסישקין 43','חולון')")
+    con.commit()
+    db.upsert_stores(con, "OSHER_AD", [
+        {"chain_id": "9", "store_id": "20", "name": "סופר יודה רמת השרון", "address": "אוסישקין 43", "city": "חולון"},
+        {"chain_id": "9", "store_id": "21", "name": "נרקיסים ירושלים", "address": "ירושלים 120", "city": "ראשון לציון"},
+        {"chain_id": "9", "store_id": "22", "name": "קרפור ירושלים ראשון לציון", "address": "הרצל 1", "city": "ראשון לציון"},
+        {"chain_id": "9", "store_id": "23", "name": "סופר כרמל", "address": "הנביאים 3", "city": "ירושלים"}])
+    con.commit()
+    city = lambda k: con.execute("select city from stores where key=?", (k,)).fetchone()[0]
+    assert city("9:20") == "רמת השרון" and city("9:21") == "ראשון לציון" and city("9:22") == "ראשון לציון" and city("9:23") == "ירושלים"
+    assert db.fix_cities(con) == 1 and city("9:50") == "רמת השרון"
+
+
 def test_load_city_codes_parses_data_gov(tmp_path, monkeypatch):
     import importlib
     from yam import geo
