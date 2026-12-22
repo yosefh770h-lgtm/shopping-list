@@ -1730,6 +1730,43 @@ def test_seo_always_cities(built, monkeypatch):
     seo.clear_cache()
 
 
+def test_seo_family_and_chain_pairs(built, monkeypatch):
+    """סל חודשי למשפחה בעיר, והשוואה בין שתי רשתות (אותו ברקוד, מחיר רגיל), עם הבהרה שהאתר לא קשור לרשתות."""
+    con, api = built
+    from fastapi.testclient import TestClient
+    from yam import seo
+    seo.clear_cache()
+    con.execute("insert or replace into meta(k, v) values ('visible', ?)", ('{"public": true, "hidden": []}',))
+    con.commit()
+    monkeypatch.setattr(seo, "MIN_CITY_STORES", 1)
+    monkeypatch.setattr(seo, "MIN_FAMILY_ITEMS", 1)
+    monkeypatch.setattr(seo, "MIN_PAIR_ITEMS", 1)
+    monkeypatch.setitem(seo.BY_SLUG, "chalav", ("chalav", "חלב 3%", "חלב"))
+    monkeypatch.setattr(seo, "BASKET", [("chalav", "חלב 3%", "חלב")])
+    c = TestClient(api.app)
+    r = c.get("/mechir/sal-mishpacha/בני-ברק")
+    assert r.status_code == 200, r.text
+    assert "<h1>כמה עולה סל קניות חודשי למשפחה בבני ברק" in r.text and "8 נפשות" in r.text and "לא כולל פירות" in r.text
+    assert "<script>" not in r.text
+    assert c.get("/mechir/sal-mishpacha/").status_code == 200
+    assert c.get("/mechir/sal-mishpacha/עיר-שאין").status_code == 404
+    names = seo.pair_chains(api.con())
+    assert len(names) >= 2, names
+    a, b = seo.pair_key(names[0], names[1])
+    sa, sb = seo.chain_slug(a), seo.chain_slug(b)
+    r = c.get(f"/mechir/hashvaa/{sa}/{sb}")
+    assert r.status_code == 200, r.text
+    assert f"<h1>השוואת מחירים: {a} מול {b}" in r.text and "ואינו קשור לרשתות" in r.text and "ברקוד" in r.text
+    assert "הכי זול" not in r.text.split("<main>")[1].split('class="muted"')[0]
+    # הסדר ההפוך מפנה לאותה כתובת קנונית
+    assert f'rel="canonical" href="{seo.url("hashvaa", sa, sb)}"' in c.get(f"/mechir/hashvaa/{sb}/{sa}").text
+    assert c.get(f"/mechir/hashvaa/{sa}/{sa}").status_code == 404
+    assert c.get("/mechir/hashvaa/").status_code == 200
+    sm = c.get("/mechir/sitemap.xml").text
+    assert "/mechir/sal-mishpacha/%D7%91%D7%A0%D7%99-%D7%91%D7%A8%D7%A7</loc>" in sm and "/mechir/hashvaa/" in sm
+    seo.clear_cache()
+
+
 def test_bad_file_does_not_stop_chain(tmp_path, monkeypatch):
     """קובץ קטוע / XML שבור (דור אלון, חצי חינם 11/2026) נרשם כשגיאה, ושאר הקבצים של הרשת ממשיכים."""
     from yam import scrape, sources
