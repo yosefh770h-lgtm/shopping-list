@@ -1703,6 +1703,9 @@ def test_seo_pages(built, monkeypatch):
     assert c.get("/mechir/reshet/אין-כזאת").status_code == 404
     assert "/mechir/reshet/%D7%A8%D7%9E%D7%99-%D7%9C%D7%95%D7%99</loc>" in sm.text
     assert "לפי רשת" in c.get("/mechir/").text
+    # מוצרים נוספים: דף משלהם ובמפת האתר, אבל לא בטבלת הסל של העיר
+    assert "/mechir/kuskus</loc>" in sm.text and len(seo.BY_SLUG) == len(seo.PRODUCTS) > len(seo.BASKET)
+    assert "עוד מחירים ב" in c.get("/mechir/ir/בני-ברק").text
     # רשת שהמנהל הסתיר לא מופיעה בדף
     con.execute("insert or replace into meta(k, v) values ('visible', ?)", ('{"public": true, "hidden": ["RAMI_LEVY"]}',))
     con.commit()
