@@ -77,7 +77,47 @@ PRODUCTS = [
     ("neyar-toalet", "נייר טואלט", "נייר טואלט"),
     ("nozel-kelim", "נוזל כלים", "נוזל כלים"),
     ("avkat-kvisa", "אבקת כביסה", "אבקת כביסה"),
+    # מכאן: מוצרים שמקבלים דף מחיר משלהם (ארצי ובכל עיר), אבל לא נכנסים לטבלת הסל בדפי העיר והרשת — כדי שהדפים האלה יישארו מהירים
+    ("shamenet-chamutza", "שמנת חמוצה", "שמנת חמוצה"),
+    ("gvinat-shamenet", "גבינת שמנת", "גבינת שמנת"),
+    ("margarina", "מרגרינה", "מרגרינה"),
+    ("chumus", "חומוס", "חומוס"),
+    ("mayonez", "מיונז", "מיונז"),
+    ("ketchup", "קטשופ", "קטשופ"),
+    ("zeitim", "זיתים", "זיתים"),
+    ("itriyot", "אטריות", "אטריות"),
+    ("kuskus", "קוסקוס", "קוסקוס"),
+    ("pasta", "פסטה", "פסטה"),
+    ("adashim", "עדשים", "עדשים"),
+    ("sheuit", "שעועית", "שעועית"),
+    ("shmarim", "שמרים", "שמרים"),
+    ("avkat-afiya", "אבקת אפייה", "אבקת אפייה"),
+    ("melach", "מלח", "מלח ים דק"),
+    ("pilpel-shachor", "פלפל שחור", "פלפל שחור"),
+    ("paprika", "פפריקה", "פפריקה"),
+    ("sukar-chum", "סוכר חום", "סוכר חום"),
+    ("shokolad", "שוקולד חלב", "שוקולד חלב"),
+    ("vaflim", "ופלים", "ופלים"),
+    ("prichiyot", "פריכיות", "פריכיות"),
+    ("granola", "גרנולה", "גרנולה"),
+    ("mimrach-shokolad", "ממרח שוקולד", "ממרח שוקולד"),
+    ("kafe-turki", "קפה טורקי", "קפה טורקי"),
+    ("mitz-tapuzim", "מיץ תפוזים", "מיץ תפוזים"),
+    ("soda", "סודה", "סודה"),
+    ("yayin-kiddush", "יין לקידוש", "יין לקידוש"),
+    ("gefilte", "גפילטע פיש", "גפילטע"),
+    ("shnitzel", "שניצל", "שניצל עוף"),
+    ("naknikiyot", "נקניקיות", "נקניקיות"),
+    ("materna", "תמ״ל מטרנה", "מטרנה"),
+    ("shampoo", "שמפו", "שמפו לשיער"),
+    ("mishchat-shinayim", "משחת שיניים", "משחת שיניים"),
+    ("merakech-kvisa", "מרכך כביסה", "מרכך כביסה"),
+    ("akunomika", "אקונומיקה", "אקונומיקה"),
+    ("sakiyot-ashpa", "שקיות אשפה", "שקיות אשפה"),
+    ("magavot-neyar", "מגבות נייר", "מגבות נייר"),
+    ("neyar-kesef", "נייר כסף", "רדיד אלומיניום"),
 ]
+BASKET = PRODUCTS[:35]  # הסל הבסיסי שבטבלאות של דפי העיר והרשת
 BY_SLUG = {p[0]: p for p in PRODUCTS}
 
 router = APIRouter()
@@ -429,7 +469,7 @@ def render_city_product(c, slug, city_s):
         other_html = ('<h2>עוד סוגים של ' + e(title) + ' ב' + e(city) + '</h2><div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>הכי זול</th><th>איפה</th></tr>'
                       + "".join(others) + "</table></div>")
     near = [(f"{title} ב{cn}", url(slug, city_slug(cn))) for cn, _ in top_cities(c) if _api().norm_city(cn) != _api().norm_city(city)][:12]
-    more = [(t, url(s, city_slug(city))) for s, t, _ in PRODUCTS if s != slug][:16]
+    more = [(t, url(s, city_slug(city))) for s, t, _ in PRODUCTS if s != slug]
     body = f"""<h1>מחיר {e(title)} ב{e(city)} — איפה הכי זול היום</h1>
 <p>השוואה של {len(lines)} סניפים ב{e(city)} שמפרסמים מחירים, לפי המחיר העדכני של כל סניף.</p>
 <div class="best">הכי זול כרגע: <b>{money(best["pay"])}</b> ב{e(bchain)}{e(" " + bbranch if bbranch else "")}{e(", " + baddr if baddr else "")}<span class="sub">{e(main["name"])} · ברקוד {e(main["code"])}</span></div>
@@ -490,7 +530,7 @@ def render_city(c, city_s):
     city = srows[0]["city"]
     canon = url("ir", city_slug(city))
     trs, total = [], 0.0
-    for slug, title, _ in PRODUCTS:
+    for slug, title, _ in BASKET:
         d = cached(("pc", slug, _api().norm_city(city)), TTL, lambda s=slug: product_in_city(c, s, city))
         if not d:
             continue
@@ -507,6 +547,7 @@ def render_city(c, city_s):
 <div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>הכי זול</th><th>איפה</th></tr>{"".join(trs)}</table></div>
 <p class="muted">כדי לדעת באיזה סניף כל הרשימה שלכם יוצאת הכי זולה (ולא רק כל מוצר לבד), משווים את הרשימה כולה:</p>
 <a class="cta" href="/?src=mechir">להשוות את כל רשימת הקניות שלי ב{e(city)}</a>
+<h2>עוד מחירים ב{e(city)}</h2>{chips([(t, url(s, city_slug(city))) for s, t, _ in PRODUCTS[len(BASKET):]])}
 <h2>ערים נוספות</h2>{chips([(cn, url("ir", city_slug(cn))) for cn, _ in top_cities(c) if _api().norm_city(cn) != _api().norm_city(city)])}"""
     desc = f"מחירים בסופר ב{city}: איפה הכי זול היום חלב, ביצים, לחם ועוד {len(trs)} מוצרים, לפי קבצי המחירים של {len(srows)} סניפים."
     return page(f"מחירים בסופר ב{city} – איפה הכי זול היום | ים שופינג", desc, canon, body,
@@ -532,7 +573,7 @@ def render_chain(c, slug):
     canon = url("reshet", slug)
     ids = {s["id"] for s in rows}
     trs = []
-    for pslug, title, _ in PRODUCTS:
+    for pslug, title, _ in BASKET:
         d = cached(("pn", pslug), TTL, lambda s=pslug: product_national(c, s))
         if not d:
             continue
@@ -571,7 +612,7 @@ def render_chain_city(c, slug, city_s):
     canon = url("reshet", slug, city_slug(city))
     ids = {s["id"] for s in stores}
     trs = []
-    for pslug, title, _ in PRODUCTS:
+    for pslug, title, _ in BASKET:
         d = cached(("pc", pslug, _api().norm_city(city)), TTL, lambda s=pslug: product_in_city(c, s, city))
         if not d:
             continue
