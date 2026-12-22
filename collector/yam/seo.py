@@ -10,6 +10,8 @@
     GET /mechir/ir/<עיר>                 סל מוצרים בסיסי בעיר: איפה כל מוצר הכי זול
     GET /mechir/reshet/<רשת>             רשת: הסניפים שלה בכל עיר ומחירי סל בסיסי
     GET /mechir/reshet/<רשת>/<עיר>        הסניפים של הרשת בעיר ומחירי הסל בהם
+    GET /mechir/sal-mishpacha/<עיר>       כמה עולה סל חודשי לזוג / 4 / 8 נפשות בעיר (מחיר רגיל נפוץ, בלי מבצעים)
+    GET /mechir/hashvaa/<רשת>/<רשת>      השוואת מחירים בין שתי רשתות: אותו ברקוד, המחיר הרגיל הנפוץ בכל רשת
     GET /mechir/sitemap.xml              מפת אתר לגוגל
 
 מוצגות רק רשתות שהמנהל פתח למשתמשים בבק אופיס (public + hidden), לפי ההגדרה שהאוסף שומר במאגר (meta: visible).
@@ -589,11 +591,13 @@ def render_chain(c, slug):
                   '<div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>הכי נמוך ברשת</th><th>מחיר נפוץ ברשת</th></tr>'
                   + "".join(trs) + "</table></div>") if trs else ""
     others = [(n, url("reshet", chain_slug(n))) for n in sorted(chain_groups(c)) if n != name]
+    vs = [(f"{x} מול {y}", url("hashvaa", chain_slug(x), chain_slug(y))) for x, y in pairs(c) if name in (x, y)]
     body = f"""<h1>{e(name)} — סניפים ומחירים</h1>
 <p>{len(rows)} סניפים של {e(name)} ב-{len(cities)} ערים מפרסמים מחירים. בחרו עיר כדי לראות את הסניפים בה ואת המחירים.</p>
 <h2>סניפי {e(name)} לפי עיר</h2>{chips(city_chips)}
 {price_html}
 <a class="cta" href="/?src=reshet">להשוות את כל רשימת הקניות שלי בין הרשתות</a>
+{"<h2>השוואת מחירים מול רשתות אחרות</h2>" + chips(vs) if vs else ""}
 <h2>רשתות נוספות</h2>{chips(others)}
 <p class="muted">{e(NOT_AFFILIATED.format(name=name))}</p>"""
     desc = f"סניפי {name} ב-{len(cities)} ערים ומחירים עדכניים של חלב, ביצים, לחם ועוד, לפי קבצי המחירים שהרשת מפרסמת."
@@ -646,6 +650,202 @@ def render_chain_city(c, slug, city_s):
                 [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), (name, url("reshet", slug)), (city, canon)])
 
 
+# ---------- סל חודשי למשפחה ----------
+
+# כמה יחידות בחודש לזוג / ל-4 נפשות / ל-8 נפשות. רק מוצרים מהסל הבסיסי (כך שהם כבר שמורים בזיכרון מדף העיר),
+# בלי פירות, ירקות, בשר ומוצרים בשקילה. מספר אריזות (לא גודל האריזה) — שם המוצר מופיע בטבלה.
+FAMILY_SIZES = ("זוג", "4 נפשות", "8 נפשות")
+FAMILY = [
+    ("chalav", (8, 16, 30)), ("beitzim", (2, 4, 8)), ("lechem", (4, 8, 16)), ("chala", (8, 8, 16)),
+    ("cottage", (4, 8, 16)), ("gvina-tzehuba", (2, 3, 6)), ("gvina-levana", (2, 4, 8)), ("chemaa", (1, 2, 3)),
+    ("yogurt", (8, 16, 32)), ("shemen-kanola", (1, 2, 3)), ("sukar", (1, 2, 3)), ("kemach", (1, 2, 4)),
+    ("orez", (1, 2, 4)), ("spageti", (2, 4, 8)), ("ptitim", (1, 2, 4)), ("kafe-names", (1, 1, 2)),
+    ("te", (1, 1, 2)), ("tuna", (2, 4, 8)), ("cornflakes", (1, 2, 4)), ("nerot-shabbat", (1, 1, 1)),
+    ("chitulim", (0, 2, 3)), ("neyar-toalet", (1, 1, 2)), ("nozel-kelim", (1, 1, 2)), ("avkat-kvisa", (1, 1, 2)),
+]
+MIN_FAMILY_ITEMS = 15
+
+
+def median(v):
+    v = sorted(v)
+    return v[len(v) // 2]
+
+
+def family_basket(c, city):
+    """לכל מוצר בסל: המוצר הנפוץ בעיר, המחיר הרגיל הנפוץ בין הסניפים והמחיר הרגיל הנמוך (בלי מבצעים)."""
+    lines, missing = [], []
+    for slug, qty in FAMILY:
+        d = cached(("pc", slug, _api().norm_city(city)), TTL, lambda s=slug: product_in_city(c, s, city))
+        if not d:
+            missing.append(BY_SLUG[slug][1])
+            continue
+        main = d["products"][0]
+        per_store = {}
+        for r in main["rows"]:
+            per_store.setdefault(r["store"], r["price"])
+        prices = list(per_store.values())
+        lines.append({"slug": slug, "title": BY_SLUG[slug][1], "name": main["name"], "qty": qty,
+                      "med": median(prices), "low": min(prices), "n": len(prices),
+                      "newest": max(r["updated_at"] for r in main["rows"])})
+    return lines, missing
+
+
+def render_family(c, city_s):
+    city = slug_city(city_s)
+    srows = city_stores(c, city)
+    if not srows:
+        return None
+    city = srows[0]["city"]
+    lines, missing = family_basket(c, city)
+    if len(lines) < MIN_FAMILY_ITEMS:
+        return None
+    canon = url("sal-mishpacha", city_slug(city))
+    med = [sum(l["med"] * l["qty"][i] for l in lines) for i in range(3)]
+    low = [sum(l["low"] * l["qty"][i] for l in lines) for i in range(3)]
+    boxes = "".join(f'<div class="best">{e(FAMILY_SIZES[i])}: בערך <b>{money(round(med[i]))}</b> בחודש'
+                    f'<span class="sub">לפי המחיר הנפוץ בעיר · לפי המחיר הנמוך בעיר לכל מוצר: {money(round(low[i]))}</span></div>'
+                    for i in range(3))
+    trs = "".join(f'<tr><td><a href="{e(url(l["slug"], city_slug(city)))}">{e(l["title"])}</a><span class="sub">{e(l["name"])}</span></td>'
+                  f'<td class="p">{money(l["med"])}</td>' + "".join(f"<td>{q or '–'}</td>" for q in l["qty"]) + "</tr>"
+                  for l in lines)
+    miss = f'<p class="muted">לא נמצאו מחירים ב{e(city)} ל: {e(", ".join(missing))}, ולכן הם לא בחישוב.</p>' if missing else ""
+    newest = max(l["newest"] for l in lines)
+    body = f"""<h1>כמה עולה סל קניות חודשי למשפחה ב{e(city)}</h1>
+<p>הערכה של עלות {len(lines)} מוצרי יסוד לחודש לזוג, למשפחה של 4 נפשות ולמשפחה של 8 נפשות, לפי המחירים הרגילים על המדף ב-{len(srows)} סניפים ב{e(city)}.</p>
+{boxes}
+<p class="muted">הסל לא כולל פירות, ירקות, בשר ועוף. הכמויות הן הערכה כללית לפי מספר אריזות, וכל משפחה צורכת אחרת. המחיר הנפוץ הוא המחיר האמצעי בין הסניפים בעיר שמוכרים את אותו מוצר (אותו ברקוד), בלי מבצעים.</p>
+<h2>המוצרים והכמויות</h2>
+<div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>מחיר נפוץ</th><th>זוג</th><th>4</th><th>8</th></tr>{trs}</table></div>
+{miss}
+<p class="muted">כדי לראות באיזה סניף הרשימה שלכם עצמה יוצאת זולה יותר, עם הכמויות שלכם, משווים את כל הרשימה:</p>
+<a class="cta" href="/?src=mishpacha">להשוות את רשימת הקניות שלי ב{e(city)}</a>
+<p><a href="{e(url("ir", city_slug(city)))}">מחירים בסופר ב{e(city)}: כל מוצר והסניף שבו הוא הכי זול היום</a></p>
+<h2>סל משפחתי בערים נוספות</h2>{chips([(cn, url("sal-mishpacha", city_slug(cn))) for cn, _ in top_cities(c) if _api().norm_city(cn) != _api().norm_city(city)])}
+<p class="muted">עודכן לאחרונה: {day_of(newest)}</p>"""
+    desc = (f"כמה עולה סל קניות חודשי ב{city}? זוג בערך {money(round(med[0]))}, 4 נפשות {money(round(med[1]))}, "
+            f"8 נפשות {money(round(med[2]))}, לפי המחירים הרגילים של {len(lines)} מוצרי יסוד ב-{len(srows)} סניפים.")
+    return page(f"כמה עולה סל קניות למשפחה ב{city} – זוג, 4 ו-8 נפשות | ים שופינג", desc, canon, body,
+                [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), ("סל משפחתי", url("sal-mishpacha")), (city, canon)])
+
+
+def render_family_index(c):
+    canon = url("sal-mishpacha")
+    rows = "".join(f'<tr><td>{e(l)}</td><td>{q}</td></tr>' for l, q in
+                   ((BY_SLUG[s][1], " / ".join(str(x) for x in qty)) for s, qty in FAMILY))
+    body = f"""<h1>כמה עולה סל קניות חודשי למשפחה — לפי עיר</h1>
+<p>הערכה של עלות {len(FAMILY)} מוצרי יסוד לחודש, לזוג, למשפחה של 4 נפשות ולמשפחה של 8 נפשות, לפי המחירים הרגילים על המדף בסניפים בכל עיר. בחרו עיר:</p>
+{chips([(cn, url("sal-mishpacha", city_slug(cn))) for cn, _ in top_cities(c)])}
+<h2>מה בסל</h2>
+<div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>אריזות בחודש: זוג / 4 / 8</th></tr>{rows}</table></div>
+<p class="muted">הסל לא כולל פירות, ירקות, בשר ועוף, והכמויות הן הערכה כללית.</p>
+<a class="cta" href="/?src=mishpacha">להשוות את רשימת הקניות שלי</a>"""
+    return page("כמה עולה סל קניות למשפחה – לפי עיר וגודל משפחה | ים שופינג",
+                "כמה עולה סל קניות חודשי לזוג, ל-4 נפשות ול-8 נפשות? הערכה לפי המחירים הרגילים בסופר בכל עיר, מעודכן כל יום.",
+                canon, body, [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), ("סל משפחתי", canon)])
+
+
+# ---------- השוואה בין שתי רשתות ----------
+
+PAIR_CHAINS = int(os.environ.get("SEO_PAIR_CHAINS", "12"))  # כמה רשתות (עם הכי הרבה סניפים) מקבלות דפי השוואה
+ALWAYS_PAIR = ["יש חסד"]  # רשתות שתמיד מקבלות דפי השוואה (קהל היעד), אם יש להן סניפים עם מחירים
+MIN_PAIR_ITEMS = 8
+
+
+def pair_chains(c):
+    groups = chain_groups(c)
+    names = sorted(groups, key=lambda n: (-len(groups[n]), n))
+    out = names[:PAIR_CHAINS]
+    out += [n for n in names if n not in out and any(a in n for a in ALWAYS_PAIR)]
+    return out
+
+
+def pair_key(a, b):
+    """סדר קבוע לכל זוג, כדי שלכל השוואה תהיה כתובת אחת."""
+    return tuple(sorted((a, b), key=chain_slug))
+
+
+def pairs(c):
+    names = pair_chains(c)
+    return [pair_key(a, b) for i, a in enumerate(names) for b in names[i + 1:]]
+
+
+def compare_chains(c, a_rows, b_rows):
+    """לכל מוצר בסל: אותו ברקוד בשתי הרשתות, המחיר הרגיל הנפוץ בכל אחת (בלי מבצעים)."""
+    ia, ib = {s["id"] for s in a_rows}, {s["id"] for s in b_rows}
+    out = []
+    for pslug, title, _ in BASKET:
+        d = cached(("pn", pslug), TTL, lambda s=pslug: product_national(c, s))
+        if not d:
+            continue
+        for p in d["products"]:
+            pa = [r["price"] for r in p["rows"] if r["store"] in ia]
+            pb = [r["price"] for r in p["rows"] if r["store"] in ib]
+            if pa and pb:
+                out.append({"slug": pslug, "title": title, "name": p["name"], "code": p["code"],
+                            "a": median(pa), "b": median(pb), "na": len(pa), "nb": len(pb),
+                            "newest": max(r["updated_at"] for r in p["rows"] if r["store"] in ia or r["store"] in ib)})
+                break
+    return out
+
+
+def render_pair(c, sa, sb):
+    a, a_rows = chain_by_slug(c, sa)
+    b, b_rows = chain_by_slug(c, sb)
+    if not a or not b or a == b:
+        return None
+    a, b = pair_key(a, b)
+    a_rows, b_rows = chain_groups(c)[a], chain_groups(c)[b]
+    canon = url("hashvaa", chain_slug(a), chain_slug(b))
+    lines = compare_chains(c, a_rows, b_rows)
+    if len(lines) < MIN_PAIR_ITEMS:
+        return None
+    lower_a = sum(1 for l in lines if l["a"] < l["b"])
+    lower_b = sum(1 for l in lines if l["b"] < l["a"])
+    tot_a, tot_b = sum(l["a"] for l in lines), sum(l["b"] for l in lines)
+    trs = "".join(f'<tr><td><a href="{e(url(l["slug"]))}">{e(l["title"])}</a><span class="sub">{e(l["name"])} · ברקוד {e(l["code"])}</span></td>'
+                  f'<td class="p">{money(l["a"])}</td><td class="p">{money(l["b"])}</td></tr>' for l in lines)
+    ca, cb = chain_cities(a_rows), chain_cities(b_rows)
+    both = [ca[k][0] for k in ca if k in cb]
+    city_links = [(f"{a} ב{cn}", url("reshet", chain_slug(a), city_slug(cn))) for cn in both[:8]] + \
+                 [(f"{b} ב{cn}", url("reshet", chain_slug(b), city_slug(cn))) for cn in both[:8]]
+    more = [(f"{x} מול {y}", url("hashvaa", chain_slug(x), chain_slug(y))) for x, y in pairs(c) if (x in (a, b) or y in (a, b)) and (x, y) != (a, b)]
+    newest = max(l["newest"] for l in lines)
+    body = f"""<h1>השוואת מחירים: {e(a)} מול {e(b)}</h1>
+<p>השוואה של {len(lines)} מוצרים בסיסיים, אותו מוצר בדיוק (אותו ברקוד) בשתי הרשתות, לפי המחיר הרגיל הנפוץ על המדף בסניפים של כל רשת ({len(a_rows)} סניפים של {e(a)}, {len(b_rows)} של {e(b)}). בלי מבצעים.</p>
+<div class="best">ב-{lower_a} מוצרים המחיר הנפוץ נמוך יותר ב{e(a)}, ב-{lower_b} מוצרים ב{e(b)}{f", ובשאר המחיר זהה" if len(lines) - lower_a - lower_b else ""}.
+<span class="sub">סכום המחירים הנפוצים של המוצרים בטבלה: {e(a)} {money(round(tot_a, 2))} · {e(b)} {money(round(tot_b, 2))}</span></div>
+<p class="muted">המחיר משתנה מסניף לסניף, ולכן מה שמשתלם יותר בעיר שלכם יכול להיות שונה. המחיר הנפוץ הוא המחיר האמצעי בין הסניפים של הרשת.</p>
+<div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>{e(a)}</th><th>{e(b)}</th></tr>{trs}</table></div>
+<a class="cta" href="/?src=hashvaa">להשוות את רשימת הקניות שלי בסניפים לידי</a>
+{"<h2>הסניפים בערים שבהן יש את שתי הרשתות</h2>" + chips(city_links) if city_links else ""}
+{"<h2>השוואות נוספות</h2>" + chips(more) if more else ""}
+<p class="muted">{e(NOT_AFFILIATED_PAIR.format(a=a, b=b))}</p>
+<p class="muted">עודכן לאחרונה: {day_of(newest)}</p>"""
+    desc = (f"השוואת מחירים בין {a} ל{b}: {len(lines)} מוצרים בסיסיים באותו ברקוד, לפי המחיר הרגיל הנפוץ בסניפים. "
+            f"ב-{lower_a} מוצרים המחיר נמוך יותר ב{a}, ב-{lower_b} ב{b}.")
+    return page(f"{a} מול {b} – השוואת מחירים | ים שופינג", desc, canon, body,
+                [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), ("השוואת רשתות", url("hashvaa")), (f"{a} מול {b}", canon)])
+
+
+NOT_AFFILIATED_PAIR = ("ים שופינג הוא אתר השוואת מחירים עצמאי, ואינו קשור לרשתות {a} ו{b} ואינו פועל מטעמן. "
+                       "שמות הרשתות מופיעים רק כדי לתאר את המחירים שהן עצמן מפרסמות.")
+
+
+def render_pair_index(c):
+    canon = url("hashvaa")
+    ps = pairs(c)
+    if not ps:
+        return None
+    body = f"""<h1>השוואת מחירים בין רשתות הסופר</h1>
+<p>השוואה של מוצרים בסיסיים, אותו ברקוד בשתי הרשתות, לפי המחיר הרגיל הנפוץ על המדף. בחרו שתי רשתות:</p>
+{chips([(f"{a} מול {b}", url("hashvaa", chain_slug(a), chain_slug(b))) for a, b in ps])}
+<a class="cta" href="/?src=hashvaa">להשוות את רשימת הקניות שלי</a>
+<p class="muted">ים שופינג הוא אתר השוואת מחירים עצמאי, ואינו קשור לאף אחת מהרשתות ואינו פועל מטעמן.</p>"""
+    return page("השוואת מחירים בין רשתות הסופר | ים שופינג",
+                "השוואת מחירים בין שתי רשתות סופר: אותם מוצרים בדיוק, לפי המחיר הרגיל הנפוץ בסניפים. מעודכן כל יום.",
+                canon, body, [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), ("השוואת רשתות", canon)])
+
+
 def render_index(c):
     cities = top_cities(c)
     body = f"""<h1>מחירים בסופר — כמה זה עולה ואיפה הכי זול</h1>
@@ -653,6 +853,7 @@ def render_index(c):
 <h2>לפי מוצר</h2>{chips([(t, url(s)) for s, t, _ in PRODUCTS])}
 <h2>לפי עיר</h2>{chips([(cn, url("ir", city_slug(cn))) for cn, _ in cities])}
 <h2>לפי רשת</h2>{chips([(n, url("reshet", chain_slug(n))) for n in sorted(chain_groups(c))])}
+<p><a href="{e(url("sal-mishpacha"))}">כמה עולה סל קניות חודשי למשפחה בכל עיר</a> · <a href="{e(url("hashvaa"))}">השוואת מחירים בין רשתות</a></p>
 <a class="cta" href="/?src=mechir">להשוות את כל רשימת הקניות שלי</a>
 <p><a href="/hashvaat-mechirim-supermarket.html">איך עובדת השוואת המחירים</a></p>"""
     return page("מחירים בסופר לפי מוצר ועיר – איפה הכי זול היום | ים שופינג",
@@ -671,6 +872,12 @@ def sitemap(c):
         slug = chain_slug(name)
         urls.append(url("reshet", slug))
         urls += [url("reshet", slug, city_slug(cn)) for cn, _ in chain_cities(rows).values()]
+    urls.append(url("sal-mishpacha"))
+    urls += [url("sal-mishpacha", city_slug(cn)) for cn, _ in top_cities(c)]
+    ps = pairs(c)
+    if ps:
+        urls.append(url("hashvaa"))
+        urls += [url("hashvaa", chain_slug(a), chain_slug(b)) for a, b in ps]
     body = "".join(f"<url><loc>{html.escape(u)}</loc><lastmod>{today}</lastmod><changefreq>daily</changefreq></url>" for u in urls)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + body + "</urlset>"
 
@@ -714,6 +921,32 @@ def seo_chain_city(chain: str, city: str):
     if len(chain) > 60 or len(city) > 40:
         return not_found()
     return _serve(("chain-city", chain, slug_city(city)), lambda c: render_chain_city(c, chain, city))
+
+
+@router.get("/mechir/sal-mishpacha", include_in_schema=False)
+@router.get("/mechir/sal-mishpacha/", include_in_schema=False)
+def seo_family_index():
+    return _serve(("family-index",), render_family_index)
+
+
+@router.get("/mechir/sal-mishpacha/{city}", include_in_schema=False)
+def seo_family(city: str):
+    if len(city) > 40:
+        return not_found()
+    return _serve(("family", slug_city(city)), lambda c: render_family(c, city))
+
+
+@router.get("/mechir/hashvaa", include_in_schema=False)
+@router.get("/mechir/hashvaa/", include_in_schema=False)
+def seo_pair_index():
+    return _serve(("pair-index",), render_pair_index)
+
+
+@router.get("/mechir/hashvaa/{a}/{b}", include_in_schema=False)
+def seo_pair(a: str, b: str):
+    if len(a) > 60 or len(b) > 60:
+        return not_found()
+    return _serve(("pair",) + tuple(sorted((a, b))), lambda c: render_pair(c, a, b))
 
 
 @router.get("/mechir/{slug}", include_in_schema=False)
