@@ -591,7 +591,7 @@ def render_chain(c, slug):
                   '<div class="wrap"><table class="tbl"><tr><th>מוצר</th><th>הכי נמוך ברשת</th><th>מחיר נפוץ ברשת</th></tr>'
                   + "".join(trs) + "</table></div>") if trs else ""
     others = [(n, url("reshet", chain_slug(n))) for n in sorted(chain_groups(c)) if n != name]
-    vs = [(f"{x} מול {y}", url("hashvaa", chain_slug(x), chain_slug(y))) for x, y in pairs(c) if name in (x, y)]
+    vs = [pair_link(x, y) for x, y in pairs(c) if name in (x, y)]
     body = f"""<h1>{e(name)} — סניפים ומחירים</h1>
 <p>{len(rows)} סניפים של {e(name)} ב-{len(cities)} ערים מפרסמים מחירים. בחרו עיר כדי לראות את הסניפים בה ואת המחירים.</p>
 <h2>סניפי {e(name)} לפי עיר</h2>{chips(city_chips)}
@@ -746,17 +746,21 @@ def render_family_index(c):
 
 # ---------- השוואה בין שתי רשתות ----------
 
-PAIR_CHAINS = int(os.environ.get("SEO_PAIR_CHAINS", "12"))  # כמה רשתות (עם הכי הרבה סניפים) מקבלות דפי השוואה
-ALWAYS_PAIR = ["יש חסד"]  # רשתות שתמיד מקבלות דפי השוואה (קהל היעד), אם יש להן סניפים עם מחירים
-MIN_PAIR_ITEMS = 8
+# כל סוגי הרשתות מקבלים דפי השוואה (גם פארם וחנויות נוחות), אבל רק זוג שיש לו מספיק מוצרים זהים (אותו ברקוד) — שלא יהיו דפים דלים
+MIN_PAIR_ITEMS = 10
+FEATURED_CHAINS = int(os.environ.get("SEO_PAIR_CHAINS", "12"))  # בדף הראשי: השוואות בין הרשתות עם הכי הרבה סניפים
+ALWAYS_PAIR = ["יש חסד", "אושר עד", "נתיב החסד", "חצי חינם"]  # ועוד אלה תמיד בדף הראשי (קהל היעד)
+# סוג הרשת, כדי לכתוב בדף שהמבחר בה שונה מסופר
+PHARM_NAMES, PHARM_WORDS = {"Be"}, ("פארם",)
+CONVENIENCE_NAMES, CONVENIENCE_WORDS = {"יילו"}, ("דור אלון", "AM:PM")
 
 
-def pair_chains(c):
-    groups = chain_groups(c)
-    names = sorted(groups, key=lambda n: (-len(groups[n]), n))
-    out = names[:PAIR_CHAINS]
-    out += [n for n in names if n not in out and any(a in n for a in ALWAYS_PAIR)]
-    return out
+def chain_kind(name):
+    if name in PHARM_NAMES or any(w in name for w in PHARM_WORDS):
+        return "רשת פארם"
+    if name in CONVENIENCE_NAMES or any(w in name for w in CONVENIENCE_WORDS):
+        return "רשת חנויות נוחות"
+    return ""
 
 
 def pair_key(a, b):
@@ -764,39 +768,75 @@ def pair_key(a, b):
     return tuple(sorted((a, b), key=chain_slug))
 
 
-def pairs(c):
-    names = pair_chains(c)
-    return [pair_key(a, b) for i, a in enumerate(names) for b in names[i + 1:]]
+def chain_prices(c):
+    """{רשת: {מוצר בסל: {ברקוד: (שם, מחיר רגיל נפוץ, סניפים, עדכון אחרון)}}} — חישוב אחד לכל הזוגות."""
+    def make():
+        owner = {s["id"]: name for name, rows in chain_groups(c).items() for s in rows}
+        out = {}
+        for pslug, _, _ in BASKET:
+            d = cached(("pn", pslug), TTL, lambda s=pslug: product_national(c, s))
+            if not d:
+                continue
+            for p in d["products"]:
+                per = {}
+                for r in p["rows"]:
+                    ch = owner.get(r["store"])
+                    if ch:
+                        per.setdefault(ch, []).append(r)
+                for ch, rows in per.items():
+                    out.setdefault(ch, {}).setdefault(pslug, {})[p["code"]] = (
+                        p["name"], median([r["price"] for r in rows]), len(rows), max(r["updated_at"] for r in rows))
+        return out
+    return cached(("chainprices",), TTL, make)
 
 
-def compare_chains(c, a_rows, b_rows):
-    """לכל מוצר בסל: אותו ברקוד בשתי הרשתות, המחיר הרגיל הנפוץ בכל אחת (בלי מבצעים)."""
-    ia, ib = {s["id"] for s in a_rows}, {s["id"] for s in b_rows}
+def compare_chains(c, a, b):
+    """לכל מוצר בסל: אותו ברקוד בשתי הרשתות (הנפוץ קודם), המחיר הרגיל הנפוץ בכל אחת (בלי מבצעים)."""
+    cp = chain_prices(c)
+    pa, pb = cp.get(a, {}), cp.get(b, {})
     out = []
     for pslug, title, _ in BASKET:
-        d = cached(("pn", pslug), TTL, lambda s=pslug: product_national(c, s))
-        if not d:
+        ca, cb = pa.get(pslug), pb.get(pslug)
+        if not ca or not cb:
             continue
-        for p in d["products"]:
-            pa = [r["price"] for r in p["rows"] if r["store"] in ia]
-            pb = [r["price"] for r in p["rows"] if r["store"] in ib]
-            if pa and pb:
-                out.append({"slug": pslug, "title": title, "name": p["name"], "code": p["code"],
-                            "a": median(pa), "b": median(pb), "na": len(pa), "nb": len(pb),
-                            "newest": max(r["updated_at"] for r in p["rows"] if r["store"] in ia or r["store"] in ib)})
+        for code in ca:  # לפי הסדר של המוצר הארצי: הנפוץ ביותר קודם
+            if code in cb:
+                na, ma, sa, ua = ca[code]
+                _, mb, sb, ub = cb[code]
+                out.append({"slug": pslug, "title": title, "name": na, "code": code, "a": ma, "b": mb,
+                            "na": sa, "nb": sb, "newest": max(ua, ub)})
                 break
     return out
 
 
+def pairs(c):
+    """כל זוגות הרשתות שיש להם לפחות MIN_PAIR_ITEMS מוצרים זהים."""
+    def make():
+        names = sorted(chain_groups(c), key=chain_slug)
+        return [(a, b) for i, a in enumerate(names) for b in names[i + 1:] if len(compare_chains(c, a, b)) >= MIN_PAIR_ITEMS]
+    return cached(("pairs",), TTL, make)
+
+
+def featured_pairs(c):
+    groups = chain_groups(c)
+    names = sorted(groups, key=lambda n: (-len(groups[n]), n))
+    top = set(names[:FEATURED_CHAINS]) | {n for n in names if any(a in n for a in ALWAYS_PAIR)}
+    return [(a, b) for a, b in pairs(c) if a in top and b in top]
+
+
+def pair_link(a, b):
+    return (f"{a} מול {b}", url("hashvaa", chain_slug(a), chain_slug(b)))
+
+
 def render_pair(c, sa, sb):
-    a, a_rows = chain_by_slug(c, sa)
-    b, b_rows = chain_by_slug(c, sb)
+    a, _ = chain_by_slug(c, sa)
+    b, _ = chain_by_slug(c, sb)
     if not a or not b or a == b:
         return None
     a, b = pair_key(a, b)
     a_rows, b_rows = chain_groups(c)[a], chain_groups(c)[b]
     canon = url("hashvaa", chain_slug(a), chain_slug(b))
-    lines = compare_chains(c, a_rows, b_rows)
+    lines = compare_chains(c, a, b)
     if len(lines) < MIN_PAIR_ITEMS:
         return None
     lower_a = sum(1 for l in lines if l["a"] < l["b"])
@@ -808,10 +848,13 @@ def render_pair(c, sa, sb):
     both = [ca[k][0] for k in ca if k in cb]
     city_links = [(f"{a} ב{cn}", url("reshet", chain_slug(a), city_slug(cn))) for cn in both[:8]] + \
                  [(f"{b} ב{cn}", url("reshet", chain_slug(b), city_slug(cn))) for cn in both[:8]]
-    more = [(f"{x} מול {y}", url("hashvaa", chain_slug(x), chain_slug(y))) for x, y in pairs(c) if (x in (a, b) or y in (a, b)) and (x, y) != (a, b)]
+    more = [pair_link(x, y) for x, y in pairs(c) if (x in (a, b) or y in (a, b)) and (x, y) != (a, b)][:24]
+    kinds = " ".join(f"{n} היא {chain_kind(n)}, ולכן המבחר בה שונה מסופר רגיל; ההשוואה היא רק על מוצרים שנמכרים בשתי הרשתות."
+                     for n in (a, b) if chain_kind(n))
     newest = max(l["newest"] for l in lines)
     body = f"""<h1>השוואת מחירים: {e(a)} מול {e(b)}</h1>
 <p>השוואה של {len(lines)} מוצרים בסיסיים, אותו מוצר בדיוק (אותו ברקוד) בשתי הרשתות, לפי המחיר הרגיל הנפוץ על המדף בסניפים של כל רשת ({len(a_rows)} סניפים של {e(a)}, {len(b_rows)} של {e(b)}). בלי מבצעים.</p>
+{f'<p class="muted">{e(kinds)}</p>' if kinds else ""}
 <div class="best">ב-{lower_a} מוצרים המחיר הנפוץ נמוך יותר ב{e(a)}, ב-{lower_b} מוצרים ב{e(b)}{f", ובשאר המחיר זהה" if len(lines) - lower_a - lower_b else ""}.
 <span class="sub">סכום המחירים הנפוצים של המוצרים בטבלה: {e(a)} {money(round(tot_a, 2))} · {e(b)} {money(round(tot_b, 2))}</span></div>
 <p class="muted">המחיר משתנה מסניף לסניף, ולכן מה שמשתלם יותר בעיר שלכם יכול להיות שונה. המחיר הנפוץ הוא המחיר האמצעי בין הסניפים של הרשת.</p>
@@ -836,13 +879,18 @@ def render_pair_index(c):
     ps = pairs(c)
     if not ps:
         return None
-    body = f"""<h1>השוואת מחירים בין רשתות הסופר</h1>
-<p>השוואה של מוצרים בסיסיים, אותו ברקוד בשתי הרשתות, לפי המחיר הרגיל הנפוץ על המדף. בחרו שתי רשתות:</p>
-{chips([(f"{a} מול {b}", url("hashvaa", chain_slug(a), chain_slug(b))) for a, b in ps])}
+    count = {}
+    for a, b in ps:
+        count[a], count[b] = count.get(a, 0) + 1, count.get(b, 0) + 1
+    body = f"""<h1>השוואת מחירים בין רשתות</h1>
+<p>השוואה של מוצרים בסיסיים, אותו ברקוד בשתי הרשתות, לפי המחיר הרגיל הנפוץ על המדף. {len(ps)} השוואות בין סופרים, רשתות פארם וחנויות נוחות.</p>
+<h2>השוואות בין הרשתות הגדולות</h2>{chips([pair_link(a, b) for a, b in featured_pairs(c)])}
+<h2>כל ההשוואות לפי רשת</h2><p class="muted">בדף של כל רשת יש את כל ההשוואות שלה מול רשתות אחרות.</p>
+{chips([(f"{n} ({count[n]})", url("reshet", chain_slug(n))) for n in sorted(count)])}
 <a class="cta" href="/?src=hashvaa">להשוות את רשימת הקניות שלי</a>
 <p class="muted">ים שופינג הוא אתר השוואת מחירים עצמאי, ואינו קשור לאף אחת מהרשתות ואינו פועל מטעמן.</p>"""
-    return page("השוואת מחירים בין רשתות הסופר | ים שופינג",
-                "השוואת מחירים בין שתי רשתות סופר: אותם מוצרים בדיוק, לפי המחיר הרגיל הנפוץ בסניפים. מעודכן כל יום.",
+    return page("השוואת מחירים בין רשתות | ים שופינג",
+                "השוואת מחירים בין שתי רשתות: אותם מוצרים בדיוק, לפי המחיר הרגיל הנפוץ בסניפים. סופרים, פארם וחנויות נוחות, מעודכן כל יום.",
                 canon, body, [("ים שופינג", SITE + "/"), ("מחירים", BASE + "/"), ("השוואת רשתות", canon)])
 
 
