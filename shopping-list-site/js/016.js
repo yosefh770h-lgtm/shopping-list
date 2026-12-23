@@ -1081,20 +1081,6 @@ async function pwCard106(){const box=$('#scPw106');if(!box)return;
     b.disabled=true;const r=await guard('pw_lock_legacy',{confirm:true},true);
     flash(r&&r.ok&&r.locked!=null?'🔒 בוטלו '+r.locked+' קודים ישנים'+(r.left?' (נשארו '+r.left+' — ללחוץ שוב)':''):r&&r.error==='forbidden'?'רק הבעלים יכול':'⚠️ לא הצלחנו — '+esc((r&&r.error)||''));
     pwCard106();};}
-/* ---------- גרסה 16: 📜 פעילות — מה כל אחד עושה באתר ---------- */
-VIEWS.activity=async function(){
-  const {data,error}=await sb.from('activity_log').select('user_id,name,action,detail,created_at').order('created_at',{ascending:false}).limit(1000);
-  const A={login:'🔑 נכנס/ה',logout:'🚪 יצא/ה',add_item:'➕ הוסיף/ה לרשימה',remove_item:'🗑️ מחק/ה מהרשימה',finish_shopping:'✅ סיים/ה קנייה',price_report:'💰 דיווח מחיר',invite_created:'👥 יצר/ה הזמנה',member_removed:'👥 הסיר/ה משתמש',feedback:'💌 שלח/ה הערה',upload_confirm:'🧾 אישר/ה קבלה/רשימה',torah_submit:'📜 שלח/ה דבר תורה',machine_added:'🎰 הוסיף/ה מכונה'};
-  const list=data||[];
-  const people={};list.forEach(r=>{people[r.user_id]=people[r.user_id]||{name:r.name,n:0,last:r.created_at};people[r.user_id].n++;});
-  $('#boMain').innerHTML='<div class="card"><h2>📜 פעילות באתר</h2><p class="muted">מה כל משתמש עושה: כניסות, הוספות לרשימה, סיום קניות, דיווחי מחיר, הזמנות ועוד (1000 הפעולות האחרונות, נשמר 180 יום). לחיצה על שם — רק הפעולות שלו.</p>'+(error?'<p class="muted">⚠️ צריך להריץ שוב את קוד ה-SQL. '+esc(error.message)+'</p>':'')+
-    '<div class="row"><input id="acq" placeholder="חיפוש לפי שם או פירוט"><select id="aca"><option value="">כל הפעולות</option>'+Object.entries(A).map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select><select id="acu"><option value="">כל המשתמשים</option>'+Object.entries(people).sort((a,b)=>b[1].n-a[1].n).map(([id,p])=>'<option value="'+esc(id)+'">'+esc(p.name||'?')+' ('+p.n+')</option>').join('')+'</select></div>'+
-    '<div class="tw"><table><thead><tr><th>מתי</th><th>מי</th><th>מה</th><th>פירוט</th></tr></thead><tbody id="actb"></tbody></table></div></div>';
-  const draw=()=>{const q=($('#acq').value||'').toLowerCase(),a=$('#aca').value,u=$('#acu').value;
-    $('#actb').innerHTML=list.filter(r=>(!a||r.action===a)&&(!u||r.user_id===u)&&(!q||(r.name+' '+r.detail).toLowerCase().includes(q))).slice(0,500).map(r=>'<tr><td style="white-space:nowrap">'+esc(fmt(r.created_at))+'</td><td><a href="#" data-acuser="'+esc(r.user_id)+'">'+esc(r.name||'?')+'</a></td><td>'+(A[r.action]||esc(r.action))+'</td><td><small>'+esc(r.detail)+'</small></td></tr>').join('')||'<tr><td colspan="4" class="muted">אין פעולות</td></tr>';};
-  draw();$('#acq').oninput=draw;$('#aca').onchange=draw;$('#acu').onchange=draw;
-  $('#boMain').onclick=e=>{const l=e.target.closest('[data-acuser]');if(!l)return;e.preventDefault();$('#acu').value=l.dataset.acuser;draw();};
-};
 /* שלב 6 בהגדרה הראשונית: הפונקציה auth-guard */
 const _bo16Setup=VIEWS.setup;
 VIEWS.setup=function(){_bo16Setup();
@@ -1224,11 +1210,13 @@ VIEWS.users=async function(){await _bo161Users.call(VIEWS);if(cur!=='users')retu
   $('#boMain').addEventListener('click',e=>{const b=e.target.closest('[data-msg161]');if(!b)return;e.stopPropagation();closeBO();openAdminChat161(b.dataset.msg161);},true);
 };
 
-/* ================= גרסה 18: בק אופיס מסודר — תפריט בקבוצות, "מה כולם עושים", ביגוד והמלצות ================= */
+/* ================= גרסה 18: בק אופיס מסודר — תפריט בקבוצות, "מה אנשים עושים", ביגוד והמלצות ================= */
 if(!MOD_TABS.includes('clothing'))MOD_TABS.push('clothing');
 /* ---------- תפריט בקבוצות: בצד במחשב, ובטלפון כפתור אחד שנפתח ---------- */
 const BO_GROUPS=[
-  ['📊','ראשי',['dash','pending','activity']],
+  ['📊','ראשי',['dash','pending']],
+  /* מבקרים, הזמנות חברים וקישורי שיתוף נוספים לקבוצה הזו אחר כך (js/034.js, js/035.js, js/045.js) */
+  ['👀','מה אנשים עושים',['activity']],
   ['🛡️','בוטים ואבטחה',['lockdown','shield','scrapers','security']],
   ['✅','לאישור ותוכן מהקהילה',['reviews','clothing']],
   ['👥','משתמשים וקשר',['users','deleted','support','broadcast','feedback','abuse','secondary','reporters','staff']],
@@ -1245,7 +1233,6 @@ const BO_GROUPS=[
   if(!nav.querySelector('[data-s="lockdown"]'))nav.insertAdjacentHTML('beforeend','<button data-s="lockdown">🚧 מצב שיפוצים</button>');
   if(!nav.querySelector('[data-s="deleted"]'))nav.insertAdjacentHTML('beforeend','<button data-s="deleted">🗑️ חשבונות שנמחקו</button>');
   if(!nav.querySelector('[data-s="scrapers"]'))nav.insertAdjacentHTML('beforeend','<button data-s="scrapers">🕵️ מי מעתיק מחירים</button>');
-  const act=nav.querySelector('[data-s="activity"]');if(act)act.textContent='👀 מה כולם עושים';
   const btns={};nav.querySelectorAll('button[data-s]').forEach(b=>btns[b.dataset.s]=b);
   const used=new Set();const frag=document.createDocumentFragment();
   const srch=document.createElement('input');srch.className='bonavq';srch.type='search';srch.placeholder='🔍 חיפוש בתפריט...';srch.setAttribute('aria-label','חיפוש בתפריט');frag.appendChild(srch);
@@ -1261,46 +1248,74 @@ const BO_GROUPS=[
   nav.addEventListener('click',e=>{if(e.target.closest('button[data-s]')){nav.classList.remove('open');tg.setAttribute('aria-expanded','false');srch.value='';srch.oninput();}});
   sync();})();
 
-/* ---------- 👀 מה כולם עושים — כולל סידורים ---------- */
-const ACT18={login:['🔑','נכנס/ה'],logout:['🚪','יצא/ה'],add_item:['➕','הוסיף/ה לרשימה'],remove_item:['🗑️','מחק/ה מהרשימה'],check_item:['✔️','סימן/ה שנקנה'],finish_shopping:['✅','סיים/ה קנייה'],
-  errand_add:['📌','הוסיף/ה סידור'],errand_done:['☑️','סיים/ה סידור'],errand_del:['✖️','מחק/ה סידור'],new_list:['📝','רשימה חדשה'],basket:['💰','בדק/ה איפה הכי זול'],scan:['📷','סרק/ה ברקוד'],
-  price_report:['💰','דיווח מחיר'],cloth_rec:['⭐','המליץ/ה על חנות ביגוד'],cloth_shop:['👗','הציע/ה חנות ביגוד'],wedding_list:['💍','יצר/ה רשימה לחתונה'],invite_created:['👥','יצר/ה הזמנה'],member_removed:['👥','הסיר/ה משתמש'],
-  feedback:['💌','שלח/ה הערה'],upload_confirm:['🧾','אישר/ה קבלה/רשימה'],torah_submit:['📜','שלח/ה דבר תורה'],machine_added:['🎰','הוסיף/ה מכונה'],broadcast:['📣','שלח/ה הודעה לכולם'],message_user:['💬','שלח/ה הודעה למשתמש']};
-const ACT_GROUPS18={'':'הכל',list:'📝 רשימות וקניות',errand:'📌 סידורים',price:'💰 מחירים',cloth:'👗 ביגוד וחתונה',user:'🔑 כניסות ומשתמשים'};
-const actGroup18=a=>/^errand/.test(a)?'errand':/item|finish|list|basket|scan|upload/.test(a)?'list':/price/.test(a)?'price':/cloth|wedding/.test(a)?'cloth':'user';
+/* ---------- 👀 מה אנשים עושים — כניסות לאתר (גם אורחים, בלי שם), פעולות, סידורים, מחוברים עכשיו ---------- */
+const ACT18={visit:['🌐','נכנס/ה לאתר'],signup:['🎉','הצטרף/ה לאתר'],guest:['👤','אורח/ת נכנס/ה'],guest_G:['👀','אורח/ת נכנס/ה בלי חשבון'],guest_L:['🚪','אורח/ת הגיע/ה לעמוד הכניסה ולא נכנס/ה'],
+  login:['🔑','התחבר/ה לחשבון'],logout:['🚪','יצא/ה מהחשבון'],add_item:['➕','הוסיף/ה לרשימה'],remove_item:['🗑️','מחק/ה מהרשימה'],check_item:['✔️','סימן/ה שנקנה'],finish_shopping:['✅','סיים/ה קנייה'],
+  errand_add:['📌','הוסיף/ה סידור'],errand_done:['☑️','סיים/ה סידור'],errand_del:['✖️','מחק/ה סידור'],basket:['💰','בדק/ה איפה הכי זול'],scan:['📷','סרק/ה ברקוד'],
+  price_report:['💰','דיווח מחיר'],cloth_rec:['⭐','המליץ/ה על חנות ביגוד'],cloth_shop:['👗','הציע/ה חנות ביגוד'],cloth_cat:['🗂️','הציע/ה קטגוריית ביגוד'],cloth_report:['🚩','דיווח/ה על חנות ביגוד'],wedding_list:['💍','יצר/ה רשימה לחתונה'],
+  share:['📤','שיתף/ה'],invite_created:['👥','יצר/ה הזמנה'],member_removed:['👥','הסיר/ה משתמש'],feedback:['💌','שלח/ה הערה'],upload_confirm:['🧾','אישר/ה קבלה/רשימה'],machine_added:['🎰','הוסיף/ה מכונה'],
+  broadcast:['📣','שלח/ה הודעה לכולם'],message_user:['💬','שלח/ה הודעה למשתמש'],yami_note:['👩‍🍳','שלח/ה הודעה דרך יאמי']};
+const ACT_GROUPS18={'':'הכל',visit:'🌐 כניסות לאתר',list:'📝 רשימות וקניות',errand:'📌 סידורים',price:'💰 מחירים',cloth:'👗 ביגוד וחתונה',user:'👥 שיתופים, הודעות וחשבון'};
+const actGroup18=a=>/^(visit|signup|guest)/.test(a)?'visit':/^errand/.test(a)?'errand':/item|finish|basket|scan|upload/.test(a)?'list':/price/.test(a)?'price':/cloth|wedding/.test(a)?'cloth':'user';
 /* כל הפעולות בטווח שבוחרים (לא רק האחרונות): מושכים בדפים של 1000 עד הסוף. השמירה בשרת נשארת 180 יום */
 let acDays18=7,acShow18=500;
 async function acFetch18(days){const since=new Date(Date.now()-days*864e5).toISOString();const out=[];let error=null;
   for(let i=0;i<200000;i+=1000){const r=await sb.from('activity_log').select('user_id,name,action,detail,created_at').gte('created_at',since).order('created_at',{ascending:false}).range(i,i+999);
     if(r.error){error=r.error;break;}const d=r.data||[];out.push(...d);if(d.length<1000)break;}
   return {data:out,error};}
+/* כניסות לאתר (visit_log, נשמר 90 יום): גם מי שכבר מחובר ולא "התחבר" מחדש, וגם אורחים בלי שם. בדפים של 2000 עד הסוף */
+async function visFetch18(days){if(!permOk('visitors'))return {data:[],off:'perm'};
+  const since=new Date(Date.now()-days*864e5).toISOString();const out=[];let before=null;
+  for(let i=0;i<100;i++){const r=await sb.rpc('staff_visits_page',{p_since:since,p_before:before,p_limit:2000});
+    if(r.error){if(i)break;/* קוד SQL ישן — רק 2000 הכניסות האחרונות */
+      const f=await sb.rpc('staff_visits',{p_since:since,p_limit:2000});if(f.error)return {data:[],off:/forbidden|42501/.test(f.error.message)?'perm':'sql'};
+      return {data:f.data||[],off:(f.data||[]).length>=2000?'part':''};}
+    const d=r.data||[];out.push(...d);if(d.length<2000)break;before=d[d.length-1].at;}
+  return {data:out,off:''};}
+function visRow18(r){const a=window.anon41?window.anon41(r.device):{st:'',dev:r.device||''};const src=typeof srcName41==='function'?srcName41(r.src):(r.src||'');
+  return {user_id:r.user_id||'',name:r.name||'',action:r.user_id?(r.kind==='signup'?'signup':'visit'):(a.st?'guest_'+a.st:'guest'),detail:[src,a.dev].filter(Boolean).join(' · '),created_at:r.at};}
 VIEWS.activity=async function(){
-  $('#boMain').innerHTML='<div class="card muted">טוען את כל הפעולות של '+(acDays18>=180?'180 הימים האחרונים':acDays18===1?'היום':acDays18+' הימים האחרונים')+'...</div>';
-  const {data,error}=await acFetch18(acDays18);if(cur!=='activity')return;acShow18=500;
-  const list=data||[];const dayK=d=>new Date(d).toDateString();const today=dayK(new Date());
-  const people={};list.forEach(r=>{const p=people[r.user_id]=people[r.user_id]||{id:r.user_id,name:r.name,n:0,last:r.created_at,lastA:r.action,lastD:r.detail,err:0,open:{}};p.n++;
+  const rng=acDays18>=180?'180 הימים האחרונים':acDays18===1?'היום':acDays18+' הימים האחרונים';
+  $('#boMain').innerHTML='<div class="card muted">טוען את כל מה שקרה ב'+rng+'...</div>';
+  const [ac,vs,onl]=await Promise.all([acFetch18(acDays18),visFetch18(acDays18),isAdmin()?sb.from('profiles').select('id,name,last_seen').gt('last_seen',new Date(Date.now()-300000).toISOString()).order('last_seen',{ascending:false}).limit(300):Promise.resolve({data:null})]);
+  if(cur!=='activity')return;acShow18=500;
+  /* כניסות של הצוות לבק אופיס לא נכנסות כאן — הן במסך 🕵️ פעולות הצוות */
+  const list=(ac.data||[]).filter(r=>r.action!=='bo_view').concat((vs.data||[]).map(visRow18)).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const dayK=d=>new Date(d).toDateString();const today=dayK(new Date());const isV=r=>actGroup18(r.action)==='visit';
+  const people={};list.forEach(r=>{if(!r.user_id)return;const p=people[r.user_id]=people[r.user_id]||{id:r.user_id,name:r.name,n:0,v:0,last:r.created_at,lastA:r.action,lastD:r.detail,err:0,open:{}};if(!p.name&&r.name)p.name=r.name;
+    if(isV(r))p.v++;else p.n++;
     if(/^errand/.test(r.action)){p.err++;const t=String(r.detail||'');if(!(t in p.open))p.open[t]=r.action==='errand_add';}});
-  const tod=list.filter(r=>dayK(r.created_at)===today);
-  const kp=(n,l)=>'<div class="stat"><div class="n">'+n+'</div><div class="l">'+l+'</div></div>';
-  $('#boMain').innerHTML='<div class="card"><h2>👀 מה כולם עושים</h2><p class="muted">כל מה שקורה באתר — כניסות, רשימות, סידורים, מחירים וביגוד (נשמר 180 יום). לחיצה על אדם — רק הפעולות שלו.</p><div class="seg18" style="margin-top:6px">'+[[1,'היום'],[7,'שבוע'],[30,'חודש'],[180,'הכל (180 יום)']].map(([d,l])=>'<button class="btn sec sm'+(d===acDays18?' on':'')+'" data-acdays="'+d+'">'+l+'</button>').join('')+'</div><p class="muted" style="margin:6px 0 0">'+list.length.toLocaleString('he-IL')+' פעולות בטווח הזה</p>'+(error?'<p class="muted">⚠️ צריך להריץ שוב את קוד ה-SQL. '+esc(error.message)+'</p>':'')+
-    '<div class="stats" style="margin-top:10px">'+kp(new Set(tod.map(r=>r.user_id)).size,'פעילים היום')+kp(tod.length,'פעולות היום')+kp(tod.filter(r=>r.action==='errand_add').length,'📌 סידורים שנוספו היום')+kp(tod.filter(r=>r.action==='finish_shopping').length,'✅ קניות שהסתיימו היום')+'</div></div>'+
+  const tod=list.filter(r=>dayK(r.created_at)===today);const todA=tod.filter(r=>!isV(r));
+  const kp=(n,l,ag)=>'<div class="stat"'+(ag!=null?' style="cursor:pointer" data-ag2="'+ag+'"':'')+'><div class="n">'+n+'</div><div class="l">'+l+'</div></div>';
+  const on=(onl&&onl.data)||[];
+  const note=vs.off==='perm'?'🔒 הכניסות לאתר (כולל אורחים) לא מוצגות — אין לך הרשאת "לראות מי נכנס". רואים רק פעולות.':vs.off==='sql'?'⚠️ הכניסות לאתר לא נטענו — צריך להריץ את קוד ה-SQL המעודכן (⚙️ הגדרה ראשונית).':vs.off==='part'?'⚠️ מוצגות רק 2000 הכניסות האחרונות — להרצת קוד ה-SQL המעודכן (⚙️ הגדרה ראשונית) יוצגו כולן.':'';
+  $('#boMain').innerHTML='<div class="card"><h2>👀 מה אנשים עושים</h2><p class="muted">הכל במקום אחד: מי נכנס לאתר ולאפליקציה (גם אורחים, בלי שם), מי הצטרף, ומה כל אחד עשה — רשימות, סידורים, מחירים, שיתופים וביגוד. לחיצה על אדם — רק מה שהוא עשה. פעולות נשמרות 180 יום, כניסות 90 יום.</p>'+
+    '<div class="seg18" style="margin-top:6px">'+[[1,'היום'],[7,'שבוע'],[30,'חודש'],[180,'הכל']].map(([d,l])=>'<button class="btn sec sm'+(d===acDays18?' on':'')+'" data-acdays="'+d+'">'+l+'</button>').join('')+(permOk('visitors')?'<button class="btn sec sm" data-acgo="guests">🔗 מאיפה הגיעו — פירוט מלא</button>':'')+'</div>'+
+    (note?'<p class="muted" style="margin:6px 0 0">'+note+'</p>':'')+
+    '<div class="stats" style="margin-top:10px">'+(onl&&onl.data?kp(on.length,'🟢 מחוברים עכשיו'):'')+kp(new Set(tod.filter(r=>r.user_id).map(r=>r.user_id)).size,'👥 משתמשים שנכנסו היום','visit')+kp(tod.filter(r=>r.action==='signup').length,'🎉 הצטרפו היום','visit')+
+      kp(tod.filter(r=>r.action==='guest'||r.action==='guest_G').length,'👤 אורחים שנכנסו היום','visit')+kp(tod.filter(r=>r.action==='guest_L').length,'🚪 הגיעו לעמוד הכניסה ויצאו','visit')+
+      kp(todA.length,'פעולות היום','')+kp(todA.filter(r=>r.action==='errand_add').length,'📌 סידורים שנוספו היום','errand')+kp(todA.filter(r=>r.action==='finish_shopping').length,'✅ קניות שהסתיימו היום','list')+'</div>'+
+    (on.length?'<div class="seg18" style="margin-top:10px"><b style="align-self:center">🟢 עכשיו באתר:</b>'+on.slice(0,40).map(u=>'<button class="btn sec sm" data-acuser="'+esc(u.id)+'">'+esc(u.name||'?')+'</button>').join('')+(on.length>40?'<span class="muted" style="align-self:center">+'+(on.length-40)+'</span>':'')+'</div>':'')+'</div>'+
     '<div class="card"><h2>🧑‍🤝‍🧑 לפי אנשים</h2><div class="ppl18">'+Object.values(people).sort((a,b)=>new Date(b.last)-new Date(a.last)).slice(0,60).map(p=>{const openE=Object.entries(p.open).filter(([t,o])=>o&&t).map(([t])=>t);
-      return '<button class="pp18" data-acuser="'+esc(p.id)+'"><b>'+esc(p.name||'?')+'</b><small>'+esc(fmt(p.last))+' · '+esc((ACT18[p.lastA]||['•',p.lastA]).join(' '))+'</small><small>'+p.n+' פעולות'+(p.err?' · 📌 '+p.err+' בסידורים':'')+'</small>'+(openE.length?'<span class="oe18">📌 '+esc(openE.slice(0,3).join(' · '))+(openE.length>3?' +'+(openE.length-3):'')+'</span>':'')+'</button>';}).join('')+'</div></div>'+
+      return '<button class="pp18" data-acuser="'+esc(p.id)+'"><b>'+esc(p.name||'?')+'</b><small>'+esc(fmt(p.last))+' · '+esc((ACT18[p.lastA]||['•',p.lastA]).join(' '))+'</small><small>'+(p.v?'🌐 '+p.v+' כניסות · ':'')+p.n+' פעולות'+(p.err?' · 📌 '+p.err+' בסידורים':'')+'</small>'+(openE.length?'<span class="oe18">📌 '+esc(openE.slice(0,3).join(' · '))+(openE.length>3?' +'+(openE.length-3):'')+'</span>':'')+'</button>';}).join('')+'</div></div>'+
     '<div class="card"><h2>🕘 ציר זמן</h2><div class="seg18">'+Object.entries(ACT_GROUPS18).map(([k,l])=>'<button class="btn sec sm'+(k?'':' on')+'" data-ag="'+k+'">'+l+'</button>').join('')+'</div>'+
-    '<div class="row" style="margin-top:8px"><input id="acq" placeholder="חיפוש לפי שם או פירוט"><select id="acu"><option value="">כל המשתמשים</option>'+Object.values(people).sort((a,b)=>b.n-a.n).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||'?')+' ('+p.n+')</option>').join('')+'</select></div><div id="actl18"></div></div>';
+    '<div class="row" style="margin-top:8px"><input id="acq" placeholder="חיפוש לפי שם או פירוט"><select id="acu"><option value="">כל המשתמשים</option>'+Object.values(people).sort((a,b)=>(b.n+b.v)-(a.n+a.v)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||'?')+' ('+(p.n+p.v)+')</option>').join('')+'</select></div><div id="actl18"></div></div>';
   let grp='';
   const draw=()=>{const q=($('#acq').value||'').toLowerCase(),u=$('#acu').value;let lastDay='';
+    if(u&&![...$('#acu').options].some(o=>o.value===u))$('#acu').value='';
     const rows=list.filter(r=>(!grp||actGroup18(r.action)===grp)&&(!u||r.user_id===u)&&(!q||(r.name+' '+r.detail).toLowerCase().includes(q)));const total=rows.length;rows.splice(acShow18);
     $('#actl18').innerHTML=(rows.map(r=>{const d=new Date(r.created_at);const dk=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'});const a=ACT18[r.action]||['•',r.action];
       const head=dk!==lastDay?'<div class="tlday">'+esc(dk)+'</div>':'';lastDay=dk;
-      return head+'<div class="tl18 g-'+actGroup18(r.action)+'"><span class="tli">'+a[0]+'</span><span class="tlt">'+d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})+'</span><span class="tlb"><a href="#" data-acuser="'+esc(r.user_id)+'">'+esc(r.name||'?')+'</a> '+esc(a[1])+(r.detail?' — <small>'+esc(r.detail)+'</small>':'')+'</span></div>';}).join('')||'<p class="muted">אין פעולות</p>')+(total>rows.length?'<button class="btn sec" data-acmore style="width:100%;margin-top:10px">⬇️ עוד פעולות (מוצגות '+rows.length.toLocaleString('he-IL')+' מתוך '+total.toLocaleString('he-IL')+')</button>':'');};
+      return head+'<div class="tl18 g-'+actGroup18(r.action)+'"><span class="tli">'+a[0]+'</span><span class="tlt">'+d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})+'</span><span class="tlb">'+(r.user_id?'<a href="#" data-acuser="'+esc(r.user_id)+'">'+esc(r.name||'?')+'</a> ':'')+esc(a[1])+(r.detail?' — <small>'+esc(r.detail)+'</small>':'')+'</span></div>';}).join('')||'<p class="muted">אין כלום בטווח הזה</p>')+(total>rows.length?'<button class="btn sec" data-acmore style="width:100%;margin-top:10px">⬇️ עוד (מוצגות '+rows.length.toLocaleString('he-IL')+' מתוך '+total.toLocaleString('he-IL')+')</button>':'');};
+  const setGrp=k=>{grp=k;acShow18=500;document.querySelectorAll('[data-ag]').forEach(b=>b.classList.toggle('on',b.dataset.ag===k));draw();};
   draw();$('#acq').oninput=()=>{acShow18=500;draw();};$('#acu').onchange=()=>{acShow18=500;draw();};
   $('#boMain').onclick=e=>{const dd=e.target.closest('[data-acdays]');if(dd){acDays18=+dd.dataset.acdays;VIEWS.activity();return;}
+    const go=e.target.closest('[data-acgo]');if(go){show(go.dataset.acgo);return;}
     if(e.target.closest('[data-acmore]')){acShow18+=1000;draw();return;}
-    const g=e.target.closest('[data-ag]');if(g){grp=g.dataset.ag;acShow18=500;document.querySelectorAll('[data-ag]').forEach(b=>b.classList.toggle('on',b===g));draw();return;}
+    const g=e.target.closest('[data-ag]');if(g){setGrp(g.dataset.ag);return;}
+    const g2=e.target.closest('[data-ag2]');if(g2){setGrp(g2.dataset.ag2);$('#actl18').scrollIntoView({behavior:'smooth',block:'start'});return;}
     const l=e.target.closest('[data-acuser]');if(!l)return;e.preventDefault();$('#acu').value=l.dataset.acuser;draw();$('#actl18').scrollIntoView({behavior:'smooth',block:'start'});};
 };
-
 /* ---------- 👗 ביגוד והמלצות: חנויות, המלצות לקוחות, ורשימות החתונה ---------- */
 /* מתג ראשי: האם המשתמשים רואים בכלל את ביגוד וחתונה (באתר ובאפליקציה). נשמר ב-collector ← stores_off, כמו תיבת "👗 ביגוד וחתונה" באיסוף המחירים — שני המקומות תמיד מסונכרנים */
 function clothSwitch18(c){const on=!((c&&c.stores_off)||[]).includes('clothing');

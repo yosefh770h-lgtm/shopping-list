@@ -10891,3 +10891,31 @@ begin
 end $$;
 revoke all on function public.pw_legacy_stats() from public, anon;
 grant execute on function public.pw_legacy_stats() to authenticated;
+
+-- 👀 "מה אנשים עושים" בבק אופיס: כל הכניסות בטווח, בדפים של 2000 (p_before = הזמן של הכניסה האחרונה בדף הקודם).
+-- אותן הרשאות ואותם שדות כמו staff_visits (רק צוות עם הרשאת "לראות מי נכנס"; מיילים רק עם הרשאה). נשמר 90 יום.
+create or replace function public.staff_visits_page(p_since timestamptz default null, p_before timestamptz default null, p_limit int default 2000)
+returns table(at timestamptz, kind text, user_id uuid, name text, email text, src text, landing text, referrer text, device text)
+language plpgsql stable security definer set search_path = public, auth as $$
+declare em boolean := public.staff_can('emails'); s timestamptz; b timestamptz;
+begin
+  if not public.is_staff() or not public.staff_can('visitors') then raise exception 'forbidden' using errcode = '42501'; end if;
+  s := greatest(coalesce(p_since, now() - interval '30 days'), now() - interval '90 days');
+  b := coalesce(p_before, now() + interval '1 minute');
+  return query
+  select * from (
+    select v.at, 'visit'::text, v.user_id, coalesce(p.name, '')::text, (case when em then coalesce(u.email, '') else '' end)::text, v.src, v.landing, v.referrer, v.device
+      from public.visit_log v left join public.profiles p on p.id = v.user_id left join auth.users u on u.id = v.user_id
+      where v.at > s and v.at < b and v.user_id is distinct from auth.uid() and not v.is_new
+    union all
+    select g.at, 'signup'::text, g.user_id, coalesce(p.name, '')::text, (case when em then coalesce(u.email, '') else '' end)::text, g.src,
+           coalesce(f.landing, ''), coalesce(f.referrer, ''), coalesce(f.device, '')
+      from public.visit_signups g left join public.profiles p on p.id = g.user_id left join auth.users u on u.id = g.user_id
+      left join lateral (select l.landing, l.referrer, l.device from public.visit_log l where l.user_id = g.user_id order by l.at limit 1) f on true
+      where g.at > s and g.at < b
+  ) x(at, kind, user_id, name, email, src, landing, referrer, device)
+  order by x.at desc
+  limit greatest(1, least(coalesce(p_limit, 2000), 2000));
+end $$;
+revoke all on function public.staff_visits_page(timestamptz, timestamptz, int) from public, anon;
+grant execute on function public.staff_visits_page(timestamptz, timestamptz, int) to authenticated;

@@ -1407,6 +1407,8 @@ body.dark #bo .oe18{background:#3a3323;color:#f3e3b0}
 #bo .tl18{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 #bo .tl18 .tli{flex:0 0 22px;text-align:center}#bo .tl18 .tlt{flex:0 0 42px;color:var(--muted);font-size:13px}#bo .tl18 .tlb{flex:1;min-width:0;overflow-wrap:anywhere}
 #bo .tl18.g-errand{background:linear-gradient(90deg,transparent,rgba(217,164,0,.08))}
+#boNav button.on .nw100{background:#e8a33d;color:#1e2a3a!important;-webkit-text-fill-color:#1e2a3a!important}
+#bo .tl18.g-visit .tli{opacity:.85}
 #bo .chips18{display:flex;flex-wrap:wrap;gap:6px}#bo .chip18{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:14px;padding:4px 10px;margin:0;font-size:13px;color:var(--text);cursor:pointer}#bo .chip18 input{width:auto}
 
 /* ---- style ---- */

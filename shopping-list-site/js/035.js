@@ -31,7 +31,8 @@ try{const nav=$27('#boNav');if(nav&&!nav.querySelector('[data-s="guests"]')){con
       '<div style="display:flex;gap:8px;flex-wrap:wrap">'+tile(data.total,'ניסו בסך הכל')+tile(data.d7,'ב-7 הימים האחרונים')+tile(data.d30,'ב-30 הימים האחרונים')+tile(data.returned,'חזרו יותר מפעם אחת')+tile(data.converted+' ('+pct+'%)','נרשמו אחר כך')+'</div></div>'+
       ((data.list||[]).length?'<div class="card"><h2>✅ נרשמו אחרי ניסיון</h2><div class="tw" tabindex="0" role="region" aria-label="טבלה"><table><thead><tr><th>מי</th><th>התחיל לנסות</th><th>נרשם</th><th>ביקורים</th></tr></thead><tbody>'+
         data.list.map(r=>'<tr><td><b>'+esc(r.name||'—')+'</b><br><small class="muted" dir="ltr">'+esc(r.email)+'</small></td><td>'+when(r.first_at)+'</td><td>'+when(r.converted_at)+'</td><td>'+(r.visits||1)+'</td></tr>').join('')+'</tbody></table></div></div>':'<div class="card muted">עוד אף אחד לא נרשם אחרי ניסיון.</div>');});
-  const g=[...document.querySelectorAll('#boNav .bogrp')].find(x=>x.querySelector('[data-s="users"]'));const gb=$27('#boNav [data-s="guests"]');const ref=g&&(g.querySelector('[data-s="referrals"]')||g.querySelector('[data-s="users"]'));if(ref&&gb&&gb.parentNode!==g)ref.after(gb);
+  /* בתפריט: בקבוצה "👀 מה אנשים עושים", מיד אחרי "מה אנשים עושים" */
+  const ab=$27('#boNav [data-s="activity"]');const gb=$27('#boNav [data-s="guests"]');if(ab&&gb&&ab.nextElementSibling!==gb)ab.after(gb);
 }catch(e){console.warn('bo guests',e);}
 });
 /* ---------- 📣 מאיפה הגיעו המבקרים: ?src= בקישור, או האתר שממנו הגיעו (גוגל, פייסבוק...). כל מכשיר נספר פעם אחת, בלי שום פרט מזהה ---------- */

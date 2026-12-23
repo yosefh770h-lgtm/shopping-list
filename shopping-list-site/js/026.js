@@ -1,5 +1,5 @@
 
-/* ================= גרסה 18: ביגוד וחתונה עם המלצות לקוחות, חישובי מבצע, "מה כולם עושים", בלי קוד בשיתוף ================= */
+/* ================= גרסה 18: ביגוד וחתונה עם המלצות לקוחות, חישובי מבצע, "מה אנשים עושים", בלי קוד בשיתוף ================= */
 const $18=s=>document.querySelector(s);
 
 /* ---------- 🐞 הסבר בעברית לכל תקלה ביומן: מה קרה, איפה באתר ובאיזה מכשיר ---------- */
@@ -105,7 +105,7 @@ window.errCtx=errCtx;
 (function(){const fix=()=>{const b=$18('#cloudBtn');if(b)b.hidden=!/^(🔗|👥)/.test(b.textContent.trim());};fix();
   const b=$18('#cloudBtn');if(b)new MutationObserver(fix).observe(b,{childList:true,characterData:true,subtree:true});})();
 
-/* ---------- 👀 עוד פעולות ביומן הפעילות (המנהל רואה ב"מה כולם עושים") ---------- */
+/* ---------- 👀 עוד פעולות ביומן הפעילות (המנהל רואה ב"מה אנשים עושים") ---------- */
 const _v18ErrAdd=errAdd;errAdd=function(t){const before=errOpen().length;const e=_v18ErrAdd.apply(this,arguments);if(e&&errOpen().length>before)logAct('errand_add',e.t+(e.place?' · '+e.place:''));return e;};
 const _v18ErrSet=errSet;errSet=function(id,patch){const e=(state.errands||[]).find(x=>x.id===id);const r=_v18ErrSet.apply(this,arguments);if(e){if(patch&&patch.del)logAct('errand_del',e.t);else if(patch&&patch.done)logAct('errand_done',e.t);}return r;};
 const _v18OpenBasket=openBasket;openBasket=function(){logAct('basket',curList().name);return _v18OpenBasket.apply(this,arguments);};

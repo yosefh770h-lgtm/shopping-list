@@ -189,7 +189,7 @@ function openShop26(){let box=$26('#shop26');
     box.innerHTML='<header><div class="t26"><b>'+T('מצב קנייה','Shopping mode')+'</b><small class="ln"></small></div><button data-s26n="1" class="s26n" hidden aria-pressed="true" title="'+T('להציג / להסתיר הערות','Show / hide notes')+'" aria-label="'+T('הערות למוצרים','Item notes')+'">📝</button><button data-s26x="1" aria-label="'+T('יציאה ממצב קנייה','Exit shopping mode')+'">✕</button></header><div class="pgc26"><div class="pgt26"><span class="pg"></span></div><div class="bar26"><i></i></div></div><div class="sbody"></div><footer><button data-s26fin="1">'+T('סיימתי קנייה','Done shopping')+'</button></footer>';
     document.body.appendChild(box);
     box.addEventListener('click',e=>{const pi=e.target.closest('[data-s26img]');if(pi){e.stopPropagation();const it=curList().items.find(x=>x.id===pi.dataset.s26img),src=it&&img26(it);if(src&&typeof openZoomImg==='function')openZoomImg(src,it.n,pi.closest('[data-s26]'));return;}
-      const r=e.target.closest('[data-s26]');if(r){const i=curList().items.find(x=>x.id===r.dataset.s26);if(i){i.done=!i.done;i.ts=Date.now();save();render();drawShop26();try{navigator.vibrate&&navigator.vibrate(15);}catch(err){}}return;}
+      const r=e.target.closest('[data-s26]');if(r){const i=curList().items.find(x=>x.id===r.dataset.s26);if(i){i.done=!i.done;i.ts=Date.now();save();render();if(i.done&&typeof logAct==='function')logAct('check_item',i.n+' · '+curList().name+' · מצב קנייה');drawShop26();try{navigator.vibrate&&navigator.vibrate(15);}catch(err){}}return;}
       if(e.target.closest('[data-s26x]')){closeShop26();return;}
       if(e.target.closest('[data-s26n]')){state.shopNoNotes=!state.shopNoNotes;save();drawShop26();return;}
       if(e.target.closest('[data-s26fin]')){closeShop26();openFinish();}});
@@ -393,7 +393,8 @@ try{const nav=document.querySelector('#boNav');if(nav&&!nav.querySelector('[data
        '<div class="card"><h2>📋 כל ההרשמות דרך הזמנה</h2><div class="tw" tabindex="0" role="region" aria-label="טבלה"><table><thead><tr><th>מתי</th><th>מי נרשם</th><th>דרך מי</th></tr></thead><tbody>'+
         rows.map(r=>'<tr><td>'+when(r.created_at)+'</td><td>'+who(r.referred_name,r.referred_email)+'</td><td>'+who(r.referrer_name,r.referrer_email)+'</td></tr>').join('')+'</tbody></table></div></div>'
       :'<div class="card muted">עוד אף אחד לא נרשם דרך קישור הזמנה.</div>');});
-  const g=[...document.querySelectorAll('#boNav .bogrp')].find(x=>x.querySelector('[data-s="reporters"]'));const rb=document.querySelector('#boNav [data-s="referrals"]');if(g&&rb&&rb.parentNode!==g)g.querySelector('[data-s="reporters"]').after(rb);
+  /* בתפריט: בקבוצה "👀 מה אנשים עושים" */
+  const ab=document.querySelector('#boNav [data-s="activity"]');const rb=document.querySelector('#boNav [data-s="referrals"]');if(ab&&rb&&rb.parentNode!==ab.parentNode)ab.after(rb);
 }catch(e){console.warn('bo referrals',e);}
 });
 /* באזור האישי: כמה נרשמו דרכי */
