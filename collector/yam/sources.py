@@ -141,17 +141,16 @@ _CSRF = re.compile(r'<meta name="csrftoken" content="([^"]+)"')
 
 def list_cerberus(http, spec, kind, day):
     user, password, folder = spec["user"], spec.get("password", ""), spec.get("folder", "/")
-    host = spec.get("host") or CERBERUS  # יש רשתות שעברו לשרת אחר של אותה מערכת (למשל סטופ מרקט)
-    r = http.get(f"{host}/login")
+    r = http.get(f"{CERBERUS}/login")
     m = _CSRF.search(r.text)
     if not m:
         raise RuntimeError("Cerberus: אין csrftoken בדף הכניסה")
-    r = http.post(f"{host}/login/user", data={"r": "", "username": user, "password": password,
+    r = http.post(f"{CERBERUS}/login/user", data={"r": "", "username": user, "password": password,
                                                    "Submit": "Sign in", "csrftoken": m.group(1)})
     if urlparse(r.url).path.startswith("/login") or not _CSRF.search(r.text):
         raise RuntimeError(f"Cerberus: הכניסה עם המשתמש {user} נדחתה")
     csrf = _CSRF.search(r.text).group(1)
-    r = http.post(f"{host}/file/json/dir", data={"iDisplayLength": 100000, "sSearch": PREFIX[kind],
+    r = http.post(f"{CERBERUS}/file/json/dir", data={"iDisplayLength": 100000, "sSearch": PREFIX[kind],
                                                      "cd": folder, "csrftoken": csrf})
     try:
         rows = r.json().get("aaData", [])
@@ -165,7 +164,7 @@ def list_cerberus(http, spec, kind, day):
             continue
         if spec.get("chain_id") and chain_id_of(name) and chain_id_of(name) != spec["chain_id"]:
             continue  # קובץ של רשת אחרת שנפל לתיקייה
-        out.append((name, f"{host}/file/d/{prefix}{quote(name)}"))
+        out.append((name, f"{CERBERUS}/file/d/{prefix}{quote(name)}"))
     return _newest_first(out)
 
 
@@ -356,8 +355,8 @@ LISTERS = {"cerberus": list_cerberus, "bina": list_bina, "laib": list_laib, "shu
            "kt": list_kt, "citymarket": list_citymarket, "netiv": list_netiv}
 
 
-def _c(user, chain_id, password="", folder="/", host=""):
-    return {"engine": "cerberus", "user": user, "chain_id": chain_id, "password": password, "folder": folder, "host": host}
+def _c(user, chain_id, password="", folder="/"):
+    return {"engine": "cerberus", "user": user, "chain_id": chain_id, "password": password, "folder": folder}
 
 
 def _b(prefix):
@@ -385,7 +384,8 @@ SOURCES = {
     # מ-22.12.2026 סופר קופיקס מפורסמת תחת המשתמש של רמי לוי; הסינון לפי מספר הרשת משאיר רק את הקבצים שלה
     "COFIX": _c("RamiLevi", "7291056200008"),
     "POLIZER": _c("politzer", "7291059100008"),
-    "STOP_MARKET": _c("Stop_Market", "7290639000004", host="https://url.retail.publishedprices.co.il"),
+    # הסיסמה מתחילה ב-^ (באתר המשרד היא מוצגת מימין לשמאל ונראית כאילו ה-^ בסוף)
+    "STOP_MARKET": _c("Stop_Market", "7290639000004", "^KQ7Ir8"),
     "FRESH_MARKET_AND_SUPER_DOSH": _c("freshmarket", "7290876100000", "0nhzR8e"),
     "SALACH_DABACH": _c("SalachD", "7290526500006", "12345"),
     "SUPER_YUDA": _c("yuda_ho", "7290058177776", "QBC49ut"),  # מ-22.12 הקבצים בתיקייה הראשית, לא ב-/Yuda

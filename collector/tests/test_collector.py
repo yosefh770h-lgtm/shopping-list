@@ -810,13 +810,7 @@ def test_cerberus_login_and_listing(monkeypatch):
     assert login["username"] == "yuda_ho" and login["csrftoken"] == "T1"
     assert calls[2][2]["csrftoken"] == "T2" and calls[2][2]["cd"] == "/Yuda" and calls[2][2]["sSearch"] == "Price"
     assert login["password"] == "QBC49ut" and sources.SOURCES["SUPER_YUDA"]["folder"] == "/"
-    # סטופ מרקט עברה לשרת retail — כל הבקשות והקישורים להורדה הולכים לשם
-    calls.clear()
-    got = sources.list_cerberus(FakeHttp(), sources.SOURCES["STOP_MARKET"] | {"chain_id": "7290058140886"},
-                                "price", dt.date(2026, 10, 25))
-    host = "https://url.retail.publishedprices.co.il"
-    assert all(c[1].startswith(host) for c in calls)
-    assert got[0][1] == host + "/file/d/Price7290058140886-001-202610250600.gz"
+    assert sources.SOURCES["STOP_MARKET"]["password"] == "^KQ7Ir8"
     # סופר קופיקס תחת המשתמש של רמי לוי, רק הקבצים עם מספר הרשת שלה
     assert sources.SOURCES["COFIX"]["user"] == "RamiLevi" and sources.SOURCES["COFIX"]["chain_id"] == "7291056200008"
 
