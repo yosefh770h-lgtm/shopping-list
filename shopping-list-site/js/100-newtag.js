@@ -24,7 +24,8 @@ const NEW100=[
   {id:'devs101',  v:42, sel:'[data-me104acct="devs"]', via:['#btnMenu','.r2pc','#r2av','.mesec[data-k="me9acct"] .mest']},
   {id:'pic104',   v:50, sel:'.mehero .mehi>b', hit:'#me104av', via:['#btnMenu','.r2pc','#r2av']},
   {id:'tel104',   v:50, sel:'.mesec[data-k="me104tel"] .mest', hit:'.mesec[data-k="me104tel"]', via:['#btnMenu','.r2pc','#r2av']},
-  {id:'hrpts104', v:50, sel:'[data-hrpts]'}
+  {id:'hrpts104', v:50, sel:'[data-hrpts]'},
+  {id:'act105',   v:51, sel:'#boNav [data-s="activity"]', via:['#boNavToggle']}
 ];
 const DAYS=45;
 const L=(he,en)=>typeof prefs!=='undefined'&&prefs.lang==='en'?en:he;

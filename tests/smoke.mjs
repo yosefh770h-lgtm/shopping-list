@@ -249,6 +249,45 @@ await test('בק אופיס: תפריט בקבוצות, כל הלשוניות ה
   await ctx.close();
 });
 
+await test('👀 מה אנשים עושים: כניסות (גם אורחים), מחוברים עכשיו ופעולות — במסך אחד ובקבוצה משלו', async () => {
+  for (const [vp, dark, nm] of [[{ width: 1366, height: 900 }, false, 'מחשב'], [{ width: 390, height: 844 }, false, 'טלפון'], [{ width: 390, height: 844 }, true, 'טלפון-כהה']]) {
+    const { ctx, page, errors } = await newPage({ viewport: vp, scale: process.env.SHOTS ? 2 : 1 });
+    const now = Date.now(), iso = (m) => new Date(now - m * 60000).toISOString();
+    const D = {
+      'rpc:staff_visits_page': [
+        { kind: 'visit', at: iso(3), user_id: 'u1', name: 'משתמש א', src: 'direct', landing: '', referrer: '', device: 'אפליקציה APK · טלפון · Android' },
+        { kind: 'visit', at: iso(6), user_id: null, src: 'whatsapp', landing: '', referrer: '', device: 'אתר · טלפון · Android · Chrome ·(L)' },
+        { kind: 'visit', at: iso(8), user_id: null, src: 'google', landing: '', referrer: '', device: 'אתר · טלפון · iOS · Safari ·(G)' },
+        { kind: 'signup', at: iso(12), user_id: 'u2', name: 'משתמש ב', src: 'whatsapp', landing: '', referrer: '', device: 'אתר · מחשב · Windows · Chrome' }],
+      activity_log: [
+        { user_id: 'u1', name: 'משתמש א', action: 'check_item', detail: 'חלב · רשימה ראשית', created_at: iso(2) },
+        { user_id: 'u1', name: 'משתמש א', action: 'errand_add', detail: 'דואר', created_at: iso(4) },
+        { user_id: 's1', name: 'צוות', action: 'bo_view', detail: 'users', created_at: iso(5) },
+        { user_id: 'u2', name: 'משתמש ב', action: 'share', detail: 'whatsapp · רשימה', created_at: iso(10) }],
+      profiles: [{ id: 'u1', name: 'משתמש א', last_seen: iso(1) }] };
+    await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'owner@x.com', email_confirmed_at: 'x', app_metadata: { yam_owner: true } }; if (document.body.classList) document.body.classList.toggle('dark', false); openBO('activity'); }, D);
+    if (dark) await page.evaluate(() => document.body.classList.add('dark'));
+    await page.waitForSelector('#actl18 .tl18', { timeout: 8000 });
+    const r = await page.evaluate(() => {
+      const grp = [...document.querySelectorAll('#boNav .bogrp')].find((g) => g.querySelector('[data-s="activity"]'));
+      return { txt: document.querySelector('#boMain').textContent, grp: grp ? grp.querySelector('.bogh').textContent : '', inGrp: grp ? [...grp.querySelectorAll('button[data-s]')].map((b) => b.dataset.s) : [], btn: document.querySelector('#boNav [data-s="activity"]').textContent };
+    });
+    assert(r.grp.includes('מה אנשים עושים') && r.btn.includes('מה אנשים עושים'), 'הקבוצה בתפריט: ' + r.grp + ' / ' + r.btn);
+    assert(r.inGrp.includes('guests') && r.inGrp.indexOf('guests') === r.inGrp.indexOf('activity') + 1, 'מבקרים לא בקבוצה: ' + r.inGrp.join(','));
+    assert(r.txt.includes('נכנס/ה לאתר') && r.txt.includes('הצטרף/ה לאתר') && r.txt.includes('אורח/ת נכנס/ה בלי חשבון') && r.txt.includes('הגיע/ה לעמוד הכניסה ולא נכנס/ה'), 'כניסות לא מוצגות');
+    assert(r.txt.includes('סימן/ה שנקנה') && r.txt.includes('שיתף/ה') && r.txt.includes('עכשיו באתר') && r.txt.includes('מחוברים עכשיו'), 'פעולות/מחוברים חסרים');
+    assert(!r.txt.includes('bo_view') && !/(\(L\)|\(G\))/.test(r.txt), 'דברים פנימיים מוצגים');
+    // לחיצה על "אורחים" מסננת את ציר הזמן לכניסות בלבד
+    await page.click('[data-ag="visit"]'); await page.waitForTimeout(150);
+    const tl = await page.locator('#actl18').textContent();
+    assert(tl.includes('אורח/ת') && !tl.includes('סימן/ה שנקנה'), 'סינון כניסות');
+    await page.click('[data-ag=""]');
+    if (process.env.SHOTS) { await page.evaluate(() => { document.querySelector('#boMain').scrollTop = 0; window.scrollTo(0, 0); }); await page.screenshot({ path: process.env.SHOTS + '/מה-אנשים-עושים-' + nm + '.png', fullPage: false }); }
+    assert(!errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+});
+
 await test('שיתוף בבועה (וואטסאפ, ג׳ימייל, מייל, SMS, העתקה) + קישור שפותח את מה ששותף', async () => {
   const { ctx, page, errors } = await newPage();
   await page.evaluate((D) => { sb = __stub(D); authUser = { id: 'me', email: 'x@y.z' }; }, DATA);
