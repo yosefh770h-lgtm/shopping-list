@@ -802,14 +802,14 @@ def test_cerberus_login_and_listing(monkeypatch):
                 {"fname": "Price7290000000000-001-202610250500.gz", "type": "file"},
                 {"fname": "sub", "type": "folder"}]})
 
-    got = sources.list_cerberus(FakeHttp(), sources.SOURCES["SUPER_YUDA"] | {"chain_id": "7290058140886"},
+    got = sources.list_cerberus(FakeHttp(), sources.SOURCES["SUPER_YUDA"] | {"chain_id": "7290058140886", "folder": "/Yuda"},
                                 "price", dt.date(2026, 10, 25))
     assert [n for n, _ in got] == ["Price7290058140886-001-202610250600.gz", "Price7290058140886-001-202610250500.gz"]
     assert got[0][1] == "https://url.publishedprices.co.il/file/d/Yuda/Price7290058140886-001-202610250600.gz"
     login = calls[1][2]
     assert login["username"] == "yuda_ho" and login["csrftoken"] == "T1"
     assert calls[2][2]["csrftoken"] == "T2" and calls[2][2]["cd"] == "/Yuda" and calls[2][2]["sSearch"] == "Price"
-    assert login["password"] == "QBC49ut"
+    assert login["password"] == "QBC49ut" and sources.SOURCES["SUPER_YUDA"]["folder"] == "/"
     # סטופ מרקט עברה לשרת retail — כל הבקשות והקישורים להורדה הולכים לשם
     calls.clear()
     got = sources.list_cerberus(FakeHttp(), sources.SOURCES["STOP_MARKET"] | {"chain_id": "7290058140886"},

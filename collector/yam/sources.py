@@ -388,7 +388,7 @@ SOURCES = {
     "STOP_MARKET": _c("Stop_Market", "7290639000004", host="https://url.retail.publishedprices.co.il"),
     "FRESH_MARKET_AND_SUPER_DOSH": _c("freshmarket", "7290876100000", "0nhzR8e"),
     "SALACH_DABACH": _c("SalachD", "7290526500006", "12345"),
-    "SUPER_YUDA": _c("yuda_ho", "7290058177776", "QBC49ut", "/Yuda"),
+    "SUPER_YUDA": _c("yuda_ho", "7290058177776", "QBC49ut"),  # מ-22.12 הקבצים בתיקייה הראשית, לא ב-/Yuda
     "YELLOW": _c("Paz", "7290644700005", "lfpQ5@b"),
     "GOOD_PHARM": _b("goodpharm"),
     "BAREKET": _b("superbareket"),
