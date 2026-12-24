@@ -2153,3 +2153,23 @@ def test_plain_milk_before_variants(built):
     got = candidates(api.con(), "חלב", k=20, stores=[store])
     assert all(got.index("7290000000103") < got.index(x) for x in ("7290000000101", "7290000000102", "7290000000104", "7290000000105", "7290000000106", "7290000000107"))
     assert candidates(api.con(), "חלב עיזים", k=5, stores=[store])[0] == "7290000000102"
+
+
+def test_full_run_quiet_chain_not_in_summary(tmp_path, monkeypatch):
+    """סופר קופיקס בלי קובץ טרי לא נכנסת לסיכום היומי ולא מקבלת התראה נפרדת; רשת אחרת בלי קובץ — כן."""
+    from yam import run, scrape
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(scrape, "download", lambda *a, **k: (0, []))
+    monkeypatch.setattr(scrape, "cleanup", lambda *a: None)
+    monkeypatch.setattr(run.geo, "geocode_cities", lambda *a, **k: 0)
+    monkeypatch.setattr(run.logos, "refresh", lambda *a, **k: 0)
+    monkeypatch.setattr(run.C, "enabled_chains", lambda cfg, known=None: ["COFIX", "NETIV_HASED"])
+    msgs = []
+    for _ in range(run.FAIL_DAYS):  # גם ביום ה-FAIL_DAYS, שבו נשלחת ההתראה הנפרדת
+        r = run.Runner("full")
+        r.supa = FakeSupa()
+        r.run()
+        msgs += [str(m) for m in r.supa.rows.get("client_errors", [])]
+    assert any("1 מתוך 2" in m and "נתיב החסד" in m for m in msgs), msgs
+    assert any("ימים ברצף" in m for m in msgs), msgs
+    assert all("סופר קופיקס" not in m and "COFIX" not in m for m in msgs), msgs
