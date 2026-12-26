@@ -66,6 +66,21 @@
   <div id="sResults"></div>
 </section>
 
+<section id="vChat" hidden>
+  <div class="srow">
+    <div class="chatWho"><span data-i="chat"></span><b id="chatName"></b></div>
+    <button id="btnChatSite" class="btn sec sm" data-i="external" title="פתיחת השיחה בבק אופיס">באתר</button>
+    <button id="btnChatBack" class="btn sec">חזרה</button>
+  </div>
+  <div id="chatLog" class="chatLog" aria-live="polite"></div>
+  <textarea id="inChat" rows="3" maxlength="4000" placeholder="כתבו תשובה ללקוח..." aria-label="תשובה ללקוח"></textarea>
+  <div class="row">
+    <button id="btnChatSend" class="btn grow" data-i="send">שליחה</button>
+  </div>
+  <p id="chatErr" class="err" role="alert"></p>
+  <p class="note">התשובה נשמרת בצ׳אט באתר בדיוק כמו תשובה מהבק אופיס, והלקוח מקבל עליה התראה. Ctrl+Enter שולח.</p>
+</section>
+
 <section id="vSettings" hidden>
   <h3>על מה להתריע</h3>
   <div id="kindBoxes" class="checks"></div>

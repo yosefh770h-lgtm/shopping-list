@@ -124,6 +124,38 @@ export async function rest(path, retried) {
   return data;
 }
 
+// ---------- צ׳אט עם לקוחות: קריאה ותשובה ישר מהתוסף (מנהלים בלבד, ההרשאה נאכפת בשרת) ----------
+// כמו בבק אופיס: הודעה שמנהל מוסיף לשיחה של משתמש נשמרת בשרת כתשובה מהצוות, והמשתמש מקבל עליה התראה
+async function restSend(method, path, body, retried) {
+  const s = await refresh(false);
+  const res = await tfetch(SB_URL + '/rest/v1/' + path, {
+    method, headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401 && !retried) { await refresh(true); return restSend(method, path, body, true); }
+  if (!res.ok) { const d = await res.json().catch(() => null); throw new ApiError((d && (d.message || d.hint)) || ('HTTP ' + res.status), (d && d.code) || res.status); }
+}
+// msgRef = מזהה הודעה מהעדכונים. מחזיר את המשתמש ואת 40 ההודעות האחרונות בשיחה (מהישנה לחדשה)
+export async function chatThread(msgRef) {
+  const m = await rest('support_messages?select=user_id&id=eq.' + encodeURIComponent(msgRef));
+  if (!m || !m[0]) throw new ApiError('ההודעה כבר לא קיימת (אולי השיחה נמחקה)', 'gone');
+  return chatLoad(m[0].user_id);
+}
+export async function chatLoad(uid) {
+  const u = encodeURIComponent(uid);
+  const rows = (await rest('support_messages?select=id,from_staff,author_name,body,image,created_at&user_id=eq.' + u + '&order=created_at.desc&limit=40')) || [];
+  rows.reverse();
+  const cust = rows.find(r => !r.from_staff);
+  // מסמנים שהצוות קרא, כמו כשפותחים את השיחה בבק אופיס
+  if (rows.some(r => !r.from_staff)) restSend('PATCH', 'support_messages?user_id=eq.' + u + '&from_staff=eq.false&read_by_staff=eq.false', { read_by_staff: true }).catch(() => {});
+  return { uid, name: (cust && cust.author_name) || 'משתמש/ת', msgs: rows.map(r => ({ ...r, image: !!r.image })) };
+}
+export async function chatSend(uid, text) {
+  const body = String(text || '').trim().slice(0, 4000);
+  if (!body) throw new ApiError('צריך לכתוב משהו', 'empty');
+  await restSend('POST', 'support_messages', { user_id: uid, body });
+}
+
 // ---------- חיפוש מוצרים ומחירים (כמו בחיפוש המחירים באתר: לפי שם או ברקוד) ----------
 const normQ = s => String(s || '').replace(/['’`׳"]/g, '').replace(/\s+/g, ' ').trim();
 // ברקוד = התאמה מדויקת. טקסט = כל מילה צריכה להופיע בשם ("חלב תנובה" ימצא גם "חלב 3% תנובה")

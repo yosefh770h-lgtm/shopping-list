@@ -159,3 +159,13 @@ body.alert main{padding:12px}
 /* קפיצה לסוג מסוים ברשימת "לאישור עכשיו" */
 @keyframes flash{0%,50%{box-shadow:0 0 0 3px #e0b100}100%{box-shadow:none}}
 .card.flash{animation:flash 2.2s ease-out}
+
+/* צ׳אט עם לקוח */
+.chatWho{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:15px}
+.chatWho b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatLog{display:flex;flex-direction:column;gap:6px;max-height:330px;overflow-y:auto;background:var(--soft);border-radius:var(--r);padding:10px;margin:8px 0}
+.msg{max-width:85%;padding:7px 10px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}
+.msg.staff{align-self:flex-end;background:var(--info-bg);color:var(--text)}
+.msg .mt{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.msg .img{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:12px}
+#inChat{width:100%;resize:vertical;min-height:64px;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--field);color:var(--text)}
