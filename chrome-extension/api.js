@@ -47,7 +47,7 @@ export function siteUrl(settings, section, item) {
   return base + '/#admin' + (section ? '-' + section : '') + (item && item.kind && item.ref ? '&item=' + item.kind + ':' + encodeURIComponent(item.ref) : '');
 }
 
-export class ApiError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
+export class ApiError extends Error { constructor(msg, code, status) { super(msg); this.code = code; this.status = status; } }
 
 // כל בקשה לשרת עם הגבלת זמן. בלי זה בקשה אחת שנתקעה (רשת / סינון) עצרה את כל הבדיקות של התוסף
 // עד שהדפדפן נסגר — ולכן התוסף "הפסיק להתעדכן"
@@ -64,7 +64,7 @@ async function authFetch(path, body) {
     method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error_description || data.msg || data.message || ('HTTP ' + res.status), data.error_code || data.error || res.status);
+  if (!res.ok) throw new ApiError(data.error_description || data.msg || data.message || ('HTTP ' + res.status), data.error_code || data.error || res.status, res.status);
   return data;
 }
 
@@ -84,7 +84,14 @@ async function refresh(force) {
     if (!force && s.expires_at * 1000 - Date.now() > 90000) return s;
     try { return await storeSession(await authFetch('token?grant_type=refresh_token', { refresh_token: s.refresh_token }), s.email); }
     catch (e) {
-      if (e.code === 'refresh_token_not_found' || e.code === 'refresh_token_already_used' || e.code === 'session_not_found' || e.code === 400 || e.code === 'invalid_grant') { await clearLocal(); throw new ApiError('צריך להתחבר שוב', 'no_session'); }
+      // השרת דחה את קוד הרענון (פג / בוטל / התנתקו ממכשיר אחר) — כל תשובת 4xx חוץ מעומס (429).
+      // קודם נבדקו רק שמות שגיאה מסוימים, ושגיאה כמו "Refresh token is not valid" השאירה את התוסף תקוע
+      if ((e.status >= 400 && e.status < 500 && e.status !== 429) || /refresh_token|session_not_found|invalid_grant/.test(String(e.code))) {
+        const now = await getSession();
+        // אם בינתיים נשמר קוד חדש (התחברות מחדש בחלון אחר) — לא מוחקים אותו
+        if (now && now.refresh_token !== s.refresh_token) return now;
+        await clearLocal(); throw new ApiError('צריך להתחבר שוב', 'no_session');
+      }
       throw e;
     }
   };

@@ -31,7 +31,12 @@ function pendingChip(k, n) {
 
 async function render() {
   const session = await getSession();
-  if (!session) { $('#who').textContent = 'התראות ואישורים'; view('vLogin'); return; }
+  if (!session) {
+    $('#who').textContent = 'התראות ואישורים'; view('vLogin');
+    const { lastError } = await chrome.storage.local.get('lastError');
+    if (lastError === 'צריך להתחבר שוב' && !$('#loginErr').textContent) $('#loginErr').textContent = 'ההתחברות פגה — צריך להתחבר שוב';
+    return;
+  }
   const st = await chrome.storage.local.get(['role', 'events', 'pending', 'lastPoll', 'lastError', 'mfa']);
   if (st.mfa && !st.role) { $('#who').textContent = session.email; showMfa(st.mfa); return; }
   const settings = await getSettings();
