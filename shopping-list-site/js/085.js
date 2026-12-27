@@ -76,7 +76,7 @@ function dwWords(w){
   if(w.what==='words')return String(w.words||'').split(/[,\n،]/).map(x=>norm(x.trim())).filter(n=>n.length>=2);
   return null;}
 function dwMatch(p,words){if(!words)return true;const n=norm(p.name||'');return words.some(x=>n.includes(x)||x.split(' ').every(t=>t&&n.includes(t)));}
-async function dwCheck(force){const w=state.dealWatch;
+async function dwCheck(force){const w=state&&state.dealWatch;
   if(window.dwNative85&&dwNative85())return 0; /* אפליקציה 2.2 בודקת ברקע בעצמה (js/088-native22.js) */
   if(!w||!w.on||!Array.isArray(w.stores)||!w.stores.length||!nearDealsOn())return 0;
   if(!force&&(document.hidden||Date.now()-(w.at||0)<55*60000))return 0;

@@ -31,7 +31,7 @@
 
   /* בעל החשבון שינה מה משותף — השותף עובר לתצוגה החדשה לבד (בדיקה פעם בדקה ובכל חזרה לאפליקציה) */
   let lastChk=0;
-  async function recheck(){if(!state.merge||!sb||!authUser||document.hidden)return;const now=Date.now();if(now-lastChk<20000)return;lastChk=now;
+  async function recheck(){if(!state||!state.merge||!sb||!authUser||document.hidden)return;const now=Date.now();if(now-lastChk<20000)return;lastChk=now;
     const m=await mergeFetch20();const g=m&&m.guest;if(!g||g.code!==state.follow)return;
     const mine=isPartner()?roomAcc15.share:null;
     if(shareSig(g.share)!==shareSig(mine)){stopCloud();clearInterval(roomPoll15);resetSynced();save(true);await startCloud();render();try{applyPermsUi15();}catch(e){}

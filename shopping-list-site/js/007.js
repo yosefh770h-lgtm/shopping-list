@@ -5,7 +5,7 @@ const DAY_MS=86400000;
 const dayName=d=>T('יום '+DAYS[d],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d]);
 /* בזמני הזמנה — במקום "שבת": מוצאי שבת */
 const orderDayName=d=>+d===6?T('מוצאי שבת','Saturday night'):dayName(d);
-function meData(){state.me=Object.assign({address:{},stores:[],orders:[],providers:[]},state.me||{});['stores','orders','providers'].forEach(k=>{if(!Array.isArray(state.me[k]))state.me[k]=[];});if(!state.me.address||typeof state.me.address!=='object')state.me.address={};return state.me;}
+function meData(){if(!state)return {address:{},stores:[],orders:[],providers:[]};state.me=Object.assign({address:{},stores:[],orders:[],providers:[]},state.me||{});['stores','orders','providers'].forEach(k=>{if(!Array.isArray(state.me[k]))state.me[k]=[];});if(!state.me.address||typeof state.me.address!=='object')state.me.address={};return state.me;}
 function meSave(){meData().ts=Date.now();save();}
 
 /* ---------- הרגלי קנייה: לומדים מההיסטוריה איפה קונים כל מוצר ובאיזו תדירות ---------- */

@@ -27,10 +27,10 @@ startCloud=async function(){
       flash('🔗 '+T('האיחוד עם '+(was.host||'')+' הסתיים — חזרת לחשבון שלך','The account merge ended — back to your own account'));}}
   return _m20StartCloud.apply(this,arguments);};
 /* האיחוד בוטל ממכשיר אחר / ע"י בעל החשבון — בודקים פעם בדקה */
-setInterval(async()=>{if(document.hidden||!state.merge||!sb||!authUser)return;const m=await mergeFetch20();
+setInterval(async()=>{if(document.hidden||!state||!state.merge||!sb||!authUser)return;const m=await mergeFetch20();
   if(m&&!(m.guest&&m.guest.code===state.merge.code)){stopCloud();await startCloud();render();}},60000);
 /* כפתור "שיתוף רשימה" הישן מנתק בלי לשאול — כשהחשבון מאוחד פותחים את מסך האיחוד */
-document.addEventListener('click',e=>{if(state.merge&&e.target.closest('#cloudBtn')){e.preventDefault();e.stopImmediatePropagation();openMerge20();}},true);
+document.addEventListener('click',e=>{if(state&&state.merge&&e.target.closest('#cloudBtn')){e.preventDefault();e.stopImmediatePropagation();openMerge20();}},true);
 
 const MERGE_ERR20={bad:T('הקוד לא נכון או שפג תוקפו. בקשו קוד חדש 🙂','Wrong or expired code'),self:T('זה הקוד שלך עצמך 🙂','This is your own code'),
   already:T('החשבון שלך כבר מאוחד עם חשבון אחר','Your account is already merged'),is_host:T('חשבונות אחרים מאוחדים לחשבון שלך. כדי להתאחד לחשבון אחר — קודם מבטלים אותם.','Other accounts are merged into yours'),
