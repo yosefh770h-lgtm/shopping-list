@@ -1,7 +1,6 @@
 
 /* עיצוב 2.0 — המבנה של ההדמיה (טלפון / מחשב). לא משנה פעולות: רק מזיז את אותם כפתורים ומוסיף כותרת וכרטיסים */
 (function(){
-  if(!document.body.classList.contains('r2'))return;
   const $=s=>document.querySelector(s),root=document.documentElement,app=$('.app'),tabs=$('.tabs'),hrow=$('.app>header .hrow'),hb=$('.app>header .hbtns');
   const tt=(he,en)=>typeof T==='function'?T(he,en):he;
   /* תוויות הלשוניות: קצרות בתחתית, מלאות בתפריט העליון */

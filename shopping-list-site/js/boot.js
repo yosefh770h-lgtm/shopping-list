@@ -1,5 +1,17 @@
 (function(){function done(){var s=document.getElementById('bootHide');if(!s)return;s.remove();try{if(window.th36Apply&&window.th36Get)th36Apply(th36Get());}catch(e){}}
-document.addEventListener('DOMContentLoaded',done);setTimeout(done,15000);})();
+  /* 🧊 דצמבר 2026: כשהשרת מתעכב, ה-Service Worker פותח את העותק השמור של הדף ומסמן אותו (data-swc ב-<html>, ראו homeNet ב-sw.js).
+     העותק הזה יכול להיות גרסה קודמת של האתר — ואז רגע אחרי שהוא הופיע הדף נטען מחדש לגרסה החדשה, וראו לשנייה את "האתר הישן".
+     לכן בעותק כזה מסך הפתיחה נשאר עד שה-Service Worker אומר שהעותק עדכני (yam-cache-ok),
+     או שיש גרסה חדשה (yam-new-version — 006.js טוען מחדש, ומסך הפתיחה נשאר עד שהיא עולה). לכל היותר 3 שניות, ובלי קליטה — מיד */
+  var wait=false,ready=false;
+  function go(){ready=true;if(!wait)done();}
+  try{if(document.documentElement.hasAttribute('data-swc')&&navigator.onLine!==false&&navigator.serviceWorker){wait=true;
+    var free=function(){if(!wait)return;wait=false;if(ready)done();};
+    navigator.serviceWorker.addEventListener('message',function(e){var d=e.data||{};
+      if(d.type==='yam-cache-ok')free();else if(d.type==='yam-new-version')setTimeout(free,2500);});
+    try{navigator.serviceWorker.startMessages();}catch(e){}
+    setTimeout(free,3000);}}catch(e){wait=false;}
+document.addEventListener('DOMContentLoaded',go);setTimeout(done,15000);})();
 /* 🎨 ערכת הצבעים ומצב כהה מהפעם הקודמת — עוד לפני שמשהו מצויר, כדי שלא יעלה קודם "כחול כהה" ורק אחר כך הערכה שבחרתם.
    ⚙️ וגם "הכפתורים בצד" (מלאי, לבית, קבלה) למי שבחר להציג אותם — שלא יופיעו לשנייה וייעלמו */
 (function(){try{var b=document.body,d=JSON.parse(localStorage.getItem('yam_boot36')||'null');

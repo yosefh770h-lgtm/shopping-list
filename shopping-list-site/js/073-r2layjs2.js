@@ -1,6 +1,5 @@
 
 (function(){
-  if(!document.body.classList.contains('r2'))return;
   const $=s=>document.querySelector(s),tt=(he,en)=>typeof T==='function'?T(he,en):he;
   const money=v=>'₪ '+Math.round(v).toLocaleString('he-IL');
   const ph=(t,s)=>'<div class="r2ph"><h2>'+esc(t)+'</h2>'+(s?'<div>'+esc(s)+'</div>':'')+'</div>';

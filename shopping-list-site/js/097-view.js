@@ -8,7 +8,7 @@ const V=window.VIEW97;
 
 /* ---------- 1. מסך הכניסה ---------- */
 const lg=$('#login'),card=$('#login .lcard');
-if(lg&&card&&document.body.classList.contains('r2')&&!$('#lMail97')){
+if(lg&&card&&!$('#lMail97')){
   card.insertAdjacentHTML('beforeend',
     '<button type="button" id="lMail97">'+tt('התחברות עם מייל','Sign in with email')+'</button>'+
     '<div id="lOr97">'+tt('או','or')+'</div>'+
