@@ -77,7 +77,7 @@
       if(!data.length){box.innerHTML='<p class="muted">עוד לא נשלחו התראות מכאן.</p>';return;}
       box.innerHTML='<div class="tw" tabindex="0" role="region" aria-label="התראות שנשלחו"><table><thead><tr><th>מתי</th><th>ההודעה</th><th>למי</th><th>הגיע ל</th></tr></thead><tbody>'+
         data.map(r=>'<tr><td style="white-space:nowrap">'+esc(new Date(r.created_at).toLocaleString('he-IL'))+'</td><td>'+(r.important?'<span class="plk" title="מגיעה גם למי שכיבה התראות ברקע">⚠️ חשובה</span> ':'')+'<b>'+esc(r.title)+'</b>'+(r.body?'<br><small>'+esc(r.body)+'</small>':'')+'</td>'+
-          '<td>'+AUD[r.audience]+(r.audience!=='all'?'<br><small>'+(r.users||[]).map(u=>esc(who(u))).join(', ')+'</small>':'')+'</td><td style="white-space:nowrap">📱 '+(cnt[r.id]||0)+' טלפונים</td></tr>').join('')+'</tbody></table></div>'+
+          '<td>'+(r.below_ver?'📣 רק למי שעוד לא על <span dir="ltr">'+esc(r.below_ver)+'</span>':AUD[r.audience])+(r.audience!=='all'?'<br><small>'+(r.users||[]).map(u=>esc(who(u))).join(', ')+'</small>':'')+'</td><td style="white-space:nowrap">📱 '+(cnt[r.id]||0)+' טלפונים</td></tr>').join('')+'</tbody></table></div>'+
         '<p class="muted" style="margin-top:6px">"הגיע ל" — כמה טלפונים כבר קיבלו את ההתראה. טלפון בודק כשהאפליקציה פתוחה, וברקע כל רבע שעה עד כמה שעות (תלוי בחיסכון הסוללה בטלפון).</p>';}
     function chips(){const c=m.querySelector('#nch69');if(!c)return;
       c.innerHTML=pick.length?pick.map(id=>'<span class="plk" style="display:inline-flex;gap:6px;align-items:center;margin:2px">'+esc(who(id))+'<button type="button" class="btn sec" style="padding:0 6px" data-nx69="'+id+'" aria-label="הסרה">✕</button></span>').join(''):'<span class="muted">עוד לא נבחרו משתמשים</span>';
@@ -87,6 +87,7 @@
     m.innerHTML='<div class="card"><h2>📲 התראה לטלפון</h2>'+
       '<p class="muted">כותבים הודעה, והיא מגיעה כהתראה בטלפון למי שבחרת, גם כשהאפליקציה סגורה. ההתראה מגיעה בבדיקה הבאה של הטלפון, תוך רבע שעה בערך. בשבת ובלילה (22:00 עד 07:00) היא מחכה ומגיעה אחר כך.</p>'+
       '<p class="muted">✨ כותבים <b>{שם}</b> וזה מתחלף בשם של כל משתמש. למשל: "{שם}, עוד מעט נגמרים המבצעים". זה עובד באפליקציה 1.9 ומעלה. משתמש מסוים אפשר לבחור רק אם הוא מחובר לחשבון באפליקציה.</p></div>'+
+      '<div class="card" id="rm69"><h2>📣 תזכורת לעדכן את האפליקציה</h2><p class="muted">טוען…</p></div>'+
       '<div class="card"><h2>✍️ התראה חדשה</h2>'+
       '<label for="nt169">כותרת</label><input id="nt169" maxlength="80" placeholder="למשל: {שם}, עוד מעט נגמרים המבצעים ⏰">'+
       '<label for="nb69">הודעה (לא חובה)</label><textarea id="nb69" maxlength="400" rows="2" style="width:100%" placeholder="למשל: המבצעים של השבוע נגמרים הערב"></textarea>'+
@@ -98,7 +99,24 @@
       '<div class="card" style="background:var(--bg);margin-top:8px"><b>👀 כך זה ייראה בטלפון:</b><div class="v26card" id="npv69" style="margin-top:6px"></div></div>'+
       '<button class="btn" id="ngo69" style="margin-top:10px">📲 לשלוח</button></div>'+
       '<div class="card"><h2>📋 התראות שנשלחו</h2><div id="nl69"></div></div>';
-    chips();pv();list();m.oninput=pv;
+    /* 📣 תזכורת לעדכן: התראה רק לטלפונים שעדיין על גרסה ישנה (below_ver). מי שעדכן לא מקבל. לכל היותר פעם בשבוע */
+    let rmLatest='',rmN=0;
+    async function remind(){const box=m.querySelector('#rm69');if(!box)return;const h='<h2>📣 תזכורת לעדכן את האפליקציה</h2>';
+      const pubV=window.apkVer57?await apkVer57():null;rmLatest=pubV&&pubV.version?String(pubV.version):'';
+      if(!VER.test(rmLatest)){box.innerHTML=h+'<p class="muted">⚠️ לא הצלחתי לקרוא מה הגרסה האחרונה של האפליקציה.</p>';return;}
+      const {data,error}=await sb.rpc('app_old_versions',{p_latest:rmLatest});
+      if(error){box.innerHTML=h+'<p class="muted">⚠️ '+(/app_old_versions|function/.test(error.message)?'צריך להריץ את קוד ה-SQL של התזכורת ב-Supabase':esc(error.message))+'</p>';return;}
+      const old=Array.isArray(data&&data.old)?data.old:[],last=data&&data.last?new Date(data.last):null;rmN=old.reduce((a,x)=>a+(+x.phones||0),0);
+      const wait=last&&Date.now()-last<7*864e5?Math.ceil((last.getTime()+7*864e5-Date.now())/864e5):0;
+      box.innerHTML=h+'<p class="muted">שולח התראה רק לטלפונים שעדיין על גרסה ישנה (מחוברים לחשבון, נפתחו ב-60 הימים האחרונים). מי שכבר עדכן לא מקבל כלום. לחיצה על ההתראה פותחת את חלון העדכון, ואחרי העדכון מופיע "מה חדש". אפשר לשלוח פעם בשבוע לכל היותר.</p>'+
+        (old.length?'<div class="tw" tabindex="0" role="region" aria-label="טלפונים לפי גרסה"><table><thead><tr><th>גרסה</th><th>טלפונים</th></tr></thead><tbody><tr><td><b dir="ltr">'+esc(rmLatest)+'</b> (העדכנית)</td><td>✅ כבר מעודכנים</td></tr>'+
+          old.map(x=>'<tr><td dir="ltr">'+esc(x.ver)+'</td><td>📱 '+(+x.phones||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+          '<p><b>יקבלו את התזכורת: '+rmN+' טלפונים</b></p>'+
+          '<label for="rmi69" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="rmi69" checked style="width:20px;height:20px;flex:none;margin:0"><span>⚠️ להגיע גם למי שכיבה "התראות ברקע" (אפליקציה 2.3 ומעלה)</span></label>'+
+          '<div class="card" style="background:var(--bg);margin-top:8px"><b>👀 כך זה ייראה בטלפון:</b><div class="v26card" style="margin-top:6px"><b>יש גרסה חדשה לאפליקציה</b><br>מומלץ לעדכן. לחיצה כאן תעדכן ותראה לך מה חדש.</div></div>'+
+          (wait?'<p class="muted">⏳ תזכורת נשלחה ב-'+esc(last.toLocaleDateString('he-IL'))+'. אפשר לשלוח שוב בעוד '+wait+' ימים.</p>':'<button class="btn" id="rmgo69" style="margin-top:10px">📣 לשלוח תזכורת ל-'+rmN+' טלפונים</button>')
+         :'<p>✅ כל הטלפונים המחוברים כבר על הגרסה האחרונה ('+esc(rmLatest)+').</p>');}
+    chips();pv();list();remind();m.oninput=pv;
     const add=()=>{const q=m.querySelector('#nq69'),v=q.value.trim();if(!v)return;const mm=v.match(/<([^>]+)>\s*$/),key=(mm?mm[1]:v).toLowerCase();
       const u=users.find(x=>(x.email||'').toLowerCase()===key||x.id===key)||users.find(x=>(x.name||'').trim()===v);
       if(!u){flash('לא נמצא משתמש כזה');return;}if(!pick.includes(u.id))pick.push(u.id);q.value='';chips();pv();};
@@ -106,6 +124,11 @@
     m.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
       if(d.nau69){aud=d.nau69;m.querySelectorAll('[data-nau69]').forEach(x=>{const on=x.dataset.nau69===aud;x.classList.toggle('sec',!on);x.setAttribute('aria-checked',on);});chips();pv();return;}
       if(d.nx69){pick=pick.filter(x=>x!==d.nx69);chips();pv();return;}
+      if(b.id==='rmgo69'){const important=!!(m.querySelector('#rmi69')||{}).checked;
+        if(!(await uiConfirm('לשלוח תזכורת לעדכן ל-'+rmN+' טלפונים שעדיין לא על גרסה '+rmLatest+'?')))return;
+        b.disabled=true;const {error}=await sb.from('app_notices').insert({title:'יש גרסה חדשה לאפליקציה',body:'מומלץ לעדכן. לחיצה כאן תעדכן ותראה לך מה חדש.',url:'/?appupdate=1',audience:'all',users:[],below_ver:rmLatest,...(important?{important:true}:{})});b.disabled=false;
+        if(error){flash('⚠️ '+(/below_ver/.test(error.message)?'צריך להריץ את קוד ה-SQL של התזכורת ב-Supabase':error.message));return;}
+        flash('📣 נשלח! מגיע לטלפונים תוך רבע שעה בערך');remind();list();return;}
       if(b.id==='ngo69'){const title=m.querySelector('#nt169').value.trim(),body=m.querySelector('#nb69').value.trim(),url=m.querySelector('#nu69').value,important=!!m.querySelector('#nim69').checked;
         if(!title){flash('כתבו כותרת');return;}if(aud!=='all'&&!pick.length){flash('בחרו לפחות משתמש אחד');return;}
         if(!(await uiConfirm((important?'⚠️ הודעה חשובה — ':'')+'לשלוח התראה לטלפון\n'+AUD[aud]+(aud!=='all'?':\n'+pick.map(who).join(', '):'')+'?\n\n'+title+(body?'\n'+body:''))))return;

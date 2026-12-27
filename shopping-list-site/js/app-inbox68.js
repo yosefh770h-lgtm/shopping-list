@@ -10,7 +10,9 @@
   const _nat=window.yamNat66;
   window.yamNat66=function(kind,a){if(kind==='token'){tok=String(a||'');link();return;}return _nat&&_nat.apply(this,arguments);};
   async function link(){if(!tok||!sb||!authUser||authUser.is_anonymous||linkedFor===authUser.id)return;
-    try{const {data,error}=await sb.rpc('app_device_register',{p_token:tok});if(!error&&data==='ok'){linkedFor=authUser.id;A.inboxOn(true);}}catch(e){}}
+    try{const {data,error}=await sb.rpc('app_device_register',{p_token:tok});if(!error&&data==='ok'){linkedFor=authUser.id;A.inboxOn(true);
+      /* 📣 גרסת האפליקציה של הטלפון — כדי ש"תזכורת לעדכן" מהבק אופיס תגיע רק למי שעוד לא עדכן */
+      const v=(navigator.userAgent.match(/YamShoppingApp\/([0-9.]+)/)||[])[1];if(v)sb.rpc('app_device_ver',{p_token:tok,p_ver:v}).then(()=>{},()=>{});}}catch(e){}}
   const ask=()=>{if(!authUser||authUser.is_anonymous)return;if(tok)link();else try{A.inboxLink();}catch(e){}};
   {const _s=onSignedIn;onSignedIn=async function(){const r=await _s.apply(this,arguments);setTimeout(ask,3000);return r;};}
   setTimeout(ask,6000);
