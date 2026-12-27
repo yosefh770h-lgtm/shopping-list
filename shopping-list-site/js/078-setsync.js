@@ -66,7 +66,7 @@
 
 /* 👥 הצטרפו לחשבון המשותף ממכשיר אחר (למשל בדפדפן) כשהאפליקציה כבר פתוחה — בחזרה אליה מתחברים לבד */
 (function(){let last=0;
-  document.addEventListener('visibilitychange',async()=>{if(document.hidden||!sb||!authUser||state.follow||state.merge)return;
+  document.addEventListener('visibilitychange',async()=>{if(document.hidden||!sb||!authUser||!state||state.follow||state.merge)return;
     const now=Date.now();if(now-last<60000)return;last=now;
     try{const pk=await mySharedRoom15();if(pk&&!state.follow){stopCloud();await startCloud();render();applyPermsUi15();}}catch(e){}});
 })();

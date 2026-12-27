@@ -4390,6 +4390,8 @@ begin
   if coalesce(p_msg, '') ~* 'CSP[^:]*: script-src.*netfree\.[a-z]+' then return; end if;
   -- וגם קוד שמסנן מדביק בתוך הדף (inline). בדפים שלנו אין קוד כזה, אז אם הוא לא נוצר מקובץ js שלנו — הוא מבחוץ
   if coalesce(p_msg, '') ~* 'CSP[^:]*: script-src[a-z-]* inline$' and coalesce(p_src, '') !~* '\.m?js([?#:]|$)' then return; end if;
+  -- עותק של האתר שרץ בתוך מסגרת (about:srcdoc), לא מהאתר עצמו — גם מעותקים ישנים שכבר שולחים
+  if coalesce(p_src, '') ~* 'about:(srcdoc|blank)' then return; end if;
   insert into public.client_errors(user_id, msg, src, ua, ver, app_ver, device, dev)
   values (auth.uid(), left(coalesce(p_msg, ''), 500), left(coalesce(p_src, ''), 300), left(coalesce(p_ua, ''), 200), left(coalesce(p_ver, ''), 12),
           left(regexp_replace(coalesce(p_app, ''), '[^0-9.]', '', 'g'), 12),

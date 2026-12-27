@@ -62,7 +62,8 @@ window.errCtx=errCtx;
   const IGN=/ResizeObserver loop|^Script error\.?$|Non-Error promise rejection|AbortError|Load failed|Failed to fetch|NetworkError|extension:\/\//i;
   /* נובמבר 2026: בוטים של מנועי חיפוש (Googlebot מצייר את הדף כמו "כרום באנדרואיד", ולפעמים מדלג על קבצים) — לא נרשמים ביומן */
   const BOT=window.YAM_BOT_RX=/Googlebot|Google-InspectionTool|Storebot-Google|AdsBot|Mediapartners-Google|APIs-Google|Google-Read-Aloud|Chrome-Lighthouse|HeadlessChrome|bingbot|BingPreview|YandexBot|DuckDuckBot|Baiduspider|Applebot|facebookexternalhit|Bytespider|GPTBot|ClaudeBot|PetalBot|SemrushBot|AhrefsBot|crawler|spider/i;
-  const isBot=BOT.test(navigator.userAgent||'');
+  /* דצמבר 2026: עותק של האתר שרץ בתוך מסגרת (about:srcdoc) ולא מהאתר עצמו — בלי אחסון, ולכן כל הקוד נופל. זו לא תקלה אצלנו, לא נרשם ביומן */
+  const isBot=BOT.test(navigator.userAgent||'')||/^about:/.test(location.href);
   /* קובץ js שלא נטען (נרשם ב-index.html, window.__jsFail): נרשמת תקלה אחת ברורה, וה"חסר רכיב" / "לפני הגדרה" שנובעים ממנו לא נרשמים */
   const CASC=/is not defined|before initialization|Can't find variable/i;let failSent=false;
   const jsFail=()=>{const f=window.__jsFail;if(!f||!f.length||failSent)return;failSent=true;post('קובץ קוד לא נטען: '+Array.from(new Set(f)).join(', '),'script load');};
