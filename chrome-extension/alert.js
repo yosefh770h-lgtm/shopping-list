@@ -19,6 +19,8 @@ async function render() {
 
 document.addEventListener('click', async e => {
   const act = e.target.closest('[data-act]'); if (act) { onActClick(act); return; }
+  const ch = e.target.closest('[data-chat]');
+  if (ch) { chrome.windows.create({ url: 'popup.html?chat=' + encodeURIComponent(ch.dataset.chat), type: 'popup', width: 420, height: 640 }); return; }
   const o = e.target.closest('[data-open]'), c = e.target.closest('[data-close]');
   if (o || c) {
     const q = await queue(), i = Number((o || c).dataset[o ? 'open' : 'close']), ev = q[i];

@@ -47,7 +47,7 @@ export function siteUrl(settings, section, item) {
   return base + '/#admin' + (section ? '-' + section : '') + (item && item.kind && item.ref ? '&item=' + item.kind + ':' + encodeURIComponent(item.ref) : '');
 }
 
-export class ApiError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
+export class ApiError extends Error { constructor(msg, code, status) { super(msg); this.code = code; this.status = status; } }
 
 // כל בקשה לשרת עם הגבלת זמן. בלי זה בקשה אחת שנתקעה (רשת / סינון) עצרה את כל הבדיקות של התוסף
 // עד שהדפדפן נסגר — ולכן התוסף "הפסיק להתעדכן"
@@ -64,7 +64,7 @@ async function authFetch(path, body) {
     method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error_description || data.msg || data.message || ('HTTP ' + res.status), data.error_code || data.error || res.status);
+  if (!res.ok) throw new ApiError(data.error_description || data.msg || data.message || ('HTTP ' + res.status), data.error_code || data.error || res.status, res.status);
   return data;
 }
 
@@ -84,7 +84,14 @@ async function refresh(force) {
     if (!force && s.expires_at * 1000 - Date.now() > 90000) return s;
     try { return await storeSession(await authFetch('token?grant_type=refresh_token', { refresh_token: s.refresh_token }), s.email); }
     catch (e) {
-      if (e.code === 'refresh_token_not_found' || e.code === 'refresh_token_already_used' || e.code === 'session_not_found' || e.code === 400 || e.code === 'invalid_grant') { await clearLocal(); throw new ApiError('צריך להתחבר שוב', 'no_session'); }
+      // השרת דחה את קוד הרענון (פג / בוטל / התנתקו ממכשיר אחר) — כל תשובת 4xx חוץ מעומס (429).
+      // קודם נבדקו רק שמות שגיאה מסוימים, ושגיאה כמו "Refresh token is not valid" השאירה את התוסף תקוע
+      if ((e.status >= 400 && e.status < 500 && e.status !== 429) || /refresh_token|session_not_found|invalid_grant/.test(String(e.code))) {
+        const now = await getSession();
+        // אם בינתיים נשמר קוד חדש (התחברות מחדש בחלון אחר) — לא מוחקים אותו
+        if (now && now.refresh_token !== s.refresh_token) return now;
+        await clearLocal(); throw new ApiError('צריך להתחבר שוב', 'no_session');
+      }
       throw e;
     }
   };
@@ -115,6 +122,38 @@ export async function rest(path, retried) {
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError((data && (data.message || data.hint)) || ('HTTP ' + res.status), (data && data.code) || res.status);
   return data;
+}
+
+// ---------- צ׳אט עם לקוחות: קריאה ותשובה ישר מהתוסף (מנהלים בלבד, ההרשאה נאכפת בשרת) ----------
+// כמו בבק אופיס: הודעה שמנהל מוסיף לשיחה של משתמש נשמרת בשרת כתשובה מהצוות, והמשתמש מקבל עליה התראה
+async function restSend(method, path, body, retried) {
+  const s = await refresh(false);
+  const res = await tfetch(SB_URL + '/rest/v1/' + path, {
+    method, headers: { apikey: SB_KEY, Authorization: 'Bearer ' + s.access_token, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify(body),
+  });
+  if (res.status === 401 && !retried) { await refresh(true); return restSend(method, path, body, true); }
+  if (!res.ok) { const d = await res.json().catch(() => null); throw new ApiError((d && (d.message || d.hint)) || ('HTTP ' + res.status), (d && d.code) || res.status); }
+}
+// msgRef = מזהה הודעה מהעדכונים. מחזיר את המשתמש ואת 40 ההודעות האחרונות בשיחה (מהישנה לחדשה)
+export async function chatThread(msgRef) {
+  const m = await rest('support_messages?select=user_id&id=eq.' + encodeURIComponent(msgRef));
+  if (!m || !m[0]) throw new ApiError('ההודעה כבר לא קיימת (אולי השיחה נמחקה)', 'gone');
+  return chatLoad(m[0].user_id);
+}
+export async function chatLoad(uid) {
+  const u = encodeURIComponent(uid);
+  const rows = (await rest('support_messages?select=id,from_staff,author_name,body,image,created_at&user_id=eq.' + u + '&order=created_at.desc&limit=40')) || [];
+  rows.reverse();
+  const cust = rows.find(r => !r.from_staff);
+  // מסמנים שהצוות קרא, כמו כשפותחים את השיחה בבק אופיס
+  if (rows.some(r => !r.from_staff)) restSend('PATCH', 'support_messages?user_id=eq.' + u + '&from_staff=eq.false&read_by_staff=eq.false', { read_by_staff: true }).catch(() => {});
+  return { uid, name: (cust && cust.author_name) || 'משתמש/ת', msgs: rows.map(r => ({ ...r, image: !!r.image })) };
+}
+export async function chatSend(uid, text) {
+  const body = String(text || '').trim().slice(0, 4000);
+  if (!body) throw new ApiError('צריך לכתוב משהו', 'empty');
+  await restSend('POST', 'support_messages', { user_id: uid, body });
 }
 
 // ---------- חיפוש מוצרים ומחירים (כמו בחיפוש המחירים באתר: לפי שם או ברקוד) ----------

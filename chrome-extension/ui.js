@@ -42,6 +42,7 @@ const P = {
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   alert: 'M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0M12 9v4M12 17h.01',
   camera: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
+  send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
   box: 'M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7M3.3 7L12 12l8.7-5M12 22V12',
 };
 export const icon = (name, cls = '') => '<svg class="i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + (P[name] || P.bell) + '"/></svg>';
@@ -72,6 +73,13 @@ export function actionsHtml(e) {
 // לאיזה פריט הלחיצה קופצת בבק אופיס
 export const itemAttr = e => e.ref ? ' data-item="' + esc(e.kind + '|' + e.ref) + '"' : '';
 
+// הודעה מלקוח בצ׳אט: כפתור "השבה ללקוח" (באותה שורה של "טופל" אם יש)
+function withReply(e, acts) {
+  if (e.kind !== 'chat' || !e.ref) return acts;
+  const btn = '<button class="btn sm" data-chat="' + esc(String(e.ref)) + '">' + icon('chat') + '<span>השבה ללקוח</span></button>';
+  return acts ? acts.replace(/<\/div>$/, btn + '</div>').replace('class="btn sm" data-act', 'class="btn sm sec" data-act') : '<div class="acts">' + btn + '</div>';
+}
+
 // כרטיס עדכון אחד. opts: { isNew, openBtn, extra }
 export function eventCard(e, opts = {}) {
   const k = kindOf(e.kind);
@@ -81,7 +89,7 @@ export function eventCard(e, opts = {}) {
     '<div class="t">' + esc(e.title) + '</div>' +
     (e.detail ? '<div class="d">' + esc(e.detail) + '</div>' : '') +
     (e.who ? '<div class="who">' + icon('user') + esc(e.who) + '</div>' : '') +
-    actionsHtml(e) + (opts.extra || '') + '</li>';
+    withReply(e, actionsHtml(e)) + (opts.extra || '') + '</li>';
 }
 
 // לחיצה על אישור/דחייה. דחייה/מחיקה — רק בלחיצה שנייה ("בטוח?")

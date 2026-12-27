@@ -1,8 +1,8 @@
 // חלון התוסף: כניסה, מה ממתין לאישור, עדכונים אחרונים, חיפוש מחירים והגדרות
-import { login, logout, verifyMfa, getSession, getSettings, saveSettings, siteUrl, KINDS, ROLE_NAMES, kindsForRole, rpc, getSeen, checkUpdate, searchPrices, searchProducts, groupPrices, DEFAULT_SITE } from './api.js';
+import { login, logout, verifyMfa, getSession, getSettings, saveSettings, siteUrl, KINDS, ROLE_NAMES, kindsForRole, rpc, getSeen, checkUpdate, chatThread, chatLoad, chatSend, searchPrices, searchProducts, groupPrices, DEFAULT_SITE } from './api.js';
 import { $, esc, icon, paintIcons, kindOf, eventCard, onActClick, itemAttr } from './ui.js';
 
-const VIEWS = ['vLogin', 'vMfa', 'vMain', 'vSearch', 'vSettings'];
+const VIEWS = ['vLogin', 'vMfa', 'vMain', 'vSearch', 'vSettings', 'vChat'];
 const OLD_DAYS = 30;
 const send = msg => chrome.runtime.sendMessage(msg).catch(() => null);
 let filter = '';
@@ -31,13 +31,18 @@ function pendingChip(k, n) {
 
 async function render() {
   const session = await getSession();
-  if (!session) { $('#who').textContent = 'התראות ואישורים'; view('vLogin'); return; }
+  if (!session) {
+    $('#who').textContent = 'התראות ואישורים'; view('vLogin');
+    const { lastError } = await chrome.storage.local.get('lastError');
+    if (lastError === 'צריך להתחבר שוב' && !$('#loginErr').textContent) $('#loginErr').textContent = 'ההתחברות פגה — צריך להתחבר שוב';
+    return;
+  }
   const st = await chrome.storage.local.get(['role', 'events', 'pending', 'lastPoll', 'lastError', 'mfa']);
   if (st.mfa && !st.role) { $('#who').textContent = session.email; showMfa(st.mfa); return; }
   const settings = await getSettings();
   const kinds = kindsForRole(st.role);
   $('#who').textContent = session.email + (ROLE_NAMES[st.role] ? ' · ' + ROLE_NAMES[st.role] : '');
-  if (current() === 'vSettings' || current() === 'vSearch') return;
+  if (current() === 'vSettings' || current() === 'vSearch' || current() === 'vChat') return;
   if (current() !== 'vMain') view('vMain');
 
   const pend = Object.entries(st.pending || {}).filter(([k, n]) => kinds.includes(k) && n > 0);
@@ -85,6 +90,7 @@ async function loadTodo() {
 // ---------- לחיצות ----------
 document.addEventListener('click', e => {
   const act = e.target.closest('[data-act]'); if (act) { e.stopPropagation(); onActClick(act, loadTodo); return; }
+  const ch = e.target.closest('[data-chat]'); if (ch) { e.stopPropagation(); openChat(ch.dataset.chat); return; }
   // לחיצה על סוג למעלה: קופץ לפריטים מהסוג הזה ברשימת "לאישור עכשיו" (ואם אין שם — פותח את המסך באתר)
   const pk = e.target.closest('[data-pk]'); const first = pk && $('#todo [data-tk="' + pk.dataset.pk + '"]');
   if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'start' }); first.classList.remove('flash'); void first.offsetWidth; first.classList.add('flash'); return; }
@@ -218,6 +224,40 @@ $('#btnRefresh').onclick = async () => {
   await send({ type: 'poll' }); await render(); await loadTodo(); b.disabled = false;
 };
 
+// ---------- צ׳אט עם לקוח: קוראים את השיחה ועונים ישר מהתוסף ----------
+let chat = null, chatRef = '';
+const fromUrl = new URLSearchParams(location.search).get('chat'); // נפתח מהחלון הקופץ כחלון נפרד
+function drawChat() {
+  const log = $('#chatLog');
+  log.innerHTML = chat.msgs.length ? chat.msgs.map(m => '<div class="msg' + (m.from_staff ? ' staff' : '') + '">' +
+    (m.image ? '<span class="img">' + icon('camera') + 'תמונה (אפשר לראות באתר)</span>' : '') + esc(m.body || '') +
+    '<span class="mt">' + (m.from_staff ? esc(m.author_name || 'הצוות') + ' · ' : '') + esc(new Date(m.created_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</span></div>').join('')
+    : '<p class="muted">אין הודעות בשיחה</p>';
+  log.scrollTop = log.scrollHeight;
+}
+async function openChat(ref) {
+  chatRef = ref; chat = null;
+  view('vChat'); $('#chatName').textContent = 'טוען...'; $('#chatLog').innerHTML = ''; $('#chatErr').textContent = '';
+  try { chat = await chatThread(ref); $('#chatName').textContent = chat.name; drawChat(); $('#inChat').focus(); }
+  catch (err) { $('#chatName').textContent = ''; $('#chatErr').textContent = err.message || 'שגיאה'; }
+}
+const closeChat = () => { if (fromUrl) window.close(); else backToMain(); };
+$('#btnChatBack').onclick = closeChat;
+$('#btnChatSite').onclick = () => openSite('support', chatRef ? { kind: 'chat', ref: chatRef } : null);
+$('#btnChatSend').onclick = async () => {
+  const b = $('#btnChatSend'), txt = $('#inChat').value;
+  if (!chat || !txt.trim()) return;
+  b.disabled = true; $('#chatErr').textContent = '';
+  try {
+    await chatSend(chat.uid, txt);
+    $('#inChat').value = '';
+    chat = await chatLoad(chat.uid); drawChat();
+    send({ type: 'poll' });
+  } catch (err) { $('#chatErr').textContent = /images_admin_only|42501|row-level|forbidden/.test(err.message + err.code) ? 'אין הרשאה לענות בצ׳אט (רק מנהלים)' : (err.message || 'השליחה נכשלה'); }
+  finally { b.disabled = false; }
+};
+$('#inChat').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#btnChatSend').click(); } });
+
 // ---------- הגדרות ----------
 $('#btnSettings').onclick = async () => {
   if (current() === 'vSettings') { backToMain(); return; }
@@ -257,7 +297,7 @@ chrome.storage.onChanged.addListener(ch => {
   prevUnread = unread || 0;
   await chrome.storage.local.set({ unread: 0 });  // פתחו את החלון = ראו את החדשים
   await render();
-  if (await getSession()) { send({ type: 'poll' }).then(render); loadTodo(); }
+  if (await getSession()) { if (fromUrl) { await openChat(fromUrl); return; } send({ type: 'poll' }).then(render); loadTodo(); }
   const up = await checkUpdate();
   if (up) {
     $('#upd').hidden = false;
