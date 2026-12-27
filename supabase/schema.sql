@@ -9065,6 +9065,8 @@ begin
     select n.id, n.title, n.body, n.url, n.created_at, n.important from public.app_notices n
      where n.created_at > now() - interval '1 day'
        and (not coalesce(p_important_only, false) or n.important)
+       -- 📣 "תזכורת לעדכן": רק לטלפון שידוע שהוא על גרסה ישנה מ-below_ver (גרסה לא ידועה — לא מקבל)
+       and (n.below_ver = '' or (ok_tok and public.app_ver_num(public.app_device_ver_of(p_token)) between 1 and public.app_ver_num(n.below_ver) - 1))
        and (case when ok_tok then not exists (select 1 from public.app_notice_hits h where h.notice_id = n.id and h.token = p_token)
                  else n.created_at > coalesce(p_since, now()) end)
        and (n.audience = 'all' or (n.audience = 'only' and uid is not null and uid = any(n.users))
@@ -9099,6 +9101,45 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.my_app_bg() from public, anon;
 grant execute on function public.my_app_bg() to authenticated;
+
+-- 📣 דצמבר 2026: "תזכורת לעדכן את האפליקציה" — התראה רק לטלפונים שעדיין על גרסה ישנה.
+--    האתר בתוך האפליקציה רושם את גרסת האפליקציה של הטלפון (app_device_ver). טלפון שעוד לא נפתח מאז — הגרסה האחרונה שנראתה בחשבון (apk_active)
+alter table public.app_devices add column if not exists app_ver text not null default '';
+alter table public.app_notices add column if not exists below_ver text not null default '';
+alter table public.app_notices drop constraint if exists app_notices_below_ver_chk;
+alter table public.app_notices add constraint app_notices_below_ver_chk check (below_ver = '' or below_ver ~ '^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$');
+
+create or replace function public.app_device_ver(p_token text, p_ver text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or coalesce(p_ver, '') !~ '^[0-9]{1,3}(\.[0-9]{1,3}){1,2}$' then return; end if;
+  update public.app_devices set app_ver = p_ver where token = p_token and user_id = auth.uid() and app_ver is distinct from p_ver;
+end $$;
+revoke all on function public.app_device_ver(text, text) from public, anon;
+grant execute on function public.app_device_ver(text, text) to authenticated;
+
+create or replace function public.app_device_ver_of(p_token text) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce(nullif(d.app_ver, ''),
+           (select a.app_ver from public.apk_active a where a.user_id = d.user_id and a.app_ver <> '' order by a.day desc, a.last_at desc limit 1), '')
+    from public.app_devices d where d.token = p_token;
+$$;
+revoke all on function public.app_device_ver_of(text) from public, anon, authenticated;
+
+-- בבק אופיס: כמה טלפונים (שנפתחו ב-60 הימים האחרונים) על כל גרסה ישנה מ-p_latest, ומתי נשלחה התזכורת האחרונה
+create or replace function public.app_old_versions(p_latest text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('ver', v, 'phones', n) order by public.app_ver_num(v) desc), '[]'::jsonb) into r
+    from (select public.app_device_ver_of(d.token) as v, count(*)::int as n from public.app_devices d
+           where d.last_seen > now() - interval '60 days' group by 1) z
+   where public.app_ver_num(v) between 1 and public.app_ver_num(p_latest) - 1;
+  return jsonb_build_object('old', r, 'last', (select max(created_at) from public.app_notices where below_ver <> ''));
+end $$;
+revoke all on function public.app_old_versions(text) from public, anon;
+grant execute on function public.app_old_versions(text) to authenticated;
 
 -- בבק אופיס: לכמה טלפונים הגיעה כל התראה
 create or replace function public.app_notice_counts() returns table(notice_id uuid, phones int)
