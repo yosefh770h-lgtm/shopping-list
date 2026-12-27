@@ -81,7 +81,7 @@ window.addEventListener('hashchange',()=>{const h=location.hash||'';
 
 /* ⏰ תזכורות וסידורים בעיצוב 2.0: כניסה ברורה (כרטיס בבית שלי, גלולה ברשימה, כפתור ליד שיתוף במחשב) והחלון בסגנון החדש */
 (function(){
-  if(!document.body.classList.contains('r2')||typeof openErrands!=='function')return;
+  if(typeof openErrands!=='function')return;
   const $=s=>document.querySelector(s),tt=(he,en)=>typeof T==='function'?T(he,en):he;
   const TITLE=()=>tt('תזכורות וסידורים','Reminders & errands');
   const _os=openSheet;openSheet=function(){const sh=$('#v8Sheet');if(sh)sh.classList.remove('rem2');return _os.apply(this,arguments);};

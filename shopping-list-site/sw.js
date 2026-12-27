@@ -7,7 +7,7 @@ const CACHE = 'yam-shopping-v15';
 /* 🔌 ההתקנה בכבל מהמחשב (js/102-usb.js) שומרת כאן את הקוד שלה, רכיב החיבור ושתי האפליקציות העדכניות, כדי שאפשר להתקין בכבל גם כשהמחשב בלי אינטרנט.
    נפרד מ-CACHE: לא נמחק כשמחליפים גרסה של האתר */
 const USB_CACHE = 'yam-usb-offline';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/app-192.png', './icons/app-512.png', './privacy.html', './terms.html', './accessibility.html', './logo.png', './logo-2.svg', './vendor/fonts/fonts-2.css', './favicon.png', './cities-il.json'];
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/app-192.png', './icons/splash-logo.svg', './icons/app-512.png', './privacy.html', './terms.html', './accessibility.html', './logo.png', './logo-2.svg', './vendor/fonts/fonts-2.css', './favicon.png', './cities-il.json'];
 /* כמה זמן מחכים לשרת כשפותחים את האתר. בחנות עם קליטה חלשה מאוד — אחרי הזמן הזה נפתח העותק השמור,
    כדי שהרשימה לא "תיתקע" על מסך לבן. כשיש קליטה רגילה השרת עונה מהר, ותמיד נטענת הגרסה העדכנית */
 const NAV_TIMEOUT = 6000;
@@ -83,22 +83,30 @@ function homeNet(req, url, hit) {
     if (res.ok && res.type === 'basic') {
       storeHome(res.clone()).then(() => {
         const now = verOf(res);
-        if (!served || !old || !now || old === now) return;
-        return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) =>
-          list.forEach((c) => c.postMessage({ type: 'yam-new-version', served: old, latest: now })));
-      }).catch(() => null);
-    }
+        if (!served) return;
+        /* העותק השמור שנפתח הוא הגרסה העדכנית (או שאי אפשר לדעת) — מסך הפתיחה יכול לרדת */
+        if (!old || !now || old === now) return tell({ type: 'yam-cache-ok' });
+        return tell({ type: 'yam-new-version', served: old, latest: now });
+      }).catch(() => (served ? tell({ type: 'yam-cache-ok' }) : null));
+    } else if (served) tell({ type: 'yam-cache-ok' });
     return res;
   });
   return new Promise((resolve) => {
     let done = false;
-    const useHit = () => { if (!done) { done = true; served = true; resolve(hit); } };
+    /* העותק השמור מסומן (data-swc), כדי שמסך הפתיחה יישאר עד שיודעים אם הוא עדכני (ראו js/boot.js) */
+    const useHit = () => { if (!done) { done = true; served = true; resolve(marked(hit)); } };
     const t = setTimeout(useHit, HOME_TIMEOUT);
-    net.then((res) => { clearTimeout(t); if (done) return; done = true; resolve(res.ok || !hit ? res : hit); })
-      .catch(() => { clearTimeout(t); useHit(); });
+    net.then((res) => { clearTimeout(t); if (done) return; done = true; resolve(res.ok || !hit ? res : marked(hit)); })
+      .catch(() => { clearTimeout(t); useHit(); tell({ type: 'yam-cache-ok' }); });
   });
 }
 
+const tell = (msg) => self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => list.forEach((c) => c.postMessage(msg)));
+/* עותק של העמוד הראשי מהשמור, עם סימן data-swc ב-<html> (רק בעמוד שנפתח עכשיו; מה ששמור לא משתנה) */
+const marked = (hit) => hit.clone().text().then((html) => {
+  const h = new Headers(hit.headers); h.delete('content-length'); h.delete('content-encoding');
+  return new Response(html.replace(/<html\b/i, '<html data-swc="1"'), { status: hit.status, statusText: hit.statusText, headers: h });
+}, () => hit);
 /* אותה גרסה מקבלת ETag שונה לפי הדחיסה ("...-zstd" / "...-gzip") — מנקים, כדי שלא תצא הודעת "גרסה חדשה" בלי עדכון */
 const verOf = (r) => String((r && (r.headers.get('etag') || r.headers.get('last-modified'))) || '').replace(/^W\//, '').replace(/-(zstd|gzip|br|deflate)"$/, '"');
 

@@ -1,6 +1,5 @@
 
 (function(){
-  if(!document.body.classList.contains('r2'))return;
   const $=s=>document.querySelector(s),tt=(he,en)=>typeof T==='function'?T(he,en):he,m=$('#hMenu');if(!m)return;
   const inapp=document.documentElement.classList.contains('inapp')||/YamShoppingApp\//.test(navigator.userAgent||'');
   const nat=()=>{try{return window.YamApp&&typeof YamApp.appInfo==='function'?JSON.parse(YamApp.appInfo()||'{}'):null;}catch(e){return null;}};

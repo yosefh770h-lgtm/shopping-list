@@ -1,6 +1,5 @@
 
 (function(){
-  if(!document.body.classList.contains('r2'))return;
   const $=s=>document.querySelector(s),tt=(he,en)=>typeof T==='function'?T(he,en):he;
   /* יאמי — שקית ורודה עם פנים, כמו בהדמיה */
   const FACE='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M11 11V9a5 5 0 0 1 10 0v2" fill="none" stroke="#ec8aa8" stroke-width="2.4" stroke-linecap="round"/><rect x="5" y="10" width="22" height="18" rx="4" fill="#ec8aa8"/><circle cx="12.5" cy="17.5" r="1.6" fill="#1e3a5f"/><circle cx="19.5" cy="17.5" r="1.6" fill="#1e3a5f"/><path d="M12.5 21.5q3.5 3 7 0" fill="none" stroke="#1e3a5f" stroke-width="1.8" stroke-linecap="round"/></svg>';
