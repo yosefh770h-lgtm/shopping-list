@@ -2479,6 +2479,27 @@ do $$ declare r record; begin
 end $$;
 select 'PASS site watch alerts';
 
+-- 📧 התראות חריגות: נרשמות פעם אחת ביומן (גם כשיש כמה מנהלים), בלי הסיכום השבועי ובלי התראות רגילות. רק מנהל רואה
+do $$ declare u uuid := gen_random_uuid(); n0 int; begin
+  select count(*) into n0 from public.staff_alert_log;
+  perform public.push_enqueue(u, 'staff', '🚨 בדיקה', 'גוף', '/', 'alert:test_x');
+  perform public.push_enqueue(gen_random_uuid(), 'staff', '🚨 בדיקה', 'גוף', '/', 'alert:test_x');
+  perform public.push_enqueue(u, 'staff', 'סיכום', 'גוף', '/', 'alert:weekly_summary');
+  perform public.push_enqueue(u, 'deals', '🚨 בדיקה 2', 'גוף', '/', 'alert:test_y');
+  perform public.push_enqueue(u, 'staff', 'צאט', 'גוף', '/', 'staffchat:1');
+  if (select count(*) from public.staff_alert_log) <> n0 + 1 then raise exception 'FAIL staff_alert_log count %', (select count(*) from public.staff_alert_log) - n0; end if;
+  set local role anon;
+  begin perform public.staff_alerts_view(10); raise exception 'FAIL staff_alerts_view open to anon'; exception when insufficient_privilege then null; end;
+  begin perform 1 from public.staff_alert_log; raise exception 'FAIL staff_alert_log readable by anon'; exception when insufficient_privilege then null; end;
+  begin perform public.staff_alert_emails(); raise exception 'FAIL staff_alert_emails callable by anon'; exception when insufficient_privilege then null; end;
+  reset role;
+  set local role authenticated;
+  perform set_config('request.jwt.claim.sub', u::text, true);
+  begin perform public.staff_alerts_view(10); raise exception 'FAIL staff_alerts_view open to users'; exception when insufficient_privilege then null; end;
+  reset role;
+end $$;
+select 'PASS staff alert log';
+
 select tst.ok(true, 'ALL DONE');
 -- auth_user_state: only the server may call it
 do $$ begin

@@ -1459,6 +1459,10 @@ create or replace function public.push_enqueue(p_user uuid, p_kind text, p_title
 language plpgsql security definer set search_path = public as $$
 begin
   if p_user is null then return; end if;
+  -- 📧 התראה חריגה לצוות נרשמת גם ביומן ונשלחת במייל (staff_alert_note, בהמשך הקובץ)
+  if p_kind = 'staff' and to_regprocedure('public.staff_alert_note(text,text,text,text)') is not null then
+    execute 'select public.staff_alert_note($1, $2, $3, $4)' using p_tag, p_title, p_body, p_url;
+  end if;
   -- מכשיר שיכול לקבל: דפדפן עם Web Push, או טלפון עם האפליקציה (שמושכת את ההתראות דרך app_notices_for)
   if not exists (select 1 from public.push_subs where user_id = p_user)
      and not exists (select 1 from public.app_devices where user_id = p_user) then return; end if;
@@ -11007,7 +11011,7 @@ begin
           for extra in select distinct id::text from public.admin_ids() id loop
             perform public.push_enqueue(extra::uuid, 'staff', '✅ ' || label || ' חזר לעבוד',
               'היה למטה בערך ' || case when mins >= 120 then (mins / 60) || ' שעות' else mins || ' דקות' end || '.',
-              '/', 'alert:site_watch_' || w.k);
+              '/#admin-sysalerts', 'alert:site_watch_' || w.k || '_up');
           end loop;
           sent := sent + 1;
         end if;
@@ -11027,7 +11031,7 @@ begin
               '🚨 ' || label || ' לא עונה' || case when w.alerted_at is not null then ' כבר ' || case when mins >= 120 then (mins / 60) || ' שעות' else mins || ' דקות' end else '' end,
               w.last_err || '. ' || case w.k when 'site' then 'משתמשים לא יכולים להיכנס. כדאי לבדוק ב-Oracle שהשרת רץ (Start), ואז systemctl status caddy.'
                                              else 'השוואת המחירים לא עובדת. כדאי לבדוק את השרת ב-Oracle.' end,
-              '/#admin-dash', 'alert:site_watch_' || w.k);
+              '/#admin-sysalerts', 'alert:site_watch_' || w.k || '_down');
           end loop;
           update public.site_watch set alerted_at = now() where k = w.k;
           sent := sent + 1;
@@ -11046,3 +11050,58 @@ do $$ begin
     execute $c$select cron.schedule('yam-site-watch', '*/5 * * * *', 'select public.site_watch_check()')$c$;
   end if;
 exception when others then raise notice 'cron site watch: %', sqlerrm; end $$;
+
+-- 📧 התראות חריגות גם במייל, ויומן שלהן בבק אופיס (דצמבר 2026). פוש לבד לא מספיק — לא תמיד הטלפון ביד.
+-- כל התראה חריגה לצוות (push_enqueue עם kind 'staff' ותגית 'alert:…', חוץ מהסיכום השבועי) נרשמת פעם אחת ב-staff_alert_log,
+-- ופונקציית המייל (email, כל 5 דקות) שולחת אותה במייל למנהלים — גם בלילה, רק לא בשבת וביום טוב (נשלח במוצאי שבת).
+-- בבק אופיס ← ⚙️ מערכת ← 🚨 התראות מערכת: המצב של האתר ושרת המחירים עכשיו, וכל ההתראות האחרונות. נשמר 90 יום.
+create table if not exists public.staff_alert_log (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  tag text not null default '',
+  title text not null default '',
+  body text not null default '',
+  url text not null default '',
+  mailed_at timestamptz,
+  mail_err text not null default ''
+);
+create index if not exists staff_alert_log_at on public.staff_alert_log (at desc);
+create index if not exists staff_alert_log_mail on public.staff_alert_log (id) where mailed_at is null;
+alter table public.staff_alert_log enable row level security;
+revoke all on public.staff_alert_log from public, anon, authenticated;
+grant all on public.staff_alert_log to service_role;
+grant usage, select on sequence public.staff_alert_log_id_seq to service_role;
+
+create or replace function public.staff_alert_note(p_tag text, p_title text, p_body text, p_url text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(p_tag, '') not like 'alert:%' or p_tag = 'alert:weekly_summary' then return; end if;
+  -- push_enqueue נקרא פעם לכל מנהל — נרשם רק פעם אחת
+  if exists (select 1 from public.staff_alert_log l where l.tag = p_tag and l.title = left(coalesce(p_title, ''), 120) and l.at > now() - interval '5 minutes') then return; end if;
+  insert into public.staff_alert_log(tag, title, body, url)
+  values (left(p_tag, 120), left(coalesce(p_title, ''), 120), left(coalesce(p_body, ''), 500), left(coalesce(p_url, ''), 300));
+  delete from public.staff_alert_log where at < now() - interval '90 days';
+end $$;
+revoke all on function public.staff_alert_note(text, text, text, text) from public, anon, authenticated;
+
+-- למי שולחים: המיילים של המנהלים (כמו מי שמקבל את הפוש). רק פונקציית המייל (service_role)
+create or replace function public.staff_alert_emails() returns setof text
+language sql stable security definer set search_path = public, auth as $$
+  select distinct lower(u.email) from auth.users u where u.id in (select public.admin_ids()) and coalesce(u.email, '') <> '';
+$$;
+revoke all on function public.staff_alert_emails() from public, anon, authenticated;
+grant execute on function public.staff_alert_emails() to service_role;
+
+-- בבק אופיס: המצב עכשיו + ההתראות האחרונות (מנהלים בלבד)
+create or replace function public.staff_alerts_view(p_limit int default 100) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'forbidden' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'watch', coalesce((select jsonb_agg(jsonb_build_object('k', w.k, 'fails', w.fails, 'down_since', w.down_since, 'last_ok', w.last_ok, 'last_err', w.last_err) order by w.k) from public.site_watch w), '[]'::jsonb),
+    'alerts', coalesce((select jsonb_agg(x order by (x->>'id')::bigint desc) from (
+       select jsonb_build_object('id', l.id, 'at', l.at, 'tag', l.tag, 'title', l.title, 'body', l.body, 'url', l.url, 'mailed_at', l.mailed_at, 'mail_err', l.mail_err) x
+         from public.staff_alert_log l order by l.id desc limit greatest(1, least(coalesce(p_limit, 100), 300))) t), '[]'::jsonb));
+end $$;
+revoke all on function public.staff_alerts_view(int) from public, anon;
+grant execute on function public.staff_alerts_view(int) to authenticated;

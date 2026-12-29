@@ -111,6 +111,21 @@ async deleted(){
   $('#boMain').innerHTML='<div class="card"><h2>🗑️ חשבונות שנמחקו ('+rows.length+')</h2>'+(rows.length?'<p class="muted">מחקו בעצמם: '+self+' · נמחקו ע״י הצוות: '+(rows.length-self)+'</p>':'')+
     '<p class="muted">נשמרים רק השם, המייל, מתי ומי מחק. נמחק לבד אחרי 24 חודשים (כתוב למשתמש בחלון המחיקה ובמדיניות הפרטיות).</p>'+body+'</div>';
 },
+/* ---------- 🚨 התראות מערכת: האם האתר ושרת המחירים עונים עכשיו (Supabase בודק כל 5 דקות), וכל ההתראות החריגות שנשלחו לצוות — גם במייל (supabase/schema.sql ← staff_alert_log) ---------- */
+async sysalerts(){
+  const {data,error}=await sb.rpc('staff_alerts_view',{p_limit:150});
+  const w=(data&&data.watch)||[],al=(data&&data.alerts)||[];
+  const name={site:'🌐 האתר yamshopping.com',prices:'🛰️ שרת המחירים'};
+  const ago=t=>{if(!t)return '—';const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'עכשיו':m<60?'לפני '+m+' דק׳':m<1440?'לפני '+Math.round(m/60)+' שעות':fmt(t);};
+  const st=error?'<p class="muted">⚠️ אין הרשאה, או שצריך להריץ את קוד ה-SQL.</p>':!w.length?'<p class="muted">הבדיקה עוד לא התחילה לפעול.</p>':
+    '<div class="tw"><table><thead><tr><th>מה</th><th>מצב</th><th>תשובה תקינה אחרונה</th><th>פרטים</th></tr></thead><tbody>'+
+    w.map(x=>'<tr><td>'+esc(name[x.k]||x.k)+'</td><td>'+(x.fails>=2?'<b style="color:var(--bad,#c62828)">🔴 לא עונה'+(x.down_since?' מאז '+esc(fmt(x.down_since)):'')+'</b>':x.fails===1?'🟡 בדיקה אחת נכשלה':'🟢 עובד')+'</td><td>'+esc(ago(x.last_ok))+'</td><td>'+esc(x.last_err||'')+'</td></tr>').join('')+'</tbody></table></div>';
+  const list=error?'':!al.length?'<p class="muted">אין התראות חריגות. כשמשהו ייפול תקבלו פוש ומייל, והוא יופיע כאן.</p>':
+    '<div class="tw"><table><thead><tr><th>מתי</th><th>התראה</th><th>פרטים</th><th>מייל</th></tr></thead><tbody>'+
+    al.map(a=>'<tr><td>'+esc(fmt(a.at))+'</td><td>'+esc(a.title)+'</td><td>'+esc(a.body)+'</td><td>'+(a.mailed_at?'📧 נשלח':a.mail_err?'⚠️ '+esc(a.mail_err):'⏳ ממתין')+'</td></tr>').join('')+'</tbody></table></div>';
+  $('#boMain').innerHTML='<div class="card"><h2>🚨 התראות מערכת</h2><p class="muted">Supabase בודק כל 5 דקות שהאתר ושרת המחירים עונים. אחרי 10 דקות בלי תשובה נשלחים פוש ומייל למנהלים, תזכורת כל 3 שעות, והודעה כשזה חוזר. מיילים לא נשלחים בשבת וביום טוב.</p>'+st+'</div>'+
+    '<div class="card"><h2>📜 התראות אחרונות ('+al.length+')</h2><p class="muted">כל התראה חריגה לצוות (שרת שנפל, גיבוי שלא רץ, ניסיונות פריצה ועוד). נשמר 90 יום.</p>'+list+'</div>';
+},
 /* ---------- הבוט וה-AI ---------- */
 async bot(){
   const adm=isAdmin();
@@ -1222,7 +1237,7 @@ const BO_GROUPS=[
   ['👥','משתמשים וקשר',['users','deleted','support','broadcast','feedback','abuse','secondary','reporters','staff']],
   ['🏪','חנויות ומחירים',['chains','biz','bizreq','stores','posts','messages','prices','sources','products','categories','icons','ready']],
   ['🎨','האתר והבוט',['texts','content','ui','bot','ads','updates']],
-  ['⚙️','מערכת',['errors','backup','setup']]];
+  ['⚙️','מערכת',['sysalerts','errors','backup','setup']]];
 (function(){const nav=$('#boNav');if(!nav||nav.dataset.g18)return;nav.dataset.g18='1';
   if(!nav.querySelector('[data-s="clothing"]'))nav.insertAdjacentHTML('beforeend','<button data-s="clothing">👗 ביגוד והמלצות</button>');
   if(!nav.querySelector('[data-s="pending"]'))nav.insertAdjacentHTML('beforeend','<button data-s="pending">✅ ממתין לאישור <span class="bobadge" id="boPendN" hidden></span></button>');
@@ -1231,6 +1246,7 @@ const BO_GROUPS=[
   if(!nav.querySelector('[data-s="shield"]'))nav.insertAdjacentHTML('beforeend','<button data-s="shield">🛡️ חומת הגנה ובוטים <span class="bobadge" id="boShN" hidden></span></button>');
   /* 🚧 מצב שיפוצים — סגירת האתר לכולם בלחיצה (js/093-lockdown.js) */
   if(!nav.querySelector('[data-s="lockdown"]'))nav.insertAdjacentHTML('beforeend','<button data-s="lockdown">🚧 מצב שיפוצים</button>');
+  if(!nav.querySelector('[data-s="sysalerts"]'))nav.insertAdjacentHTML('beforeend','<button data-s="sysalerts">🚨 התראות מערכת</button>');
   if(!nav.querySelector('[data-s="deleted"]'))nav.insertAdjacentHTML('beforeend','<button data-s="deleted">🗑️ חשבונות שנמחקו</button>');
   if(!nav.querySelector('[data-s="scrapers"]'))nav.insertAdjacentHTML('beforeend','<button data-s="scrapers">🕵️ מי מעתיק מחירים</button>');
   const btns={};nav.querySelectorAll('button[data-s]').forEach(b=>btns[b.dataset.s]=b);
