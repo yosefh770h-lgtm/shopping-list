@@ -404,6 +404,47 @@ ${why}<br>
   return { html, text };
 }
 
+// ---------- 🚨 התראות חריגות לצוות במייל ----------
+// שבת ויום טוב: מהשקיעה בערב (פחות שעה וחצי, כמו המייל השבועי) עד 72 דקות אחרי השקיעה למחרת
+export function holyNow(d = new Date()): boolean {
+  const t = ilParts(d), today = holy(t.ymd), tomorrow = holy(nextYmd(t.ymd));
+  const set = sunset(t.ymd).getTime(), now = d.getTime();
+  return (!!today && now < set + AFTER_MIN * 6e4) || (!!tomorrow && now >= set - BEFORE_MIN * 6e4);
+}
+const escHtml = (x: string) => x.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+export function staffAlertMail(a: { title: string; body: string; url: string; at: string }) {
+  const link = SITE + (a.url && a.url.startsWith("/") ? a.url : "/#admin-sysalerts");
+  const when = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" }).format(new Date(a.at));
+  const text = `${a.title}\n\n${a.body}\n\nמתי: ${when}\n\nלפרטים בבק אופיס: ${link}\n\n— התראה אוטומטית מהמערכת של רשימת קניות (נשלחת רק למנהלים)`;
+  const html = `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:560px">` +
+    `<h2 style="margin:0 0 12px;font-size:20px">${escHtml(a.title)}</h2><p style="margin:0 0 12px">${escHtml(a.body)}</p>` +
+    `<p style="margin:0 0 16px;color:#666">מתי: ${escHtml(when)}</p>` +
+    `<p><a href="${escHtml(link)}" style="background:#2e7d32;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">לבק אופיס</a></p>` +
+    `<p style="color:#888;font-size:13px;margin-top:24px">התראה אוטומטית מהמערכת של רשימת קניות. נשלחת רק למנהלים.</p></div>`;
+  return { subject: "🚨 " + a.title.replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 110), html, text };
+}
+// deno-lint-ignore no-explicit-any
+async function staffAlertMails(admin: any, key: string): Promise<string> {
+  const { data: rows } = await admin.from("staff_alert_log").select("id,at,title,body,url").is("mailed_at", null)
+    .gt("at", new Date(Date.now() - 2 * 864e5).toISOString()).order("id").limit(10);
+  if (!rows?.length) return "";
+  const { data: to } = await admin.rpc("staff_alert_emails");
+  const rcpt = ((to || []) as unknown[]).map((x) => String(x)).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)).slice(0, 10);
+  if (!rcpt.length) { await admin.from("staff_alert_log").update({ mailed_at: new Date().toISOString(), mail_err: "אין מייל למנהלים" }).in("id", rows.map((r: { id: number }) => r.id)); return "alerts: no admin email"; }
+  let n = 0;
+  for (const a of rows) {
+    const m = staffAlertMail(a);
+    try {
+      await resendBatch(key, rcpt.map((e) => ({ from: "רשימת קניות - התראות <alerts@yamshopping.com>", to: [e], reply_to: "info@yamshopping.com", ...m })), "alert-" + a.id);
+      await admin.from("staff_alert_log").update({ mailed_at: new Date().toISOString(), mail_err: "" }).eq("id", a.id);
+      n++;
+    } catch (e) {
+      await admin.from("staff_alert_log").update({ mail_err: String((e as Error).message).slice(0, 300) }).eq("id", a.id);
+    }
+  }
+  return "alerts mailed: " + n;
+}
+
 // ---------- Resend ----------
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -1013,6 +1054,11 @@ Deno.serve(async (req) => {
     const now = new Date();
     const il = ilParts(now);
     const notes: string[] = [];
+    // 🚨 התראות חריגות לצוות (staff_alert_log): במייל מיד — גם בלילה ובלי מכסת המייל השבועי, רק לא בשבת וביום טוב
+    if (KEY && !holyNow(now)) {
+      const r = await staffAlertMails(admin, KEY);
+      if (r) notes.push(r);
+    }
     // א. טיוטה אוטומטית (ביום שנקבע, מ-09:00) — המנהל מקבל התראה ויכול לערוך עד יום השליחה
     if (cfg.auto && il.day === cfg.draft_day && il.hour >= 9) {
       const { count } = await admin.from("email_campaigns").select("id", { count: "exact", head: true }).eq("auto", true).gt("created_at", new Date(Date.now() - 5 * 864e5).toISOString());

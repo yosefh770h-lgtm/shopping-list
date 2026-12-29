@@ -61,6 +61,7 @@ function ilNow(d = new Date()) {
     .formatToParts(d).map((x) => [x.type, x.value]));
   return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday), mins: (Number(p.hour) % 24) * 60 + Number(p.minute) };
 }
+export const urgentTag = (tag?: string | null) => /^alert:site_watch_/.test(tag || "");
 export function blocked(prefs: { quiet: boolean; shabbat: boolean }, d = new Date()) {
   const { day, mins } = ilNow(d);
   if (prefs.shabbat && ((day === 5 && mins >= 15 * 60) || (day === 6 && mins < 20 * 60 + 30))) return "shabbat";
@@ -111,7 +112,7 @@ const TEST_EVERY_MS = 60000;
 const lastTest = new Map<string, number>();
 
 // כמה זמן לא לשלוח שוב התראה עם אותו "תג" (שלא יחפור)
-const dedupeMinutes = (tag: string) => tag.startsWith("chat:") || tag.startsWith("staffchat:") ? 20 : tag.startsWith("react:") ? 24 * 60 : 6 * 60;
+const dedupeMinutes = (tag: string) => urgentTag(tag) ? 2 : tag.startsWith("chat:") || tag.startsWith("staffchat:") ? 20 : tag.startsWith("react:") ? 24 * 60 : 6 * 60;
 
 // רק האתר עצמו יכול לקרוא לפונקציה מדפדפן. (תוסף הצוות לא צריך אישור כאן: יש לו הרשאה לכתובת של Supabase ב-host_permissions.)
 // אתר זר שינסה לקרוא לפונקציה בשם משתמש מחובר ייחסם בדפדפן. (קריאות משרת לשרת לא שולחות Origin ולא מושפעות.)
@@ -203,11 +204,15 @@ if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(withOriginCheck(async 
   let sent = 0, deferred = 0, skipped = 0;
   const byUser = new Map<string, typeof mine>();
   for (const q of mine || []) { if (!byUser.has(q.user_id)) byUser.set(q.user_id, []); byUser.get(q.user_id)!.push(q); }
-  for (const [uid, items] of byUser) {
+  for (let [uid, items] of byUser) {
     const { data: pr } = await admin.from("push_prefs").select("*").eq("user_id", uid).maybeSingle();
     const prefs = { max_per_day: 6, quiet: false, shabbat: true, kinds: {} as Record<string, boolean>, ...(pr || {}) };
+    // 🚨 האתר או שרת המחירים נפלו (site_watch): עוברים גם את "לא בלילה" ואת המכסה היומית — רק לא בשבת
     const why = blocked(prefs);
-    if (why) { await admin.from("push_queue").update({ note: "" }).in("id", items!.map((q) => q.id)); deferred += items!.length; continue; }
+    const hold = why === "quiet" ? items!.filter((q) => !urgentTag(q.tag)) : why ? items! : [];
+    if (hold.length) { await admin.from("push_queue").update({ note: "" }).in("id", hold.map((q) => q.id)); deferred += hold.length; }
+    if (hold.length === items!.length) continue;
+    items = items!.filter((q) => !hold.includes(q));
     const { count: today } = await admin.from("push_queue").select("id", { count: "exact", head: true }).eq("user_id", uid).eq("status", "sent").gt("sent_at", new Date(Date.now() - 864e5).toISOString());
     let budget = prefs.max_per_day - (today || 0);
     const { data: subs } = await admin.from("push_subs").select("*").eq("user_id", uid);
@@ -224,7 +229,7 @@ if (typeof Deno !== "undefined" && Deno.serve) Deno.serve(withOriginCheck(async 
           .gt("sent_at", new Date(Date.now() - dedupeMinutes(q.tag) * 60000).toISOString());
         if (dup) { await mark("skipped", "recent"); skipped++; continue; }
       }
-      if (budget <= 0) { await mark("skipped", "daily cap"); skipped++; continue; }
+      if (budget <= 0 && !urgentTag(q.tag)) { await mark("skipped", "daily cap"); skipped++; continue; }
       if (!subs?.length && !phones) { await mark("skipped", "no device"); skipped++; continue; }
       let ok = 0;
       for (const s of subs || []) if ((await sendOne(admin, keys, s, { title: q.title, body: q.body, url: q.url, tag: q.tag || q.kind })) === "ok") ok++;
