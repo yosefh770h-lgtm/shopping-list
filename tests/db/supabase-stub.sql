@@ -27,6 +27,8 @@ grant usage on schema extensions to anon, authenticated, service_role;
 create schema if not exists net;
 create table if not exists net.calls(id bigserial, url text, body jsonb, headers jsonb, at timestamptz default now());
 create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint language sql as $$ insert into net.calls(url,body,headers) values(url,body,headers) returning id $$;
+create table if not exists net._http_response(id bigint, status_code int, timed_out boolean, error_msg text, created timestamptz default now());
+create or replace function net.http_get(url text, params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint language sql as $$ insert into net.calls(url,body,headers) values(url,'{}',headers) returning id $$;
 do $$ begin if not exists (select 1 from pg_publication where pubname='supabase_realtime') then create publication supabase_realtime; end if; end $$;
 create schema if not exists storage;
 create table if not exists storage.buckets(id text primary key, name text, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);

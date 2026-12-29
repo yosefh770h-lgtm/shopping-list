@@ -2452,6 +2452,33 @@ do $$ begin
   update auth.users set encrypted_password = null where id = '00000000-0000-0000-0000-00000000000b';
 end $$;
 select 'PASS old-code upgrade status + stats';
+-- 🚨 שומר האתר: 2 בדיקות רצופות בלי תשובה = התראה, תשובה תקינה = חזר. רק cron מריץ.
+do $$ declare r record; begin
+  set local role anon;
+  begin perform public.site_watch_check(); raise exception 'FAIL site_watch_check callable by anon'; exception when insufficient_privilege then null; end;
+  reset role;
+  update public.site_watch set req = null, fails = 0, down_since = null, alerted_at = null;
+  perform public.site_watch_check();                       -- שולח בקשות ראשונות
+  if exists (select 1 from public.site_watch where req is null) then raise exception 'FAIL site_watch sent no request'; end if;
+  insert into net._http_response(id, status_code, timed_out) select req, null, true from public.site_watch where k = 'site';
+  insert into net._http_response(id, status_code) select req, 200 from public.site_watch where k = 'prices';
+  perform public.site_watch_check();
+  select * into r from public.site_watch where k = 'site';
+  if r.fails <> 1 or r.alerted_at is not null or r.down_since is null then raise exception 'FAIL site_watch first miss %', row_to_json(r); end if;
+  if (select fails from public.site_watch where k = 'prices') <> 0 then raise exception 'FAIL site_watch prices ok counted as fail'; end if;
+  insert into net._http_response(id, status_code, timed_out) select req, null, true from public.site_watch where k = 'site';
+  perform public.site_watch_check();
+  select * into r from public.site_watch where k = 'site';
+  if r.fails <> 2 or r.alerted_at is null then raise exception 'FAIL site_watch no alert after 2 misses %', row_to_json(r); end if;
+  insert into net._http_response(id, status_code) select req, 200 from public.site_watch where k = 'site';
+  perform public.site_watch_check();
+  select * into r from public.site_watch where k = 'site';
+  if r.fails <> 0 or r.alerted_at is not null or r.last_ok is null then raise exception 'FAIL site_watch recovery %', row_to_json(r); end if;
+  perform public.site_watch_check();                       -- אין עדיין תשובה לבקשה האחרונה — לא משנה כלום
+  if (select fails from public.site_watch where k = 'site') <> 0 then raise exception 'FAIL site_watch pending counted as fail'; end if;
+end $$;
+select 'PASS site watch alerts';
+
 select tst.ok(true, 'ALL DONE');
 -- auth_user_state: only the server may call it
 do $$ begin

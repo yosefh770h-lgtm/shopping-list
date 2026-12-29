@@ -10962,3 +10962,87 @@ begin
 end $$;
 revoke all on function public.staff_visits_page(timestamptz, timestamptz, int) from public, anon;
 grant execute on function public.staff_visits_page(timestamptz, timestamptz, int) to authenticated;
+
+-- 🚨 שומר האתר (דצמבר 2026): Supabase בודק כל 5 דקות שהאתר ושרת המחירים עונים, ושולח התראה לטלפון של המנהלים כשהם נופלים וכשהם חוזרים.
+-- למה כאן ולא רק ב-GitHub: הבדיקה ב-GitHub אמורה לרוץ כל שעה, אבל בפועל רצה 3–4 פעמים ביום, ולכן נפילה של השרת ב-Oracle התגלתה רק אחרי שעות.
+-- Supabase יושב מחוץ לשרת, אז הוא עובד גם כשהשרת כולו למטה. הבקשות דרך pg_net אסינכרוניות: כל ריצה קוראת את התשובה של הבקשה מהריצה הקודמת ושולחת חדשה.
+-- נפילה = 2 בדיקות רצופות בלי תשובה (כ-10 דקות, כדי לא להתריע על שיהוק של רגע). תזכורת כל 3 שעות כל עוד למטה. במצב שיפוצים (site_lock) לא מתריעים.
+-- כיבוי: site_config 'security' → "alert_site_off": true (כמו alert_collector_off)
+create table if not exists public.site_watch (
+  k text primary key,
+  url text not null,
+  req bigint,
+  fails int not null default 0,
+  down_since timestamptz,
+  alerted_at timestamptz,
+  last_ok timestamptz,
+  last_err text not null default ''
+);
+alter table public.site_watch enable row level security;
+revoke all on public.site_watch from public, anon, authenticated;
+insert into public.site_watch(k, url) values
+  ('site', 'https://yamshopping.com/?watch=1'),
+  ('prices', 'https://yamshopping.com/api/prices/health')
+on conflict (k) do update set url = excluded.url;
+
+create or replace function public.site_watch_check() returns int
+language plpgsql security definer set search_path = public as $$
+declare w record; res record; ok boolean; c jsonb; mins int; sent int := 0;
+  label text; extra text;
+begin
+  if to_regnamespace('net') is null then return 0; end if;
+  select coalesce((select s.value from public.site_config s where s.key = 'security'), '{}'::jsonb) into c;
+  for w in select * from public.site_watch order by k loop
+    label := case w.k when 'site' then 'האתר yamshopping.com' else 'שרת המחירים' end;
+    -- (א) התשובה לבקשה הקודמת
+    if w.req is not null then
+      res := null;
+      execute 'select status_code, timed_out, error_msg from net._http_response where id = $1' into res using w.req;
+      ok := res.status_code between 200 and 499;
+      if res is null then
+        null;  -- עוד אין תשובה (או נמחקה) — לא מחליטים כלום
+      elsif ok then
+        if w.alerted_at is not null and coalesce(c->>'alert_site_off', '') <> 'true' then
+          mins := greatest(1, floor(extract(epoch from now() - coalesce(w.down_since, now())) / 60))::int;
+          for extra in select distinct id::text from public.admin_ids() id loop
+            perform public.push_enqueue(extra::uuid, 'staff', '✅ ' || label || ' חזר לעבוד',
+              'היה למטה בערך ' || case when mins >= 120 then (mins / 60) || ' שעות' else mins || ' דקות' end || '.',
+              '/', 'alert:site_watch_' || w.k);
+          end loop;
+          sent := sent + 1;
+        end if;
+        update public.site_watch set fails = 0, down_since = null, alerted_at = null, last_ok = now(), last_err = '' where k = w.k;
+      else
+        update public.site_watch
+           set fails = fails + 1,
+               down_since = coalesce(down_since, now() - interval '5 minutes'),
+               last_err = left(case when res.timed_out then 'אין תשובה (פג הזמן)' when res.status_code is not null then 'קוד ' || res.status_code
+                                    else coalesce(nullif(res.error_msg, ''), 'אין חיבור') end, 200)
+         where k = w.k returning * into w;
+        if w.fails >= 2 and not public.site_locked() and coalesce(c->>'alert_site_off', '') <> 'true'
+           and (w.alerted_at is null or w.alerted_at < now() - interval '3 hours') then
+          mins := greatest(1, floor(extract(epoch from now() - w.down_since) / 60))::int;
+          for extra in select distinct id::text from public.admin_ids() id loop
+            perform public.push_enqueue(extra::uuid, 'staff',
+              '🚨 ' || label || ' לא עונה' || case when w.alerted_at is not null then ' כבר ' || case when mins >= 120 then (mins / 60) || ' שעות' else mins || ' דקות' end else '' end,
+              w.last_err || '. ' || case w.k when 'site' then 'משתמשים לא יכולים להיכנס. כדאי לבדוק ב-Oracle שהשרת רץ (Start), ואז systemctl status caddy.'
+                                             else 'השוואת המחירים לא עובדת. כדאי לבדוק את השרת ב-Oracle.' end,
+              '/#admin-dash', 'alert:site_watch_' || w.k);
+          end loop;
+          update public.site_watch set alerted_at = now() where k = w.k;
+          sent := sent + 1;
+        end if;
+      end if;
+    end if;
+    -- (ב) בקשה חדשה (התשובה תיקרא בריצה הבאה)
+    execute 'select net.http_get(url := $1, timeout_milliseconds := 20000)' into w.req using w.url;
+    update public.site_watch set req = w.req where k = w.k;
+  end loop;
+  return sent;
+end $$;
+revoke all on function public.site_watch_check() from public, anon, authenticated;
+do $$ begin
+  if to_regnamespace('cron') is not null then
+    execute $c$select cron.schedule('yam-site-watch', '*/5 * * * *', 'select public.site_watch_check()')$c$;
+  end if;
+exception when others then raise notice 'cron site watch: %', sqlerrm; end $$;
