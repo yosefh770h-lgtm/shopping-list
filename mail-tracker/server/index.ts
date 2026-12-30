@@ -1,5 +1,5 @@
 // Supabase Edge Function בשם mail-tracker. לפרוס עם "Verify JWT" כבוי:
-// תמונת המעקב נטענת בלי משתמש, ושאר הנתיבים מוגנים במפתח TRACKER_KEY.
+// תמונת המעקב נטענת בלי משתמש, ושאר הנתיבים מוגנים במפתח (הגיבוב שלו בטבלה mt_config).
 import { createHandler } from "./core.js";
 
 const REST = Deno.env.get("SUPABASE_URL") + "/rest/v1/";
@@ -19,6 +19,7 @@ async function db(path: string, method = "GET", body?: unknown, prefer = "return
 }
 
 const store = {
+  keyHash: async () => (await (await db("mt_config?select=key_hash&limit=1")).json())[0]?.key_hash ?? "",
   ping: async () => { await (await db("mt_messages?select=token&limit=1")).body?.cancel(); },
   upsert: async (m: unknown) => { await db("mt_messages?on_conflict=token", "POST", m, "resolution=merge-duplicates,return=minimal"); },
   exists: async (t: string) => (await (await db(`mt_messages?select=token&token=eq.${t}`)).json()).length > 0,
@@ -29,4 +30,4 @@ const store = {
   purge: async (before: string) => { await db(`mt_messages?sent_at=lt.${encodeURIComponent(before)}`, "DELETE"); },
 };
 
-Deno.serve(createHandler({ store, key: Deno.env.get("TRACKER_KEY") ?? "" }));
+Deno.serve(createHandler({ store }));

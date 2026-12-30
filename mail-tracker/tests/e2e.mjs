@@ -4,7 +4,7 @@ import fs from "node:fs"; import os from "node:os"; import path from "node:path"
 import { start, memoryStore } from "./local-server.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const KEY = "test-key-".repeat(4), here = import.meta.dirname, shots = process.env.SHOTS;
-const store = memoryStore(), srv = await start(KEY, store);
+const store = memoryStore(KEY), srv = await start(store);
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nikra-")), ext = path.join(dir, "ext");
 fs.cpSync(path.join(here, "../extension"), ext, { recursive: true });
@@ -36,7 +36,9 @@ try {
   const connect = async (k) => { await pop.fill("[name=base]", srv.base); await pop.fill("[name=key]", k); await pop.click(".primary"); };
   await connect("w".repeat(30));
   await pop.getByText("המפתח שגוי").waitFor();
-  await connect(KEY);
+  // גרסה אישית: config.json בתיקיית התוסף מחבר אותו לבד
+  fs.writeFileSync(path.join(ext, "config.json"), JSON.stringify({ base: srv.base, key: KEY }));
+  await sw.evaluate(() => chrome.alarms.create("poll", { when: Date.now() }));
   await pop.locator("#list").waitFor();
   await pop.click("#toSettings"); await pop.uncheck("[name=quietShabbat]"); await pop.click("#toSettings"); // שהבדיקה תעבור גם בשבת
 

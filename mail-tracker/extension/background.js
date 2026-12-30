@@ -101,6 +101,15 @@ async function blockOwnPixel(base) {
   });
 }
 
+// גרסה אישית מגיעה עם config.json (כתובת ומפתח) ומתחברת לבד. בלי הקובץ — ממלאים בחלון
+async function autoConnect() {
+  const { base, manualOff } = await local.get(["base", "manualOff"]);
+  if (base || manualOff) return;
+  let cfg;
+  try { cfg = await (await fetch(chrome.runtime.getURL("config.json"))).json(); } catch { return; }
+  await fromUi.connect(cfg).catch(() => {}); // אין אינטרנט? ננסה שוב בעוד דקה
+}
+
 const fromUi = {
   async connect({ base, key }) {
     const cfg = { base: normalizeBase(base), key: key.trim() };
@@ -112,6 +121,7 @@ const fromUi = {
   },
   async disconnect() {
     await serial(() => local.remove(["base", "key", "messages", "seen", "queue", "error", "checkedAt"]));
+    await local.set({ manualOff: true });
     await blockOwnPixel("");
     broadcast({ type: "config", ...(await gmailConfig()) });
   },
@@ -145,7 +155,7 @@ chrome.notifications.onClicked.addListener((id) => {
   chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") });
 });
 const arm = async () => { if (!(await chrome.alarms.get("poll"))) chrome.alarms.create("poll", { periodInMinutes: 1 }); };
-chrome.alarms.onAlarm.addListener(poll);
-chrome.runtime.onInstalled.addListener(arm);
+chrome.alarms.onAlarm.addListener(async () => { await autoConnect(); await poll(); });
+chrome.runtime.onInstalled.addListener(() => { arm(); autoConnect(); });
 chrome.runtime.onStartup.addListener(arm);
 arm();

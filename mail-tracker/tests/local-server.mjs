@@ -1,10 +1,12 @@
 // שרת מקומי עם זיכרון במקום מסד נתונים, לבדיקות בלבד
 import http from "node:http";
+import { createHash } from "node:crypto";
 import { createHandler } from "../server/core.js";
 
-export function memoryStore() {
+export function memoryStore(key) {
   const m = new Map(); let ev = [];
   return {
+    keyHash: async () => (key ? createHash("sha256").update(key).digest("hex") : ""),
     ping: async () => {}, upsert: async (x) => void m.set(x.token, { ...x }), exists: async (t) => m.has(t),
     countEvents: async (t) => ev.filter((e) => e.token === t).length,
     addEvent: async (e) => void ev.push({ at: new Date().toISOString(), ...e }),
@@ -13,8 +15,8 @@ export function memoryStore() {
     purge: async (d) => { for (const [t, x] of m) if (x.sent_at < d) m.delete(t); },
   };
 }
-export async function start(key, store = memoryStore()) {
-  const handle = createHandler({ store, key });
+export async function start(store) {
+  const handle = createHandler({ store });
   const srv = http.createServer(async (q, s) => {
     const chunks = []; for await (const c of q) chunks.push(c);
     const r = await handle(new Request("http://localhost" + q.url, { method: q.method, headers: q.headers, body: chunks.length ? Buffer.concat(chunks) : undefined }));

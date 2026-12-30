@@ -30,22 +30,22 @@ test("סריקה מיידית וטעינה אוטומטית הן 'לא ודאי'
 });
 test("ה-API סגור בלי מפתח נכון, וגם כשלא הוגדר מפתח", async () => {
   const go = (h, k) => h(new Request("http://x/api/messages", { headers: k ? { "x-tracker-key": k } : {} }));
-  const h = createHandler({ store: memoryStore(), key: KEY });
+  const h = createHandler({ store: memoryStore(KEY) });
   assert.equal((await go(h)).status, 401);
   assert.equal((await go(h, "wrong")).status, 401);
   assert.equal((await go(h, KEY)).status, 200);
-  assert.equal((await go(createHandler({ store: memoryStore(), key: "" }), "")).status, 401);
+  assert.equal((await go(createHandler({ store: memoryStore() }), KEY)).status, 401);
 });
 test("תמונה תמיד חוזרת, ומזהה לא מוכר לא נרשם", async () => {
-  const store = memoryStore();
-  const r = await createHandler({ store, key: KEY })(new Request(`http://x/functions/v1/mail-tracker/p/${T}.gif`));
+  const store = memoryStore(KEY);
+  const r = await createHandler({ store })(new Request(`http://x/functions/v1/mail-tracker/p/${T}.gif`));
   assert.equal(r.headers.get("content-type"), "image/gif");
   assert.equal(await store.countEvents(T), 0);
-  const down = createHandler({ store: { exists: async () => { throw new Error("db"); } }, key: KEY });
+  const down = createHandler({ store: { exists: async () => { throw new Error("db"); } } });
   assert.equal((await down(new Request(`http://x/p/${T}.gif`))).status, 200);
 });
 test("קלט לא תקין נדחה", async () => {
-  const h = createHandler({ store: memoryStore(), key: KEY });
+  const h = createHandler({ store: memoryStore(KEY) });
   const post = (body) => h(new Request("http://x/api/register", { method: "POST", headers: { "x-tracker-key": KEY }, body }));
   assert.equal((await post("{")).status, 400);
   assert.equal((await post("null")).status, 400);

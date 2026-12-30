@@ -1,5 +1,5 @@
 // הלוגיקה של השרת, בלי תלות ב-Supabase — כדי שאפשר יהיה לבדוק אותה במחשב.
-// store: ping, upsert, exists, countEvents, addEvent, list, remove, purge
+// store: keyHash, ping, upsert, exists, countEvents, addEvent, list, remove, purge
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -52,19 +52,17 @@ export function summarize(msg, now = Date.now()) {
   };
 }
 
-async function sameKey(given, expected) {
-  if (!expected || expected.length < 24 || !given) return false; // בלי מפתח מוגדר — סגור
-  const h = async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
-  const [a, b] = await Promise.all([h(given), h(expected)]);
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
-  return d === 0;
+async function sha256(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+// בשרת שמור רק הגיבוב של המפתח. בלי גיבוב תקין — הכול סגור
+const validKey = async (given, hash) => !!given && /^[0-9a-f]{64}$/.test(hash || "") && (await sha256(given)) === hash;
 
 const pixel = () =>
   new Response(GIF, { headers: { "Content-Type": "image/gif", "Cache-Control": "no-store, no-cache, must-revalidate, private, max-age=0", Pragma: "no-cache", Expires: "0" } });
 
-export function createHandler({ store, key }) {
+export function createHandler({ store }) {
   return async function handle(req) {
     const path = new URL(req.url).pathname;
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -84,9 +82,9 @@ export function createHandler({ store, key }) {
 
     const api = path.match(/\/api\/([a-z]+)$/)?.[1];
     if (!api) return json({ error: "not_found" }, 404);
-    if (!(await sameKey(req.headers.get("x-tracker-key"), key))) return json({ error: "bad_key" }, 401);
 
     try {
+      if (!(await validKey(req.headers.get("x-tracker-key"), await store.keyHash()))) return json({ error: "bad_key" }, 401);
       if (req.method === "GET" && api === "ping") { await store.ping(); return json({ ok: true }); }
       if (req.method === "GET" && api === "messages") {
         const now = Date.now();
