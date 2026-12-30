@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>נקרא? — מעקב קריאת מיילים</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>נקרא<span>?</span></h1>
+  <nav id="nav" hidden>
+    <button id="refresh" type="button">רענון</button>
+    <button id="full" type="button">מסך מלא</button>
+    <button id="toSettings" type="button" aria-expanded="false">הגדרות</button>
+  </nav>
+</header>
+<p id="error" role="alert" hidden></p>
+
+<main id="setup" hidden>
+  <h2>חיבור לשרת שלך</h2>
+  <p class="muted">הנתונים נשמרים בשרת פרטי שלך בלבד. את הכתובת והמפתח מקבלים בהתקנה.</p>
+  <form id="connect">
+    <label>כתובת השרת<input name="base" type="url" dir="ltr" required placeholder="https://xxxx.supabase.co"></label>
+    <label>מפתח<input name="key" type="password" dir="ltr" required minlength="24" autocomplete="off"></label>
+    <button class="primary">חיבור</button>
+  </form>
+</main>
+
+<main id="list" hidden>
+  <div id="tabs" role="group" aria-label="סינון">
+    <button data-f="all"><b></b>הכול</button>
+    <button data-f="read"><b></b>נפתחו</button>
+    <button data-f="unread"><b></b>לא נפתחו</button>
+    <button data-f="late"><b></b>להזכיר</button>
+  </div>
+  <input id="q" type="search" placeholder="חיפוש לפי נושא או נמען" aria-label="חיפוש">
+  <ul id="rows"></ul>
+  <p id="empty" class="muted" hidden></p>
+  <footer><span id="checked" class="muted"></span><button id="csv" type="button">הורדה לאקסל</button></footer>
+</main>
+
+<main id="settings" hidden>
+  <h2>הגדרות</h2>
+  <label class="row"><input type="checkbox" name="trackByDefault"><span>מעקב פעיל כברירת מחדל<small>אפשר לכבות בכל הודעה בכפתור ✓✓ ליד "שליחה"</small></span></label>
+  <label class="row"><input type="checkbox" name="notifyOpen"><span>התראה כשהודעה נפתחת</span></label>
+  <label class="row"><input type="checkbox" name="quietShabbat"><span>בלי התראות בשבת<small>משישי 14:00 עד מוצאי שבת 21:00. הסיכום מוצג אחר כך</small></span></label>
+  <label class="row"><input type="checkbox" name="footer"><span>ליידע את הנמען<small>מוסיף בסוף ההודעה: "הודעה זו כוללת אישור קריאה"</small></span></label>
+  <label class="row"><span>להזכיר על הודעה שלא נפתחה</span>
+    <select name="remindDays"><option value="0">אף פעם</option><option value="1">אחרי יום</option><option value="2">אחרי יומיים</option><option value="3">אחרי 3 ימים</option><option value="7">אחרי שבוע</option></select></label>
+  <button id="disconnect" type="button">ניתוק מהשרת במחשב הזה</button>
+</main>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

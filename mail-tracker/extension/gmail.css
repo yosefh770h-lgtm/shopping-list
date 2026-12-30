@@ -1,0 +1,13 @@
+.nikra-toggle {
+  align-self: center; margin-inline: 8px; padding: 0 10px; height: 28px; border-radius: 14px;
+  border: 1px solid #c4cbd3; background: transparent; color: #7b8794; cursor: pointer;
+  font: 600 13px/1 Arial, sans-serif; letter-spacing: -3px; text-indent: -1px;
+}
+.nikra-toggle[aria-pressed="true"] { background: #0b6b5d; border-color: #0b6b5d; color: #fff; }
+.nikra-toggle:disabled { opacity: .45; cursor: default; }
+.nikra-toggle:focus-visible { outline: 2px solid #0b6b5d; outline-offset: 2px; }
+/* הסימן נוצר ב-CSS כדי שלא ייכנס לטקסט של הנושא */
+.nikra-mark { flex: none; display: inline-block; margin-inline-end: 8px; font: 700 13px/1 Arial, sans-serif; letter-spacing: -3px; min-width: 16px; }
+.nikra-mark::before { content: "✓"; color: #98a2ad; }
+.nikra-mark[data-state="maybe"]::before { content: "✓?"; color: #a66300; }
+.nikra-mark[data-state="read"]::before { content: "✓✓"; color: #0b8a76; }

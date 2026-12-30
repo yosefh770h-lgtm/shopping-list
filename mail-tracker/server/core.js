@@ -1,0 +1,125 @@
+// הלוגיקה של השרת, בלי תלות ב-Supabase — כדי שאפשר יהיה לבדוק אותה במחשב.
+// store: ping, upsert, exists, countEvents, addEvent, list, remove, purge
+
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "content-type, x-tracker-key",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+const GIF = Uint8Array.from(atob("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"), (c) => c.charCodeAt(0));
+const TOKEN = /^[A-Za-z0-9_-]{22}$/;
+const MAX_EVENTS = 200; // לכל הודעה
+export const SELF_WINDOW = 20_000; // פתיחה סמוך לצפייה של השולח עצמו נחשבת שלו
+export const INSTANT = 8_000; // פתיחה מיד אחרי השליחה היא סריקה אוטומטית, לא אדם
+export const KEEP_DAYS = 365;
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+export function classify(ua) {
+  ua = (ua || "").trim();
+  if (/GoogleImageProxy/i.test(ua)) return { kind: "gmail", device: "Gmail" };
+  if (/YahooMailProxy/i.test(ua)) return { kind: "open", device: "Yahoo" };
+  // Apple Mail Privacy Protection טוען תמונות מראש, גם בלי שאיש פתח
+  if (!ua || ua === "Mozilla/5.0") return { kind: "auto", device: ua ? "Apple Mail" : "" };
+  if (/bot|crawl|spider|scan|preview|curl|wget|python|barracuda|mimecast|proofpoint|headless/i.test(ua)) return { kind: "auto", device: "סורק" };
+  if (/Outlook|Microsoft Office/i.test(ua)) return { kind: "open", device: "Outlook" };
+  if (/iPhone|iPad/i.test(ua)) return { kind: "open", device: "iPhone / iPad" };
+  if (/Android/i.test(ua)) return { kind: "open", device: "Android" };
+  if (/Windows/i.test(ua)) return { kind: "open", device: "Windows" };
+  if (/Macintosh/i.test(ua)) return { kind: "open", device: "Mac" };
+  return { kind: "open", device: "" };
+}
+
+// הופך אירועים גולמיים למצב אחד: read (נפתח) · maybe (רק טעינה אוטומטית) · none (לא זוהתה פתיחה)
+export function summarize(msg, now = Date.now()) {
+  const sent = Date.parse(msg.sent_at);
+  const ev = (msg.events || []).map((e) => ({ ...e, t: Date.parse(e.at) }));
+  const selfTimes = ev.filter((e) => e.kind === "self").map((e) => e.t);
+  const opens = [];
+  let auto = 0;
+  for (const e of ev.sort((a, b) => a.t - b.t)) {
+    if (e.kind === "self" || e.t < sent) continue;
+    if (e.kind === "gmail" && selfTimes.some((s) => Math.abs(s - e.t) <= SELF_WINDOW)) continue;
+    // Gmail: מחכים רגע, אולי יגיע דיווח שזה השולח עצמו
+    if (e.kind === "gmail" && now - e.t < SELF_WINDOW) continue;
+    if (e.kind === "auto" || e.t - sent < INSTANT) { auto++; continue; }
+    opens.push({ at: new Date(e.t).toISOString(), device: e.device });
+  }
+  return {
+    token: msg.token, subject: msg.subject, recipients: msg.recipients, sentAt: new Date(sent).toISOString(),
+    status: opens.length ? "read" : auto ? "maybe" : "none", opens,
+  };
+}
+
+async function sameKey(given, expected) {
+  if (!expected || expected.length < 24 || !given) return false; // בלי מפתח מוגדר — סגור
+  const h = async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  const [a, b] = await Promise.all([h(given), h(expected)]);
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+  return d === 0;
+}
+
+const pixel = () =>
+  new Response(GIF, { headers: { "Content-Type": "image/gif", "Cache-Control": "no-store, no-cache, must-revalidate, private, max-age=0", Pragma: "no-cache", Expires: "0" } });
+
+export function createHandler({ store, key }) {
+  return async function handle(req) {
+    const path = new URL(req.url).pathname;
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+
+    const p = path.match(/\/p\/([A-Za-z0-9_-]{22})\.gif$/);
+    if (p) {
+      // תמיד מחזירים תמונה תקינה — גם כשהמסד לא זמין
+      if (req.method === "GET") {
+        try {
+          if (await store.exists(p[1]) && await store.countEvents(p[1]) < MAX_EVENTS) {
+            await store.addEvent({ token: p[1], ...classify(req.headers.get("user-agent")) });
+          }
+        } catch (e) { console.error("pixel", String(e)); }
+      }
+      return pixel();
+    }
+
+    const api = path.match(/\/api\/([a-z]+)$/)?.[1];
+    if (!api) return json({ error: "not_found" }, 404);
+    if (!(await sameKey(req.headers.get("x-tracker-key"), key))) return json({ error: "bad_key" }, 401);
+
+    try {
+      if (req.method === "GET" && api === "ping") { await store.ping(); return json({ ok: true }); }
+      if (req.method === "GET" && api === "messages") {
+        const now = Date.now();
+        return json({ messages: (await store.list(500)).map((m) => summarize(m, now)) });
+      }
+      if (req.method !== "POST") return json({ error: "not_found" }, 404);
+      const text = await req.text();
+      if (text.length > 100_000) return json({ error: "too_big" }, 413);
+      let b;
+      try { b = JSON.parse(text); } catch { return json({ error: "bad_json" }, 400); }
+      if (!b || !TOKEN.test(b.token || "")) return json({ error: "bad_token" }, 400);
+
+      if (api === "register") {
+        // רישום שהתעכב (לא היה אינטרנט) שומר על שעת השליחה האמיתית, אך לא על שעה עתידית
+        const t = Math.min(Date.parse(b.sentAt) || Date.now(), Date.now());
+        await store.upsert({
+          token: b.token,
+          subject: String(b.subject ?? "").slice(0, 500),
+          recipients: (Array.isArray(b.recipients) ? b.recipients : []).slice(0, 500).map((r) => String(r).slice(0, 320)),
+          sent_at: new Date(t).toISOString(),
+        });
+        await store.purge(new Date(Date.now() - KEEP_DAYS * 864e5).toISOString());
+        return json({ ok: true });
+      }
+      if (api === "self") {
+        if (await store.exists(b.token)) await store.addEvent({ token: b.token, kind: "self", device: "" });
+        return json({ ok: true });
+      }
+      if (api === "delete") { await store.remove(b.token); return json({ ok: true }); }
+      return json({ error: "not_found" }, 404);
+    } catch (e) {
+      console.error(api, String(e));
+      return json({ error: "server" }, 500);
+    }
+  };
+}

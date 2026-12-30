@@ -1,0 +1,21 @@
+-- מעקב קריאת מיילים: שתי טבלאות. רק פונקציית השרת ניגשת אליהן (RLS פעיל ובלי שום policy).
+create table if not exists public.mt_messages (
+  token       text primary key check (token ~ '^[A-Za-z0-9_-]{22}$'),
+  subject     text not null default '',
+  recipients  text[] not null default '{}',
+  sent_at     timestamptz not null default now()
+);
+create table if not exists public.mt_events (
+  id     bigint generated always as identity primary key,
+  token  text not null references public.mt_messages(token) on delete cascade,
+  kind   text not null check (kind in ('open', 'gmail', 'auto', 'self')),
+  device text not null default '',
+  at     timestamptz not null default now()
+);
+create index if not exists mt_events_token_at on public.mt_events (token, at);
+create index if not exists mt_messages_sent_at on public.mt_messages (sent_at desc);
+
+alter table public.mt_messages enable row level security;
+alter table public.mt_events enable row level security;
+revoke all on public.mt_messages, public.mt_events from anon, authenticated;
+grant select, insert, update, delete on public.mt_messages, public.mt_events to service_role;
