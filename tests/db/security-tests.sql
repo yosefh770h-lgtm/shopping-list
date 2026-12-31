@@ -2500,6 +2500,15 @@ do $$ declare u uuid := gen_random_uuid(); n0 int; begin
 end $$;
 select 'PASS staff alert log';
 
+-- 📧 מייל ההתראות הולך רק לבעלים (yam_owner), לא למנהל רגיל
+do $$ begin
+  insert into public.staff(user_id, role) values ('00000000-0000-0000-0000-000000000010', 'admin') on conflict (user_id) do update set role = 'admin';
+  if not exists (select 1 from public.staff_alert_emails() e where e = 'owner@x.com') then raise exception 'FAIL staff_alert_emails missing owner'; end if;
+  if exists (select 1 from public.staff_alert_emails() e where e <> 'owner@x.com') then raise exception 'FAIL staff_alert_emails includes a non-owner admin'; end if;
+  delete from public.staff where user_id = '00000000-0000-0000-0000-000000000010';
+end $$;
+select 'PASS staff alert mail owners only';
+
 select tst.ok(true, 'ALL DONE');
 -- auth_user_state: only the server may call it
 do $$ begin

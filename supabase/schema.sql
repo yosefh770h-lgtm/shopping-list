@@ -11087,7 +11087,9 @@ revoke all on function public.staff_alert_note(text, text, text, text) from publ
 -- למי שולחים: המיילים של המנהלים (כמו מי שמקבל את הפוש). רק פונקציית המייל (service_role)
 create or replace function public.staff_alert_emails() returns setof text
 language sql stable security definer set search_path = public, auth as $$
-  select distinct lower(u.email) from auth.users u where u.id in (select public.admin_ids()) and coalesce(u.email, '') <> '';
+  -- רק לבעלים (yam_owner ב-app_metadata, מייל מאומת) — לא לכל המנהלים
+  select distinct lower(u.email) from auth.users u
+   where public.yam_owner_match(u.email, u.raw_app_meta_data) and u.email_confirmed_at is not null and coalesce(u.email, '') <> '';
 $$;
 revoke all on function public.staff_alert_emails() from public, anon, authenticated;
 grant execute on function public.staff_alert_emails() to service_role;

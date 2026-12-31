@@ -415,12 +415,12 @@ const escHtml = (x: string) => x.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<"
 export function staffAlertMail(a: { title: string; body: string; url: string; at: string }) {
   const link = SITE + (a.url && a.url.startsWith("/") ? a.url : "/#admin-sysalerts");
   const when = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" }).format(new Date(a.at));
-  const text = `${a.title}\n\n${a.body}\n\nמתי: ${when}\n\nלפרטים בבק אופיס: ${link}\n\n— התראה אוטומטית מהמערכת של רשימת קניות (נשלחת רק למנהלים)`;
+  const text = `${a.title}\n\n${a.body}\n\nמתי: ${when}\n\nלפרטים בבק אופיס: ${link}\n\n— התראה אוטומטית מהמערכת של רשימת קניות (נשלחת רק לבעלים)`;
   const html = `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#222;max-width:560px">` +
     `<h2 style="margin:0 0 12px;font-size:20px">${escHtml(a.title)}</h2><p style="margin:0 0 12px">${escHtml(a.body)}</p>` +
     `<p style="margin:0 0 16px;color:#666">מתי: ${escHtml(when)}</p>` +
     `<p><a href="${escHtml(link)}" style="background:#2e7d32;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">לבק אופיס</a></p>` +
-    `<p style="color:#888;font-size:13px;margin-top:24px">התראה אוטומטית מהמערכת של רשימת קניות. נשלחת רק למנהלים.</p></div>`;
+    `<p style="color:#888;font-size:13px;margin-top:24px">התראה אוטומטית מהמערכת של רשימת קניות. נשלחת רק לבעלים.</p></div>`;
   return { subject: "🚨 " + a.title.replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 110), html, text };
 }
 // deno-lint-ignore no-explicit-any
@@ -430,7 +430,7 @@ async function staffAlertMails(admin: any, key: string): Promise<string> {
   if (!rows?.length) return "";
   const { data: to } = await admin.rpc("staff_alert_emails");
   const rcpt = ((to || []) as unknown[]).map((x) => String(x)).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)).slice(0, 10);
-  if (!rcpt.length) { await admin.from("staff_alert_log").update({ mailed_at: new Date().toISOString(), mail_err: "אין מייל למנהלים" }).in("id", rows.map((r: { id: number }) => r.id)); return "alerts: no admin email"; }
+  if (!rcpt.length) { await admin.from("staff_alert_log").update({ mailed_at: new Date().toISOString(), mail_err: "אין מייל לבעלים" }).in("id", rows.map((r: { id: number }) => r.id)); return "alerts: no owner email"; }
   let n = 0;
   for (const a of rows) {
     const m = staffAlertMail(a);
