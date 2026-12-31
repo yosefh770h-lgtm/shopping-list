@@ -17,7 +17,7 @@ const GMAIL = `<!doctype html><html dir="rtl"><body>
 <div role="dialog" id="c"><input name="subjectbox" value="הצעת מחיר">
  <div name="to"><span email="Dana@Example.com" data-hovercard-id="dana@example.com">דנה</span></div>
  <table><tr><td><div id="ed" contenteditable="true" role="textbox" g_editable="true">שלום<div class="gmail_quote">ישן<img src="${srv.base}/p/${"Q".repeat(22)}.gif"></div></div></td></tr>
- <tr><td><div class="dC"><div role="button" class="T-I aoO" tabindex="0" id="send">שליחה</div></div></td></tr></table></div>
+ <tr><td><div class="IZ"><div class="Up"><div class="dC"><div role="button" class="T-I" data-tooltip="‪שליחה (Enter)" tabindex="0" id="send">שליחה</div><div role="button" class="T-I" aria-haspopup="true" id="more">▾</div></div></div></div></td></tr></table></div>
 <table><tr class="zA"><td><span email="dana@example.com">דנה</span></td><td><div style="display:flex"><span class="bog"><span data-thread-id="1">הצעת מחיר</span></span></div></td></tr></table>
 <div id="msg"></div></body></html>`;
 
@@ -102,6 +102,9 @@ try {
   await pop.locator("summary").nth(1).click();
   const del = pop.locator("details[open] .danger").last(); await del.click(); await del.click();
   await pop.waitForFunction(() => document.querySelectorAll("#rows > li").length === 2);
+
+  assert.equal(await g.locator(".nikra-toggle").count(), 1);
+  assert.match(await pop.locator("#gmail").textContent(), /מחובר והמעקב מוכן/);
 
   // השרת נופל: הודעה שנשלחת נשמרת בתור
   srv.close();

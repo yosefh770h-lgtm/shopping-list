@@ -33,7 +33,7 @@ const tests = {
 };
 
 async function load() {
-  const s = await chrome.storage.local.get(["base", "settings", "messages", "error", "checkedAt"]);
+  const s = await chrome.storage.local.get(["base", "settings", "messages", "error", "checkedAt", "gmail"]);
   state = { messages: [], ...s, settings: { ...DEFAULTS, ...s.settings } };
   render();
 }
@@ -51,6 +51,12 @@ function render() {
     b.querySelector("b").textContent = state.messages.filter(tests[b.dataset.f]).length;
     b.setAttribute("aria-pressed", String(b.dataset.f === filter));
   }
+  const g = state.gmail?.state;
+  $("#gmail").className = g === "no-button" || !g ? "bad" : "ok";
+  $("#gmail").textContent = !g ? "ג׳ימייל עדיין לא זוהה. צריך לפתוח או לרענן את ג׳ימייל בדפדפן הזה."
+    : g === "no-button" ? "ג׳ימייל זוהה, אבל לא נמצא כפתור השליחה. כדאי לשלוח צילום מסך לתיקון."
+    : g === "ok" ? "✓ ג׳ימייל מחובר והמעקב מוכן." : "✓ ג׳ימייל מחובר. עכשיו לפתוח הודעה חדשה.";
+  $("#checked").title = "גרסה " + chrome.runtime.getManifest().version;
   const q = $("#q").value.trim().toLowerCase();
   const list = state.messages.filter((m) => tests[filter](m) && (!q || (m.subject + " " + m.recipients.join(" ")).toLowerCase().includes(q)));
   $("#rows").replaceChildren(...list.map(row));

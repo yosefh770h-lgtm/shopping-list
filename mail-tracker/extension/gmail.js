@@ -1,11 +1,20 @@
 // רץ בתוך ג'ימייל. מוסיף תמונת מעקב ברגע השליחה, מזהה צפייה של השולח עצמו, ומסמן ✓✓ ברשימת "נשלח".
 // לא קורא את גוף ההודעה ולא שולח אותו: רק נושא, נמענים ושעה.
 (() => {
+  if (globalThis.__nikra) return; // הוזרק כבר ללשונית הזו
+  globalThis.__nikra = true;
+  document.querySelectorAll(".nikra-toggle, .nikra-mark").forEach((x) => x.remove()); // שאריות מגרסה קודמת
+  const alive = () => !!chrome.runtime?.id; // אחרי עדכון התוסף, העותק הישן שבלשונית מפסיק לפעול
   let cfg = { base: "", trackByDefault: true, footer: false, messages: [] };
   const choice = new WeakMap(); // כפתור מעקב לכל חלון כתיבה: תיבת כתיבה -> מופעל או לא
   const reported = new WeakSet();
-  const SEND = 'div[role="button"].aoO, div[role="button"][data-tooltip^="Send"], div[role="button"][data-tooltip^="שליחה"], div[role="button"][data-tooltip^="שלח"]';
-  const EDITOR = 'div[contenteditable="true"][role="textbox"], div[contenteditable="true"][g_editable="true"]';
+  // כמה סימנים בלתי תלויים, כדי ששינוי אחד בג'ימייל לא ישבית את התוסף
+  const SEND = [
+    'div[role="button"].aoO',
+    '.IZ .Up div > div[role="button"]:not([aria-haspopup="true"])',
+    'div[role="button"][data-tooltip*="Ctrl-Enter"]', 'div[role="button"][data-tooltip*="Ctrl+Enter"]', 'div[role="button"][data-tooltip*="⌘Enter"]',
+  ].join(", ");
+  const EDITOR = '.Ap [g_editable="true"], [contenteditable="true"][g_editable="true"], div[contenteditable="true"][role="textbox"]';
 
   const send = (msg) => { try { return chrome.runtime.sendMessage(msg).catch(() => null); } catch { return Promise.resolve(null); } };
   const tokenOf = (src) => {
@@ -87,6 +96,7 @@
   // בעכבר: מכינים בלחיצה, רושמים רק כשמשחררים על הכפתור
   let pending = null;
   document.addEventListener("mousedown", (e) => {
+    if (!alive()) return;
     const b = e.button === 0 && e.target.closest?.(SEND);
     pending = b ? { b, data: prepare(b) } : null;
   }, true);
@@ -95,7 +105,7 @@
     pending = null;
   }, true);
   document.addEventListener("keydown", (e) => {
-    if (e.repeat || e.isComposing) return;
+    if (!alive() || e.repeat || e.isComposing) return;
     let b = null;
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
       for (let n = e.target; n && n !== document.body && !b; n = n.parentElement) b = n.querySelector?.(SEND);
@@ -165,11 +175,20 @@
     }
   }
 
+  // מצב הזיהוי מוצג בחלון התוסף: no-compose · ok · no-button
+  let health = "";
+  function reportHealth() {
+    const now = !document.querySelector(EDITOR) ? "no-compose" : document.querySelector(".nikra-toggle") ? "ok" : "no-button";
+    if (now === health || (now === "no-compose" && health === "ok")) return;
+    health = now;
+    send({ type: "health", state: now });
+  }
+
   let queued = false;
   const scan = () => {
-    if (queued) return;
+    if (queued || !alive()) return;
     queued = true;
-    setTimeout(() => { queued = false; addToggles(); if (cfg.base) reportSelf(); markRows(); }, 250);
+    setTimeout(() => { queued = false; addToggles(); if (cfg.base) reportSelf(); markRows(); reportHealth(); }, 250);
   };
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
   addEventListener("hashchange", scan);

@@ -40,6 +40,6 @@
 node --test tests/unit.mjs
 ```
 ```bash
-node tests/e2e.mjs
+node tests/e2e.mjs && node tests/e2e-reload.mjs
 ```
 הבדיקה השנייה דורשת Playwright. היא מריצה את התוסף בכרום מול דף שמחקה את ג׳ימייל, לא מול ג׳ימייל האמיתי.

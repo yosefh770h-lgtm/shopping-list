@@ -136,6 +136,7 @@ const fromUi = {
   refresh: poll,
 };
 const fromGmail = {
+  health: ({ state }) => local.set({ gmail: { state, at: Date.now() } }),
   config: gmailConfig,
   sent: ({ token, subject, recipients, sentAt }) => enqueue("register", { token, subject, recipients, sentAt }),
   self: ({ token }) => enqueue("self", { token }),
@@ -156,6 +157,17 @@ chrome.notifications.onClicked.addListener((id) => {
 });
 const arm = async () => { if (!(await chrome.alarms.get("poll"))) chrome.alarms.create("poll", { periodInMinutes: 1 }); };
 chrome.alarms.onAlarm.addListener(async () => { await autoConnect(); await poll(); });
-chrome.runtime.onInstalled.addListener(() => { arm(); autoConnect(); });
+chrome.runtime.onInstalled.addListener(async () => { arm(); await autoConnect(); });
 chrome.runtime.onStartup.addListener(arm);
 arm();
+
+// לשונית ג'ימייל שהייתה פתוחה לפני ההתקנה או העדכון לא עונה — מכניסים אליה את התוסף בלי רענון
+async function ensureTabs() {
+  for (const { id: tabId } of await chrome.tabs.query({ url: "https://mail.google.com/*", status: "complete" })) {
+    chrome.tabs.sendMessage(tabId, { type: "ping" }).catch(async () => {
+      await chrome.scripting.insertCSS({ target: { tabId }, files: ["gmail.css"] });
+      await chrome.scripting.executeScript({ target: { tabId }, files: ["gmail.js"] });
+    }).catch(() => {});
+  }
+}
+ensureTabs();

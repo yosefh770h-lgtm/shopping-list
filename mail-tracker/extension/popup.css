@@ -15,6 +15,7 @@ button:hover { border-color: var(--line); background: var(--card); }
 button:disabled { opacity: .5; cursor: default; }
 .muted, small { color: var(--mute); } small { display: block; font-size: 12px; }
 #error { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--bad); color: var(--bad); }
+#gmail { margin: 0 0 10px; font-size: 13px; color: var(--mute); } #gmail.ok { color: var(--read); } #gmail.bad { color: var(--bad); }
 form { display: grid; gap: 12px; margin-top: 16px; } form label { display: grid; gap: 4px; font-weight: 600; }
 input[type=url], input[type=password], input[type=search], select { font: inherit; color: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 #tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 10px; }
