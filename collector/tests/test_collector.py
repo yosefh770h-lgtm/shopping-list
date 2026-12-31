@@ -162,7 +162,7 @@ def built(tmp_path, monkeypatch):
     db.rebuild_popularity(con)
     import yam.api as api
     monkeypatch.setattr(api, "DB_PATH", path)
-    api._local.con = None
+    api.reset_con()
     api._buckets.clear()
     api._daily.clear()
     monkeypatch.setattr(api, "watcher", watch.Watch(str(tmp_path / "watch.db")))
@@ -219,7 +219,7 @@ def test_inactive_chain_not_shown_as_current(built):
     db.set_status(con, "SHUFERSAL", last_ok=now - 3600, items=10)
     db.set_status(con, "RAMI_LEVY", last_ok=now - 5 * 86400, items=10)  # לא התעדכנה 5 ימים
     con.commit()
-    api._local.con = None
+    api.reset_con()
     names = lambda: {x["chain"] for x in c.get("/chains").json()}
     chains_in = lambda: {s["chain"] for s in c.get("/compare", params={"items": "חלב", "city": "בני ברק"}).json()["stores"]}
     rami = con.execute("select key from stores where chain='RAMI_LEVY'").fetchone()[0]
@@ -931,7 +931,7 @@ def test_api_city_spellings_and_local_products(built):
     db.save_prices(con, yc, jm, [{"code": str(900 + n), "name": "חלב טרי %d%% ירושלים" % n, "price": 6} for n in range(12)], full=True)
     con.commit()
     db.rebuild_popularity(con)
-    api._local.con = None
+    api.reset_con()
     from fastapi.testclient import TestClient
     c = TestClient(api.app)
     body = c.get("/compare", params={"items": "חלב", "city": 'ב"ב'}).json()
@@ -971,7 +971,7 @@ def test_api_brand_and_test_only(built, monkeypatch):
     con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values ('7:5','SHUFERSAL','5','יש חסד','רבי עקיבא','בני ברק')")
     con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values ('7:6','SHUFERSAL','6','שופרסל','דיל','בני ברק')")
     con.commit()
-    api._local.con = None
+    api.reset_con()
     from fastapi.testclient import TestClient
     c = TestClient(api.app)
     rows = {r["store"]: r for r in c.get("/stores", params={"q": "יש חסד"}).json()}
@@ -991,7 +991,7 @@ def test_split_chains(built):
                 ("7:25", "SHUFERSAL", "25", "אקספרס", "הרצל"), ("7:26", "SHUFERSAL", "26", "001", "גאולה")]:
         con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values (?,?,?,?,?,'עיר בדיקה')", row)
     con.commit()
-    api._local.con = None
+    api.reset_con()
     from fastapi.testclient import TestClient
     c = TestClient(api.app)
     rows = {r["store"]: r for r in c.get("/stores", params={"city": "עיר בדיקה"}).json()}
@@ -1010,7 +1010,7 @@ def test_api_store_search_many_words(built):
     con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values ('7:8','SHUFERSAL','8','','רבי עקיבא','בני ברק')")
     con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values ('7:9','SHUFERSAL','9','','דיזנגוף','תל אביב')")
     con.commit()
-    api._local.con = None
+    api.reset_con()
     from fastapi.testclient import TestClient
     c = TestClient(api.app)
     keys = lambda q: {r["store"] for r in c.get("/stores", params={"q": q}).json()}
@@ -1031,7 +1031,7 @@ def test_city_codes_become_names(built, monkeypatch):
     city = lambda k: con.execute("select city from stores where key=?", (k,)).fetchone()[0]
     assert city("729:1") == "בני ברק" and city("729:2") == ""
     assert db.fix_cities(con) == 2 and city("729:3") == "בני ברק" and city("729:4") == "מודיעין עילית"
-    api._local.con = None
+    api.reset_con()
     from fastapi.testclient import TestClient
     keys = {r["store"] for r in TestClient(api.app).get("/stores", params={"city": "בב"}).json()}
     assert {"729:1", "729:3"} <= keys
@@ -1101,7 +1101,7 @@ def test_free_text_synonyms_stems_and_online_store(built):
     db.save_prices(con, db.ItemCache(con, "SHUFERSAL"), web, [{"code": "7290004131074", "name": "חלב טרי 3% בקרטון תנובה 1 ליטר", "price": 6.9}], full=True)
     con.commit()
     db.rebuild_popularity(con)
-    api._local.con = None
+    api.reset_con()
     c = api.con()
     assert api.candidates(c, "סיגריות")[0] == "501"
     assert api.candidates(c, "מסכת פנים")[0] == "502"
@@ -1162,7 +1162,7 @@ def test_api_products_and_exact_choice(built):
     db.save_prices(con, db.ItemCache(con, "SHUFERSAL"), shu, [{"code": "7290004127701", "name": "חלב תנובה 3% בשקית 1 ליטר", "price": 5.9}], full=False)
     con.commit()
     db.rebuild_popularity(con)
-    api._local.con = None
+    api.reset_con()
     from fastapi.testclient import TestClient
     c = TestClient(api.app)
     ps = c.get("/products", params={"q": "חלב תנובה"}).json()
@@ -2098,7 +2098,7 @@ def test_split_chain_pickable(built):
     for row in [("7:31", "SHUFERSAL", "31", "יש חסד", "השומר"), ("7:32", "SHUFERSAL", "32", "שופרסל דיל", "ז'בוטינסקי")]:
         con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values (?,?,?,?,?,'עיר רשתות')", row)
     con.commit()
-    api._local.con = None
+    api.reset_con()
     from fastapi.testclient import TestClient
     c = TestClient(api.app)
     cs = {x["chain"]: x for x in c.get("/chains").json()}
@@ -2129,7 +2129,7 @@ def test_big_city_compare_takes_every_chain(built):
     for row in rows:
         con.execute("insert into stores(key, chain, store_id, sub_chain, name, city) values (?,?,?,?,?,'עיר גדולה')", row)
     con.commit()
-    api._local.con = None
+    api.reset_con()
     from yam.api import pick_stores
     got = [r["key"] for r in pick_stores(api.con(), city="עיר גדולה", limit=3, online=False)]
     assert len(got) == 3 and "7:91" in got
@@ -2148,7 +2148,7 @@ def test_plain_milk_before_variants(built):
         {"code": "7290000000106", "name": "חלב 3% 2ל", "price": 14.7},
         {"code": "7290000000107", "name": "חלב להקצפה לקפה 2% 800מל", "price": 8.0}], full=False)
     con.commit()
-    api._local.con = None
+    api.reset_con()
     from yam.api import candidates
     got = candidates(api.con(), "חלב", k=20, stores=[store])
     assert all(got.index("7290000000103") < got.index(x) for x in ("7290000000101", "7290000000102", "7290000000104", "7290000000105", "7290000000106", "7290000000107"))
