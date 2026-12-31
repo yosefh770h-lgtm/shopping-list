@@ -244,14 +244,21 @@ app.add_middleware(CORSMiddleware, allow_origin_regex=ORIGINS, allow_methods=["G
 app.include_router(seo.router)
 
 _local = threading.local()
+_gen = 0  # reset_con() מעלה אותו, וכל חוט פותח את המאגר מחדש (גם חוטים שנשארים חיים בין בקשות)
+
+
+def reset_con():
+    global _gen
+    _gen += 1
 
 
 def con():
     c = getattr(_local, "con", None)
-    if c is None:
+    if c is None or getattr(_local, "gen", None) != _gen or getattr(_local, "path", None) != DB_PATH:
         if not os.path.exists(DB_PATH):
             raise HTTPException(503, "המאגר עוד לא נבנה — מחכים לריצה הראשונה של האוסף")
         c = _local.con = db.connect(DB_PATH, readonly=True)
+        _local.gen, _local.path = _gen, DB_PATH
         c.create_function("ncity", 1, norm_city, deterministic=True)
     return c
 

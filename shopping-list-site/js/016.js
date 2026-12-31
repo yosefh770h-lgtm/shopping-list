@@ -123,7 +123,7 @@ async sysalerts(){
   const list=error?'':!al.length?'<p class="muted">אין התראות חריגות. כשמשהו ייפול תקבלו פוש ומייל, והוא יופיע כאן.</p>':
     '<div class="tw"><table><thead><tr><th>מתי</th><th>התראה</th><th>פרטים</th><th>מייל</th></tr></thead><tbody>'+
     al.map(a=>'<tr><td>'+esc(fmt(a.at))+'</td><td>'+esc(a.title)+'</td><td>'+esc(a.body)+'</td><td>'+(a.mailed_at?'📧 נשלח':a.mail_err?'⚠️ '+esc(a.mail_err):'⏳ ממתין')+'</td></tr>').join('')+'</tbody></table></div>';
-  $('#boMain').innerHTML='<div class="card"><h2>🚨 התראות מערכת</h2><p class="muted">Supabase בודק כל 5 דקות שהאתר ושרת המחירים עונים. אחרי 10 דקות בלי תשובה נשלחים פוש ומייל למנהלים, תזכורת כל 3 שעות, והודעה כשזה חוזר. מיילים לא נשלחים בשבת וביום טוב.</p>'+st+'</div>'+
+  $('#boMain').innerHTML='<div class="card"><h2>🚨 התראות מערכת</h2><p class="muted">Supabase בודק כל 5 דקות שהאתר ושרת המחירים עונים. אחרי 10 דקות בלי תשובה נשלח פוש למנהלים ומייל לבעלים, תזכורת כל 3 שעות, והודעה כשזה חוזר. מיילים לא נשלחים בשבת וביום טוב.</p>'+st+'</div>'+
     '<div class="card"><h2>📜 התראות אחרונות ('+al.length+')</h2><p class="muted">כל התראה חריגה לצוות (שרת שנפל, גיבוי שלא רץ, ניסיונות פריצה ועוד). נשמר 90 יום.</p>'+list+'</div>';
 },
 /* ---------- הבוט וה-AI ---------- */
