@@ -5013,12 +5013,14 @@ grant select, insert, update, delete on public.yami_notes to authenticated;
 -- השם — כמו בדירוג המדווחים: רק לצוות, לעצמי, או כשדיווחי המחיר מוצגים עם שם; אחרת "מדווח/ת" בלי שם.
 create or replace function public.reporters_month(p_month date default null) returns table(rank int, name text, reports int, confirms int, is_me boolean)
 language sql stable security definer set search_path = public as $$
-  with m as (select date_trunc('month', coalesce(p_month, (now() at time zone 'Asia/Jerusalem')::date)::timestamp) at time zone 'Asia/Jerusalem' as s),
+  -- סוף החודש מחושב בשעון ישראל (בלי זה, ב-31 לחודש אחרי חודש של 30 יום היום האחרון נפל מחוץ לטבלה)
+  with d as (select date_trunc('month', coalesce(p_month, (now() at time zone 'Asia/Jerusalem')::date)::timestamp) as t),
+  m as (select d.t at time zone 'Asia/Jerusalem' as s, (d.t + interval '1 month') at time zone 'Asia/Jerusalem' as e from d),
   agg as (
     select pr.by_id as uid, count(*)::int as reports, coalesce(sum(pr.confirms), 0)::int as confirms
     from public.prices pr, m
     where pr.status = 'approved' and pr.by_id is not null and pr.wrong <= pr.confirms
-      and pr.created_at >= m.s and pr.created_at < m.s + interval '1 month'
+      and pr.created_at >= m.s and pr.created_at < m.e
     group by pr.by_id),
   ranked as (select a.*, (rank() over (order by a.reports + 2 * a.confirms desc))::int as rk from agg a)
   select r.rk, case when public.is_staff() or r.uid = auth.uid() or public.credit_default('prices') then coalesce(p.name, '') else '' end,
