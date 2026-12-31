@@ -28,7 +28,13 @@ function yamKicked(msg){if(window.__yamKicked)return;window.__yamKicked=1;try{if
   try{localStorage.removeItem('sb-'+new URL(SB_URL).hostname.split('.')[0]+'-auth-token');}catch(e){}
   if(typeof flash==='function')flash(msg||'🔌 החיבור נותק. צריך להיכנס מחדש');setTimeout(()=>location.reload(),msg?4000:2500);}
 const yamFetch=(u,o)=>fetch(u,o).then(r=>{if((r.status===503||r.status===401)&&!window.__yamMaint&&/\/rest\/v1\//.test(String(u&&u.url||u)))
-  r.clone().json().then(j=>{if(j&&(j.details==='maintenance'||j.code==='PT503'))yamMaint();else if(j&&j.details==='device_off')yamKicked('🔌 המכשיר הזה נותק מהחשבון ממכשיר אחר. אפשר להיכנס שוב');else if(j&&(j.details==='kicked'||j.code==='PT401'))yamKicked();}).catch(()=>{});return r;});
+  r.clone().json().then(j=>{if(j&&(j.details==='maintenance'||j.code==='PT503'))yamMaint();else if(j&&j.details==='device_off')yamKicked('🔌 המכשיר הזה נותק מהחשבון ממכשיר אחר. אפשר להיכנס שוב');else if(j&&(j.details==='kicked'||j.code==='PT401'))yamKicked();}).catch(()=>{});
+  /* Supabase אף פעם לא עונה ב-HTML. תשובת HTML = דף חסימה של סינון (או דף תקלה של רשת בדרך) — הופכים אותה לשגיאה רגילה עם הודעה ברורה,
+     כדי שאף מסך לא יציג את קוד הדף. גם תשובה "200" כזו היא כישלון, כדי שהשמירה תנסה שוב ולא תחשוב שהצליחה */
+  if(!/text\/html/i.test(r.headers.get('content-type')||''))return r;
+  return r.text().then(t=>{const filt=isFilterPage(t)||isFilterPage(r.url);const m=filt?FILTER_MSG():BAD_REPLY_MSG();
+    return new Response(JSON.stringify({message:m,msg:m,error:m,error_description:m,code:filt?'filter_blocked':'bad_reply',details:filt?'filter_blocked':'bad_reply',hint:null}),
+      {status:r.ok?502:r.status,headers:{'content-type':'application/json'}});},()=>r);});
 try{if(!OFF_APP&&window.supabase&&window.supabase.createClient)sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true},global:{fetch:yamFetch}});}catch(e){console.error('supabase init failed',e);}
 let authUser=null; /* המשתמש המחובר מ-Supabase */
 /* תפקידים: בעלים (המייל שלך) · מנהל נוסף · צוות פיקוח — נקבעים בשרת, כאן רק מחליטים מה להציג */
@@ -1021,7 +1027,10 @@ function offRetryLater(){clearTimeout(offRetryT);offRetryT=setTimeout(offSync,20
 function offFailed(e){const msg=String((e&&e.message)||'');
   offMark(Math.max(offPending,1));offRetryLater();
   /* תקלת רשת (קליטה חלשה) — רק הפס הקטן; תקלה אחרת — מראים אותה */
-  if(!isOffline()&&!/fetch|network|load failed|timeout|abort/i.test(msg))flash('⚠️ השמירה לענן נכשלה — '+msg);}
+  if(isOffline()||/fetch|network|load failed|timeout|abort/i.test(msg))return;
+  /* חסימה של סינון חוזרת בכל ניסיון (כל 20 שניות) — מראים אותה פעם ב-10 דקות, והפס הקטן ממשיך להראות שמנסים שוב */
+  if(e&&e.code==='filter_blocked'){if(Date.now()-(offFailed._f||0)<600000)return;offFailed._f=Date.now();}
+  flash('⚠️ '+T('השמירה לענן נכשלה — ','Cloud save failed — ')+msg);}
 let offSyncing=false;
 async function offSync(){
   clearTimeout(offRetryT);

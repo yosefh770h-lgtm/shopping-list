@@ -43,7 +43,15 @@ const fmtDate=d=>{if(!okDate(d))return '';const en=prefs.lang==='en';return dtf(
 const fmtTime=d=>okDate(d)?dtf('he-IL',{hour:'2-digit',minute:'2-digit'},'t').format(d):'';
 const dayKey=d=>new Date(d).toISOString().slice(0,10);
 function norm(s){return (s||'').replace(/['’`׳"]/g,'').replace(/\s+/g,' ').trim();}
-function flash(m){const f=document.querySelector('#flash');f.textContent=m;f.classList.add('show');clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove('show'),2400);}
+/* דצמבר 2026: כשסינון (נטפרי / נתיב סל וכו') חוסם בקשה, חוזר דף HTML של החסימה במקום תשובה מהשרת — ואסור להציג אותו כמו שהוא.
+   FILTER_MSG היא ההודעה הקבועה לחסימה, ו-cleanErrMsg מחליפה כל HTML בתוך הודעה בטקסט פשוט (משמשת את flash ואת yamFetch). */
+const FILTER_MSG=()=>T('נחסם על ידי הסינון בטלפון או ברשת. אפשר לבקש מספק הסינון לאשר את yamshopping.com ואת supabase.co — בינתיים ננסה שוב לבד','Blocked by a content filter on this phone or network. Ask your filter provider to allow yamshopping.com and supabase.co — we will keep retrying');
+const BAD_REPLY_MSG=()=>T('השרת לא ענה כמו שצריך. ננסה שוב בעוד רגע','The server sent an unexpected reply. Please try again shortly');
+const isFilterPage=s=>/nativcell|netfree|blocked\.|\/blocked|חסום/i.test(String(s||''));
+function cleanErrMsg(m){const s=String(m==null?'':m);const i=s.search(/<\s*(!doctype|html|head|body|script|meta|title|iframe|div|p|h1)\b/i);
+  if(i<0)return s;const pre=s.slice(0,i).replace(/[\s—:\-–(]+$/,'');const why=isFilterPage(s)?FILTER_MSG():BAD_REPLY_MSG();
+  return pre?pre+' — '+why:'⚠️ '+why;}
+function flash(m){const f=document.querySelector('#flash');m=cleanErrMsg(m);f.textContent=m;f.classList.add('show');clearTimeout(f._t);f._t=setTimeout(()=>f.classList.remove('show'),Math.min(7000,Math.max(2400,m.length*55)));}
 let undoAction=null,undoTimer=null;
 function showUndo(text,action){
   undoAction=action;
