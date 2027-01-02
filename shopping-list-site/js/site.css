@@ -3358,3 +3358,27 @@ body.dark .a105 .a105go{background:#2f5d8f}
 .p106{display:flex;flex-direction:column;gap:10px}.p106>p{margin:0;line-height:1.6}
 .p106 .err{color:var(--bad,#b23b3b);margin:0;font-weight:600}
 .p106 input{width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:10px}
+/* איורים למסכים ריקים (ART ב-005.js) — קו כחול מעוגל ותיק ורוד כמו בלוגו */
+.il{display:block;margin:0 auto 10px;width:150px;max-width:60%;height:auto;fill:none;stroke:var(--accent,#1e3a5f);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.il .g{stroke-width:2.4;opacity:.28}
+.il .w,.il .wp{fill:var(--panel,#fff)}
+.il .p{fill:var(--pink,#ec8aa8);stroke:none}
+.il .h{stroke:var(--pink,#ec8aa8);stroke-width:5}
+.il .k{stroke:#fff;stroke-width:3}
+.il .t{stroke-width:3}
+.il .f{stroke-width:3;opacity:.35}
+.il .s{stroke:var(--pink,#ec8aa8);stroke-width:3}
+body.dark .il .k{stroke:var(--panel,#161a22)}
+.empty.ilx{padding-top:22px;font-size:15px;line-height:1.6}
+.empty.ilx>b{display:block;color:var(--text);font-size:17px;font-weight:600;margin-bottom:2px}
+.empty.ilx>span{display:block}
+/* צילום במסך הכניסה: בטלפון פס מעל הלוגו, במחשב חצי מסך ליד הכרטיס */
+#loginPhoto{display:none}
+body.r2 #loginPhoto{display:block;order:0;overflow:hidden;background:#1e3a5f;border-radius:22px;height:28vh;max-height:260px;margin:0 0 18px}
+body.r2 #loginPhoto img{display:block;width:100%;height:100%;object-fit:cover}
+html.inapp body.r2 #loginPhoto{display:none}
+@media (min-width:1000px){
+  body.r2 #login .lcard{position:relative}
+  body.r2 #loginPhoto{position:fixed;top:16px;bottom:16px;left:16px;width:calc(50vw - 40px);height:auto;max-height:none;margin:0}
+  body.r2 #login .lcard{margin-right:calc(25vw - 210px)!important;margin-left:auto!important}
+}
