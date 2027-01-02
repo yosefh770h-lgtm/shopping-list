@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "נקרא? — מעקב קריאת מיילים",
   "short_name": "נקרא?",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuP4r3Y4iHq7VsN+lvX/dkrxqkESM63Af3VvCciu9J6dfFmGK2th3gLj+mchaEZOpZKaFmx8I7NLioku6dyNAAvMVLIgFlj0rRVSWwUBBc7bzrpvLbtBqG+UNNo6GSFIEQT+vUQrn9cFBze6098sPekG1BtRiqjoFV0YHkN7fSJqZK4BIsm0BBVkr3tVVAvoFb/EVfCk7cxoGlNDzg7HT8z0duldRsDFXVDZPjhreVRN7KPq4S3k+5s86jVJFyx/9vC3CRuj7HqPT+ij7SWP5/FDZBMee9IOo9VQp5aXBTQTfvG1S1SQJkvhgKsgpq5t1V1FLyfQ8ufUfZLx4tElLQwIDAQAB",
   "description": "מראה בג׳ימייל אילו הודעות ששלחת נפתחו, מתי וכמה פעמים, ומזכיר על מי שעדיין לא פתח.",
   "minimum_chrome_version": "116",

@@ -4,7 +4,21 @@ const local = chrome.storage.local;
 // המפתח לא נגיש לסקריפט שרץ בתוך ג'ימייל
 local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" }).catch(() => {});
 
+const randomKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+// המפתח הפרטי של הדפדפן הזה: רק איתו השרת מחזיר את הנתונים. נשמר גם בסנכרון של כרום (אם פעיל), כדי לשרוד התקנה מחדש
+let spaceP;
+const space = () => (spaceP ??= (async () => {
+  const mine = (await local.get("space")).space;
+  if (mine) return mine;
+  const s = (await chrome.storage.sync.get("space").catch(() => ({}))).space || randomKey();
+  await local.remove(["messages", "seen"]); // שאריות מהגרסה שבה כולם ראו את אותה רשימה
+  await local.set({ space: s });
+  await chrome.storage.sync.set({ space: s }).catch(() => {});
+  return s;
+})());
+
 const load = async () => {
+  await space();
   const s = await local.get(["base", "key", "settings", "messages", "seen", "queue", "error", "checkedAt"]);
   return { messages: [], seen: null, queue: [], error: "", ...s, settings: { ...DEFAULTS, ...s.settings } };
 };
@@ -14,11 +28,11 @@ async function api(path, body, cfg) {
   if (!base) throw new Error("not_connected");
   const r = await fetch(`${base}/api/${path}`, {
     method: body ? "POST" : "GET",
-    headers: { "x-tracker-key": key, ...(body && { "Content-Type": "application/json" }) },
+    headers: { "x-tracker-key": key, "x-tracker-space": await space(), ...(body && { "Content-Type": "application/json" }) },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(20000),
   });
-  if (!r.ok) throw new Error(r.status === 401 ? "bad_key" : r.status === 404 ? "not_found" : "server");
+  if (!r.ok) throw new Error(r.status === 401 ? "bad_key" : r.status === 404 ? "not_found" : r.status === 403 ? "forbidden" : "server");
   return r.json();
 }
 
@@ -31,7 +45,8 @@ async function flush() {
   while (true) {
     const { queue } = await load();
     if (!queue.length) return;
-    await api(queue[0].path, queue[0].body);
+    // דחייה סופית של בקשה אחת לא תתקע את כל התור
+    await api(queue[0].path, queue[0].body).catch((e) => { if (e.message !== "forbidden") throw e; });
     await local.set({ queue: queue.slice(1) });
   }
 }
@@ -71,6 +86,7 @@ function notify(kind, list, one, many) {
   chrome.notifications.create(single ? `${kind}:${list[0].token}` : `${kind}:many`, {
     type: "basic", iconUrl: "icons/icon-128.png",
     title: single ? one(list[0]) : many(list.length),
+    contextMessage: single ? list[0].account : "",
     message: single ? list[0].subject || "(ללא נושא)" : list.slice(0, 4).map((m) => m.subject || who(m)).join(" · "),
   });
 }
@@ -80,7 +96,7 @@ async function badge(add) {
   chrome.action.setBadgeBackgroundColor({ color: "#0b6b5d" });
   chrome.action.setBadgeText({ text: String(n) });
 }
-const marks = (ms) => ms.map(({ subject, recipients, status, opens }) => ({ subject, recipients, status, count: opens.length }));
+const marks = (ms) => ms.map(({ account, subject, recipients, status, opens }) => ({ account, subject, recipients, status, count: opens.length }));
 
 async function gmailConfig() {
   const { base, settings, messages } = await load();
@@ -136,10 +152,14 @@ const fromUi = {
   refresh: poll,
 };
 const fromGmail = {
+  account: ({ account }) => serial(async () => {
+    const { accounts = [] } = await local.get("accounts");
+    if (!accounts.includes(account)) await local.set({ accounts: [...accounts, account] });
+  }),
   health: ({ state }) => local.set({ gmail: { state, at: Date.now() } }),
   config: gmailConfig,
-  sent: ({ token, subject, recipients, sentAt }) => enqueue("register", { token, subject, recipients, sentAt }),
-  self: ({ token }) => enqueue("self", { token }),
+  sent: ({ token, account, subject, recipients, sentAt }) => enqueue("register", { token, account, subject, recipients, sentAt }),
+  self: ({ token, account }) => enqueue("self", { token, account }),
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {

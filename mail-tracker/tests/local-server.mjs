@@ -7,10 +7,11 @@ export function memoryStore(key) {
   const m = new Map(); let ev = [];
   return {
     keyHash: async () => (key ? createHash("sha256").update(key).digest("hex") : ""),
-    ping: async () => {}, upsert: async (x) => void m.set(x.token, { ...x }), exists: async (t) => m.has(t),
+    ping: async () => {}, upsert: async (x) => void m.set(x.token, { ...m.get(x.token), ...x }), find: async (t) => m.get(t) ?? null,
     countEvents: async (t) => ev.filter((e) => e.token === t).length,
     addEvent: async (e) => void ev.push({ at: new Date().toISOString(), ...e }),
-    list: async (n) => [...m.values()].sort((a, b) => b.sent_at.localeCompare(a.sent_at)).slice(0, n).map((x) => ({ ...x, events: ev.filter((e) => e.token === x.token) })),
+    list: async (owner, n) => [...m.values()].filter((x) => x.owner === owner).sort((a, b) => b.sent_at.localeCompare(a.sent_at)).slice(0, n).map((x) => ({ ...x, events: ev.filter((e) => e.token === x.token) })),
+    all: () => [...m.values()].map((x) => ({ ...x, events: ev.filter((e) => e.token === x.token) })), // לבדיקות
     remove: async (t) => { m.delete(t); ev = ev.filter((e) => e.token !== t); },
     purge: async (d) => { for (const [t, x] of m) if (x.sent_at < d) m.delete(t); },
   };

@@ -22,10 +22,10 @@ const store = {
   keyHash: async () => (await (await db("mt_config?select=key_hash&limit=1")).json())[0]?.key_hash ?? "",
   ping: async () => { await (await db("mt_messages?select=token&limit=1")).body?.cancel(); },
   upsert: async (m: unknown) => { await db("mt_messages?on_conflict=token", "POST", m, "resolution=merge-duplicates,return=minimal"); },
-  exists: async (t: string) => (await (await db(`mt_messages?select=token&token=eq.${t}`)).json()).length > 0,
+  find: async (t: string) => (await (await db(`mt_messages?select=owner,account&token=eq.${t}`)).json())[0] ?? null,
   countEvents: async (t: string) => (await (await db(`mt_events?select=id&token=eq.${t}&limit=200`)).json()).length,
   addEvent: async (e: unknown) => { await db("mt_events", "POST", e); },
-  list: async (n: number) => await (await db(`mt_messages?select=*,events:mt_events(kind,device,at)&order=sent_at.desc&limit=${n}`)).json(),
+  list: async (owner: string, n: number) => await (await db(`mt_messages?select=*,events:mt_events(kind,device,at)&owner=eq.${owner}&order=sent_at.desc&limit=${n}`)).json(),
   remove: async (t: string) => { await db(`mt_messages?token=eq.${t}`, "DELETE"); },
   purge: async (before: string) => { await db(`mt_messages?sent_at=lt.${encodeURIComponent(before)}`, "DELETE"); },
 };

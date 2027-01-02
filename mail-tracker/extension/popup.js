@@ -33,10 +33,19 @@ const tests = {
 };
 
 async function load() {
-  const s = await chrome.storage.local.get(["base", "settings", "messages", "error", "checkedAt", "gmail"]);
+  const s = await chrome.storage.local.get(["base", "settings", "messages", "error", "checkedAt", "gmail", "accounts"]);
   state = { messages: [], ...s, settings: { ...DEFAULTS, ...s.settings } };
   render();
 }
+
+// בכל רגע מוצג חשבון אחד בלבד. פותחים על החשבון של לשונית הג'ימייל שממנה נפתח החלון
+let account = null;
+async function currentAccount() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true, url: "https://mail.google.com/*" });
+  const r = tab && (await chrome.tabs.sendMessage(tab.id, { type: "ping" }).catch(() => null));
+  return r?.account || (await chrome.storage.local.get("account")).account || null;
+}
+const mine = () => state.messages.filter((m) => m.account === account);
 
 function render() {
   const on = !!state.base;
@@ -47,8 +56,13 @@ function render() {
   if (!on) return;
   showError(state.error);
   for (const i of document.querySelectorAll("#settings [name]")) i.type === "checkbox" ? (i.checked = state.settings[i.name]) : (i.value = state.settings[i.name]);
+  const names = [...new Set([...(state.accounts || []), ...state.messages.map((m) => m.account)])].sort();
+  if (!names.includes(account)) account = names.find(Boolean) ?? names[0] ?? null;
+  $("#who").hidden = !names.length;
+  $("#account").replaceChildren(...names.map((n) => new Option(n || "חשבון לא זוהה", n, false, n === account)));
+  const messages = mine();
   for (const b of document.querySelectorAll("#tabs button")) {
-    b.querySelector("b").textContent = state.messages.filter(tests[b.dataset.f]).length;
+    b.querySelector("b").textContent = messages.filter(tests[b.dataset.f]).length;
     b.setAttribute("aria-pressed", String(b.dataset.f === filter));
   }
   const g = state.gmail?.state;
@@ -58,12 +72,12 @@ function render() {
     : g === "ok" ? "✓ ג׳ימייל מחובר והמעקב מוכן." : "✓ ג׳ימייל מחובר. עכשיו לפתוח הודעה חדשה.";
   $("#checked").title = "גרסה " + chrome.runtime.getManifest().version;
   const q = $("#q").value.trim().toLowerCase();
-  const list = state.messages.filter((m) => tests[filter](m) && (!q || (m.subject + " " + m.recipients.join(" ")).toLowerCase().includes(q)));
+  const list = messages.filter((m) => tests[filter](m) && (!q || (m.subject + " " + m.recipients.join(" ")).toLowerCase().includes(q)));
   $("#rows").replaceChildren(...list.map(row));
   $("#empty").hidden = !!list.length;
-  $("#empty").textContent = state.messages.length ? "אין הודעות שמתאימות לסינון הזה." : "עדיין אין הודעות במעקב. ההודעה הבאה שתישלח מג׳ימייל תופיע כאן.";
+  $("#empty").textContent = messages.length ? "אין הודעות שמתאימות לסינון הזה." : "עדיין אין הודעות במעקב. ההודעה הבאה שתישלח מג׳ימייל תופיע כאן.";
   $("#checked").textContent = state.checkedAt ? `נבדק ב-${time(state.checkedAt)}` : "";
-  $("#csv").disabled = !state.messages.length;
+  $("#csv").disabled = !messages.length;
 }
 
 function row(m) {
@@ -116,6 +130,7 @@ $("#connect").onsubmit = async (e) => {
   btn.disabled = false; btn.textContent = "חיבור";
 };
 $("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { filter = b.dataset.f; render(); } };
+$("#account").onchange = (e) => { account = e.target.value; chrome.storage.local.set({ account }); render(); };
 $("#q").oninput = render;
 $("#refresh").onclick = async (e) => { e.target.disabled = true; await call("refresh").catch(() => {}); e.target.disabled = false; };
 $("#full").onclick = () => { chrome.tabs.create({ url: chrome.runtime.getURL("popup.html?full=1") }); window.close(); };
@@ -123,11 +138,12 @@ $("#toSettings").onclick = () => { inSettings = !inSettings; render(); };
 $("#settings").onchange = (e) => { const i = e.target; call("settings", { settings: { [i.name]: i.type === "checkbox" ? i.checked : Number(i.value) } }); };
 $("#disconnect").onclick = async () => { await call("disconnect"); inSettings = false; };
 $("#csv").onclick = () => {
-  const a = el("a"); a.href = URL.createObjectURL(new Blob([toCsv(state.messages)], { type: "text/csv;charset=utf-8" }));
+  const a = el("a"); a.href = URL.createObjectURL(new Blob([toCsv(mine())], { type: "text/csv;charset=utf-8" }));
   a.download = "מעקב-מיילים.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 
 chrome.storage.onChanged.addListener(load);
 chrome.action.setBadgeText({ text: "" });
+account = await currentAccount();
 await load();
 if (state.base) call("refresh").catch(() => {});

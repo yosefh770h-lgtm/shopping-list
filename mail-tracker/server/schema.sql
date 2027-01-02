@@ -18,6 +18,10 @@ create table if not exists public.mt_config (
   key_hash  text not null check (key_hash ~ '^[0-9a-f]{64}$')
 );
 create index if not exists mt_events_token_at on public.mt_events (token, at);
+-- owner: גיבוב המפתח הפרטי של כל דפדפן. account: כתובת הג'ימייל ששלחה. כל אחד רואה רק את שלו
+alter table public.mt_messages add column if not exists owner text not null default '';
+alter table public.mt_messages add column if not exists account text not null default '';
+create index if not exists mt_messages_owner on public.mt_messages (owner, sent_at desc);
 create index if not exists mt_messages_sent_at on public.mt_messages (sent_at desc);
 
 alter table public.mt_messages enable row level security;

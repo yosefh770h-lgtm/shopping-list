@@ -13,7 +13,7 @@ mf.host_permissions.push("http://localhost/*"); // במקום חלון ההרש�
 mf.optional_host_permissions.push("http://localhost/*");
 fs.writeFileSync(path.join(ext, "manifest.json"), JSON.stringify(mf));
 
-const GMAIL = `<!doctype html><html dir="rtl"><body>
+const gmail = (q) => `<!doctype html><html dir="rtl"><title>re: x@other.com - ${q} - Gmail</title><body>
 <div role="dialog" id="c"><input name="subjectbox" value="הצעת מחיר">
  <div name="to"><span email="Dana@Example.com" data-hovercard-id="dana@example.com">דנה</span></div>
  <table><tr><td><div id="ed" contenteditable="true" role="textbox" g_editable="true">שלום<div class="gmail_quote">ישן<img src="${srv.base}/p/${"Q".repeat(22)}.gif"></div></div></td></tr>
@@ -25,7 +25,7 @@ const ctx = await chromium.launchPersistentContext(path.join(dir, "profile"), {
   channel: "chromium", headless: true, deviceScaleFactor: shots ? 2 : 1, args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
 });
 try {
-  await ctx.route("https://mail.google.com/**", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: GMAIL }));
+  await ctx.route("https://mail.google.com/**", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: gmail(r.request().url().includes("/u/1/") ? "second@gmail.com" : "Me@gmail.com") }));
   const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent("serviceworker"));
   const id = new URL(sw.url()).host;
   const pop = await ctx.newPage(); const errs = []; pop.on("pageerror", (e) => errs.push(String(e)));
@@ -58,12 +58,13 @@ try {
   assert.equal(await g.locator("#ed img").getAttribute("src"), src);
 
   let rows;
-  for (let i = 0; i < 40 && !(rows = await store.list(9)).length; i++) await g.waitForTimeout(100);
+  for (let i = 0; i < 40 && !(rows = store.all()).length; i++) await g.waitForTimeout(100);
   await g.waitForTimeout(500);
-  rows = await store.list(9);
+  rows = store.all();
   assert.equal(rows.length, 1);
   assert.equal(rows[0].subject, "הצעת מחיר");
   assert.deepEqual(rows[0].recipients, ["dana@example.com"]);
+  assert.equal(rows[0].account, "me@gmail.com");
   assert.equal(rows[0].events.length, 0, "השליחה עצמה לא נספרת כפתיחה");
 
   // גם אחרי הרישום: טעינה ישירה מתוך דף ג'ימייל נחסמת ולא נספרת
@@ -74,14 +75,14 @@ try {
   // השולח צופה בהודעה שלו
   await g.evaluate((s) => { document.querySelector("#msg").innerHTML = `<img src="https://ci3.googleusercontent.com/x#${s}">`; }, src);
   for (let i = 0; i < 40 && !(await store.countEvents(rows[0].token)); i++) await g.waitForTimeout(100);
-  assert.equal((await store.list(1))[0].events[0].kind, "self");
+  assert.equal(store.all()[0].events[0].kind, "self");
 
   // הנמען פותח (שעת השליחה מוזזת אחורה כדי לעבור את חלונות ההמתנה)
   const ago = (m) => new Date(Date.now() - m * 6e4).toISOString();
   await store.upsert({ ...rows[0], events: undefined, sent_at: ago(60) });
   await store.addEvent({ token: rows[0].token, kind: "gmail", device: "Gmail", at: ago(12) });
   await store.addEvent({ token: rows[0].token, kind: "open", device: "Android", at: ago(4) });
-  const more = (c, subject, recipients, m) => store.upsert({ token: c.repeat(22), subject, recipients, sent_at: ago(m) });
+  const more = (c, subject, recipients, m) => store.upsert({ token: c.repeat(22), subject, recipients, sent_at: ago(m), owner: rows[0].owner, account: "me@gmail.com" });
   await more("B", "<img src=x onerror=alert(1)> סיכום פגישה", ["a@example.com", "b@example.com", "c@example.com"], 60 * 24 * 5);
   await more("C", "חשבונית לחודש טבת", ["office@example.com"], 60 * 26);
   await store.addEvent({ token: "C".repeat(22), kind: "auto", device: "Apple Mail", at: ago(1500) });
@@ -104,6 +105,18 @@ try {
   await pop.waitForFunction(() => document.querySelectorAll("#rows > li").length === 2);
 
   assert.equal(await g.locator(".nikra-toggle").count(), 1);
+
+  // חשבון שני באותו דפדפן: פינה נפרדת
+  const g2 = await ctx.newPage(); await g2.goto("https://mail.google.com/mail/u/1/#sent");
+  await pop.locator("#account option").nth(1).waitFor({ state: "attached" });
+  assert.equal(await g2.locator(".nikra-mark").count(), 0, "אין סימונים של החשבון הראשון");
+  await pop.selectOption("#account", "second@gmail.com");
+  assert.equal(await pop.locator("#rows > li").count(), 0);
+  assert.equal(await pop.locator("#tabs b").first().textContent(), "0");
+  await pop.selectOption("#account", "me@gmail.com");
+  assert.equal(await pop.locator("#rows > li").count(), 2);
+  await g2.close();
+
   assert.match(await pop.locator("#gmail").textContent(), /מחובר והמעקב מוכן/);
 
   // השרת נופל: הודעה שנשלחת נשמרת בתור

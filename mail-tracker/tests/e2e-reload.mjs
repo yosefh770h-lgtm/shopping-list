@@ -28,8 +28,8 @@ try {
     assert.equal(await g.locator(".nikra-toggle").count(), 1);
     await g.evaluate(() => { document.querySelector("#ed").textContent = "x"; });
     await g.click("#send");
-    for (let i = 0; i < 40 && (await store.list(9)).length < round; i++) await g.waitForTimeout(100);
-    assert.equal((await store.list(9)).length, round);
+    for (let i = 0; i < 40 && store.all().length < round; i++) await g.waitForTimeout(100);
+    assert.equal(store.all().length, round);
   }
   console.log("✓ עובד בלשונית פתוחה, גם אחרי עדכון");
 } finally { await ctx.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }

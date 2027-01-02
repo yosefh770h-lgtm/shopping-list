@@ -6,6 +6,16 @@
   document.querySelectorAll(".nikra-toggle, .nikra-mark").forEach((x) => x.remove()); // שאריות מגרסה קודמת
   const alive = () => !!chrome.runtime?.id; // אחרי עדכון התוסף, העותק הישן שבלשונית מפסיק לפעול
   let cfg = { base: "", trackByDefault: true, footer: false, messages: [] };
+  // באיזה חשבון ג'ימייל הלשונית הזו. קבוע לכל חיי הדף
+  let account = "";
+  function findAccount() {
+    if (account) return account;
+    const btn = document.querySelector('a[href*="SignOutOptions"][aria-label*="@"]');
+    // "נושא - me@example.com - Gmail": לוקחים את הכתובת האחרונה, כי גם בנושא יכולה להיות כתובת
+    const found = (btn ? btn.getAttribute("aria-label") : document.title).match(/[^\s<>()",;:]+@[^\s<>()",;:]+\.[^\s<>()",;:]+/g)?.at(-1);
+    if (found) { account = found.toLowerCase(); send({ type: "account", account }); }
+    return account;
+  }
   const choice = new WeakMap(); // כפתור מעקב לכל חלון כתיבה: תיבת כתיבה -> מופעל או לא
   const reported = new WeakSet();
   // כמה סימנים בלתי תלויים, כדי ששינוי אחד בג'ימייל לא ישבית את התוסף
@@ -90,7 +100,7 @@
     img.alt = ""; img.width = 1; img.height = 1;
     img.src = `${cfg.base}/p/${token}.gif`;
     add(img);
-    return { type: "sent", token, subject: subjectOf(c), recipients: recipientsOf(c) };
+    return { type: "sent", token, account: findAccount(), subject: subjectOf(c), recipients: recipientsOf(c) };
   }
 
   // בעכבר: מכינים בלחיצה, רושמים רק כשמשחררים על הכפתור
@@ -146,7 +156,7 @@
       const t = tokenOf(img.src);
       if (!t || img.closest('[contenteditable="true"]')) continue;
       reported.add(img);
-      send({ type: "self", token: t });
+      send({ type: "self", token: t, account: findAccount() });
     }
   }
 
@@ -160,7 +170,7 @@
       if (inSent) {
         const own = (subj.querySelector("[data-thread-id]") || subj).textContent.trim();
         const mails = [...row.querySelectorAll("[email]")].map((x) => x.getAttribute("email").toLowerCase());
-        const hits = cfg.messages.filter((x) => x.subject && x.subject === own && x.recipients.some((r) => mails.includes(r)));
+        const hits = cfg.messages.filter((x) => x.account === account && x.subject && x.subject === own && x.recipients.some((r) => mails.includes(r)));
         // כמה הודעות זהות במצבים שונים: עדיף לא לסמן מאשר לטעות
         if (hits.length && hits.every((x) => x.status === hits[0].status)) m = hits[0];
       }
@@ -188,11 +198,12 @@
   const scan = () => {
     if (queued || !alive()) return;
     queued = true;
-    setTimeout(() => { queued = false; addToggles(); if (cfg.base) reportSelf(); markRows(); reportHealth(); }, 250);
+    setTimeout(() => { queued = false; findAccount(); addToggles(); if (cfg.base) reportSelf(); markRows(); reportHealth(); }, 250);
   };
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
   addEventListener("hashchange", scan);
-  chrome.runtime.onMessage.addListener((m) => {
+  chrome.runtime.onMessage.addListener((m, _s, reply) => {
+    if (m.type === "ping") return void reply({ account: findAccount() });
     if (m.type === "config") { const { type, ...c } = m; cfg = c; }
     else if (m.type === "marks") cfg.messages = m.messages;
     scan();
