@@ -2292,6 +2292,7 @@ document.querySelector('#brand').insertAdjacentHTML('afterbegin',yamLogo2());
     document.querySelectorAll('.overlay.open,.sheet.open,#v8Sheet.open').forEach(o=>o.classList.remove('open'));
     const m=document.querySelector('#hMenu');if(m)m.classList.remove('open');
     setTab(document.body.classList.contains('chathome')?'chats':'list');try{window.scrollTo({top:0,behavior:'smooth'});}catch(err){window.scrollTo(0,0);}});}
+{const lp=document.querySelector('#loginPhoto');if(lp)lp.insertAdjacentHTML('beforeend','<div class="lpcap"><b>'+T('כל הבית ברשימה אחת','The whole home, one list')+'</b><span>'+T('מוסיפים מכל טלפון, ורואים באיזו חנות הסל הכי זול.','Add from any phone, and see which store is cheapest.')+'</span></div>');}
 {const ll=document.querySelector('#loginLogo');if(ll){ll.insertAdjacentHTML('beforeend',yamLogo2());ll.insertAdjacentHTML('afterend','<div class="ltag2" style="display:none">'+T('רשימה אחת לכל הבית. כולם מוסיפים, ורואים איפה הכי זול.','One list for the whole home. Everyone adds, and you see where it\'s cheapest.')+'</div>');}}
 
 load();offSig=offSigNow();

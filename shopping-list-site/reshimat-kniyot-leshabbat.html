@@ -44,9 +44,10 @@ a{color:var(--accent)}
 nav.more{border-top:1px solid var(--line);margin-top:26px;padding-top:12px}
 nav.more ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 nav.more a{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;text-decoration:none;font-size:14.5px}
-.hero{margin:-22px -20px 18px;border-radius:16px 16px 0 0;overflow:hidden;height:190px;background:#1e3a5f}
+.hero{position:relative;margin:-22px -20px 6px;border-radius:16px 16px 0 0;overflow:hidden;height:200px;background:var(--card)}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(180deg,rgba(0,0,0,0),var(--card))}
 .hero img{display:block;width:100%;height:100%;object-fit:cover}
-@media (min-width:760px){.hero{height:280px}}
+@media (min-width:760px){.hero{height:300px}}
 footer{text-align:center;padding:4px 16px 32px}
 </style>
 </head>
