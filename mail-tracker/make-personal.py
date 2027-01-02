@@ -1,11 +1,11 @@
 """אורז גרסה אישית של התוסף שמתחברת לבד. ה-zip מכיל את המפתח: לא להעלות למאגר."""
-import json, sys, zipfile
+import json, sys, zipfile  # בלי דחיסה: סינון אינטרנט חוסם לפעמים zip "דחוס מדי"
 from pathlib import Path
 from urllib.parse import urlsplit
 
 base, key_file, out = sys.argv[1:]
 src = Path(__file__).parent / "extension"
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
     for f in sorted(src.rglob("*")):
         if f.is_dir() or f.name == "config.json":
             continue
