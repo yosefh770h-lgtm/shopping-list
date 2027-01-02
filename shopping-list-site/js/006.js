@@ -1268,7 +1268,7 @@ function latestPerStore(rows){const m=new Map();rows.forEach(r=>{const k=r.produ
 function renderPriceResults(){
   const el=document.querySelector('#priceResults');if(!el)return;
   const chainsTxt=allChainNames().slice(0,6).join(', ');
-  if(!norm(priceQuery)){el.innerHTML='<div class="empty">'+T('חפשו מוצר כדי להשוות מחירים בין '+esc(chainsTxt)+' ועוד — או דווחו מחיר חדש ✨','Search a product to compare prices — or report a new one ✨')+'</div>';return;}
+  if(!norm(priceQuery)){el.innerHTML=artEmpty('price',T('איזה מוצר לבדוק?','Which product?'),T('חפשו מוצר כדי להשוות מחירים בין '+esc(chainsTxt)+' ועוד, או דווחו מחיר חדש','Search a product to compare prices, or report a new one'))+'</div>';return;}
   if(!sb||!authUser){el.innerHTML='<div class="empty">'+T('השוואת מחירים זמינה רק כשמחוברים לחשבון ☁️','Sign in to compare prices ☁️')+'</div>';return;}
   if(!priceRows.length){el.innerHTML='<div class="empty">'+T('עוד אין דיווחי מחיר על "'+esc(priceQuery)+'" 🤷<br>אפשר להיות הראשונים לדווח!','No prices yet for "'+esc(priceQuery)+'" 🤷')+'</div>';return;}
   const groups={};latestPerStore(priceRows).forEach(r=>{(groups[r.product]=groups[r.product]||[]).push(r);});
@@ -1845,7 +1845,7 @@ function feedHtml(){
   let items=feedItems().filter(i=>(!storeType||chainCategory(i.chain)===storeType)&&(!feedFollowOnly||follows.has(i.chain)));
   items.sort((a,b)=>feedSort==='old'?new Date(a.at)-new Date(b.at):new Date(b.at)-new Date(a.at));
   if(!items.length){
-    return h+'<div class="empty">'+(feedFollowOnly&&!follows.size?T('עוד לא עוקבים אחרי אף חנות 🙂<br>עברו ל"🏪 החנויות" ולחצו ☆ מעקב — ומבצעים ועדכונים יופיעו כאן.','Not following any store yet 🙂<br>Go to "🏪 Stores" and tap ☆ Follow.'):T('אין עדיין עדכונים כאן','Nothing here yet'))+'</div>';
+    return h+(feedFollowOnly&&!follows.size?artEmpty('stores',T('עוד לא עוקבים אחרי אף חנות','Not following any store yet'),T('עברו ל"🏪 החנויות" ולחצו ☆ מעקב, ומבצעים ועדכונים יופיעו כאן.','Go to "🏪 Stores" and tap ☆ Follow.')):'<div class="empty">'+T('אין עדיין עדכונים כאן','Nothing here yet'))+'</div>';
   }
   const kindL={deal:'🏷️ '+T('מבצע','Deal'),product:'🆕 '+T('מוצר חדש','New product'),news:'📢 '+T('עדכון','News')};
   return h+'<div class="feed">'+items.slice(0,80).map(i=>{
@@ -2292,6 +2292,7 @@ document.querySelector('#brand').insertAdjacentHTML('afterbegin',yamLogo2());
     document.querySelectorAll('.overlay.open,.sheet.open,#v8Sheet.open').forEach(o=>o.classList.remove('open'));
     const m=document.querySelector('#hMenu');if(m)m.classList.remove('open');
     setTab(document.body.classList.contains('chathome')?'chats':'list');try{window.scrollTo({top:0,behavior:'smooth'});}catch(err){window.scrollTo(0,0);}});}
+{const lp=document.querySelector('#loginPhoto');if(lp)lp.insertAdjacentHTML('beforeend','<div class="lpcap"><b>'+T('כל הבית ברשימה אחת','The whole home, one list')+'</b><span>'+T('מוסיפים מכל טלפון, ורואים באיזו חנות הסל הכי זול.','Add from any phone, and see which store is cheapest.')+'</span></div>');}
 {const ll=document.querySelector('#loginLogo');if(ll){ll.insertAdjacentHTML('beforeend',yamLogo2());ll.insertAdjacentHTML('afterend','<div class="ltag2" style="display:none">'+T('רשימה אחת לכל הבית. כולם מוסיפים, ורואים איפה הכי זול.','One list for the whole home. Everyone adds, and you see where it\'s cheapest.')+'</div>');}}
 
 load();offSig=offSigNow();

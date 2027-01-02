@@ -373,6 +373,9 @@ function printList(){
 }
 
 /* ================= רינדור ================= */
+// איורים בסגנון הלוגו למסכים ריקים (הצבעים מערכת הצבעים של האתר, אז גם מצב כהה וערכות צבע)
+const ART={ list: '<svg class="il" viewBox="0 0 160 120" aria-hidden="true"> <path class="g" d="M20 106 C52 102 96 105 140 103"/> <g transform="rotate(-9 96 52)"> <path class="w" d="M80 14 C92 13 104 14 116 14 C118 30 117 52 118 76 L82 77 C81 56 79 34 80 14Z"/> <path class="t" d="M88 28 h8 M88 40 h8 M88 52 h8"/> <path class="f" d="M101 28 h8 M101 40 h6 M101 52 h9"/> </g> <path class="h" d="M61 52 V45 A13 13 0 0 1 87 45 V52"/> <path class="p" d="M44 52 C62 50 86 51 104 52 C104 70 102 88 100 100 C99 104 97 105 93 105 L55 105 C51 105 49 104 48 100 C46 88 44 70 44 52Z"/> <path class="k" d="M63 76 q3 -4 6 0 M79 76 q3 -4 6 0 M66 86 q8 7 16 0"/> <path class="s" d="M124 24 l7 -5 M127 35 h8 M120 14 l2 -7"/> </svg>', hist: '<svg class="il" viewBox="0 0 160 120" aria-hidden="true"> <path class="g" d="M22 106 C56 103 98 105 138 103"/> <path class="w" d="M52 14 C70 13 88 14 104 14 L104 96 l-6 6 l-6 -6 l-7 6 l-6 -6 l-7 6 l-6 -6 l-7 6 l-7 -6 Z"/> <path class="t" d="M62 30 h22 M62 42 h30 M62 54 h18 M62 66 h26"/> <path class="f" d="M62 80 h14 M86 80 h8"/> <circle class="wp" cx="110" cy="84" r="17"/> <path class="t" d="M110 76 V84 L116 88"/> <path class="s" d="M132 52 l6 -4 M134 64 h7"/> </svg>', price: '<svg class="il" viewBox="0 0 160 120" aria-hidden="true"> <path class="g" d="M20 106 C54 102 98 105 140 103"/> <path class="t" d="M44 18 C50 24 54 30 56 38"/> <path class="p" d="M40 40 L78 34 L110 66 C113 69 113 73 110 76 L84 100 C81 103 77 103 74 100 L42 68 Z"/> <circle class="wp" cx="56" cy="48" r="5"/> <path class="k" d="M72 74 l16 -16 M74 62 h.5 M86 74 h.5"/> <circle class="wp" cx="112" cy="42" r="14"/> <path class="t" d="M122 52 L136 66"/> <path class="s" d="M28 60 l-7 2 M30 74 l-6 5"/> </svg>', stores: '<svg class="il" viewBox="0 0 160 120" aria-hidden="true"> <path class="g" d="M16 106 C52 102 100 105 144 103"/> <path class="w" d="M38 52 L122 52 L122 104 L38 104 Z"/> <path class="p" d="M32 34 L128 34 L132 52 C128 58 118 58 115 52 C112 58 100 58 97 52 C94 58 83 58 80 52 C77 58 66 58 63 52 C60 58 49 58 45 52 C42 58 32 58 28 52 Z"/> <path class="t" d="M34 34 L40 22 L120 22 L126 34"/> <path class="wp" d="M50 66 h22 v38 h-22 Z"/> <path class="wp" d="M84 66 h26 v20 h-26 Z"/> <path class="f" d="M90 76 h14"/> <path class="s" d="M138 18 l6 -4 M140 30 h7"/> </svg>' };
+function artEmpty(k,title,sub){return '<div class="empty ilx">'+(ART[k]||'')+'<b>'+title+'</b>'+(sub?'<span>'+sub+'</span>':'');}
 function doodleBg(el){
   const em=['🍅','🥕','🍞','🥛','🍎','🧀','🍇','🥑','🍋','🥒','🍉','🥨'];
   el.querySelectorAll('.dd span').forEach(s=>s.remove());
@@ -425,7 +428,7 @@ function renderList(){
   if(!l.items.length){
     const hasHist=state.history.length>0,due=typeof dueItems==='function'?dueItems().length:0;
     const cp=cheapPill().replace('class="sec cheap14"','class="chip cheap14"');
-    p.innerHTML='<div class="empty">'+(OFF_APP?T('הרשימה ריקה 🛒<br>כתבו למטה מה צריך','Your list is empty 🛒<br>Type below what you need'):T('הרשימה ריקה 🛒<br>כתבו למטה מה צריך — או שאלו את יאמי 👩‍🍳','Your list is empty 🛒<br>Type below what you need — or ask Yami 👩‍🍳'))+
+    p.innerHTML=artEmpty('list',T('הרשימה עוד ריקה','Your list is empty'),OFF_APP?T('כתבו למטה מה צריך','Type below what you need'):T('כתבו למטה מה צריך, או שאלו את יאמי','Type below what you need, or ask Yami'))+
       ((hasHist||due||cp)?'<div class="emptybtns">'+cp+(hasHist?'<button class="chip" data-reorder="1">🔁 '+T('להוסיף את הקנייה הקודמת','Add my previous shopping')+'</button>':'')+(due?'<button class="chip" data-due="1">⏰ '+T('מה כנראה נגמר ('+due+')','Probably running out ('+due+')')+'</button>':'')+'</div>':'')+'</div>';
     doodleBg(p);return;}
   const nDone=l.items.filter(i=>i.done).length,nAll=l.items.length,nOpen=nAll-nDone;
@@ -466,7 +469,7 @@ function bubble(i){
 }
 function renderHist(){
   const p=document.querySelector('#paneHist');
-  if(!state.history.length){p.innerHTML='<div class="empty">'+T('עוד אין היסטוריית קניות 🕘<br>סמנו פריטים כנקנו וסיימו קנייה','No shopping history yet 🕘<br>Check off items and finish shopping')+'</div>';doodleBg(p);return;}
+  if(!state.history.length){p.innerHTML=artEmpty('hist',T('עוד אין היסטוריית קניות','No shopping history yet'),T('סמנו פריטים כנקנו וסיימו קנייה, והקניות יופיעו כאן','Check off items and finish shopping, and it will show up here'))+'</div>';doodleBg(p);return;}
   p.innerHTML=state.history.map((h,idx)=>{
     const d=new Date(h.ts);
     return '<div class="hcard"><div class="d">🛍️ '+esc(h.listName)+(h.store?' · 🏪 '+esc(h.store):'')+' · '+fmtDate(d)+' · '+hebDate(d)+' · '+fmtTime(d)+'</div><div class="its">'+h.items.map(i=>esc(i.e)+' '+esc(i.n)+(i.q?' ×'+esc(i.q):'')).join(' · ')+'</div><div class="by"><span class="tick">✓✓</span> הקנייה הושלמה'+(h.by?' · אושר ע״י '+esc(h.by):'')+'</div>'+

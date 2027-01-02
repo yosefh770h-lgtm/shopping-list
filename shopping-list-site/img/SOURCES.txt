@@ -1,0 +1,5 @@
+Photos from Unsplash (https://unsplash.com/license): free for commercial use, no attribution required.
+login-produce  https://unsplash.com/photos/ -> images.unsplash.com/photo-1718128304872-36b06c4c831c
+aisle          images.unsplash.com/photo-1604719312566-8912e9227c6a
+bread          images.unsplash.com/photo-1509440159596-0249088772ff
+Resized to 700/1200 px WebP with a light warm tint to match the site's cream background.
